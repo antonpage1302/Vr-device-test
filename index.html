@@ -3,225 +3,151 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>VR для телефона и планшета</title>
+  <title>Cardboard & Tablet VR</title>
   <style>
-    body { margin: 0; overflow: hidden; background-color: #111; font-family: sans-serif; }
-    #info {
-      position: absolute; top: 15px; width: 100%; text-align: center;
-      color: #fff; pointer-events: none; z-index: 10; text-shadow: 1px 1px 2px #000;
-      padding: 0 10px; box-sizing: border-box; font-size: 14px;
-    }
-    #tabletBtn {
-      position: absolute; bottom: 75px; left: 50%; transform: translateX(-50%);
-      padding: 12px 20px; border: 1px solid #fff; border-radius: 4px;
-      background: rgba(0,0,0,0.6); color: #fff; font-size: 13px; cursor: pointer; z-index: 20;
-    }
+    body { margin: 0; overflow: hidden; background: #111; font-family: sans-serif; touch-action: none; }
+    #info { position: absolute; top: 12px; width: 100%; text-align: center; color: #fff; z-index: 10; pointer-events: none; font-size: 14px; text-shadow: 1px 1px 2px #000; }
+    #tabBtn { position: absolute; bottom: 75px; left: 50%; transform: translateX(-50%); padding: 12px 18px; border: 1px solid #4cc9f0; border-radius: 6px; background: rgba(15,52,96,0.9); color: #fff; font-weight: bold; z-index: 20; cursor: pointer; }
   </style>
   <script src="https://jsdelivr.net"></script>
 </head>
 <body>
-  <div id="info">Выберите режим: очки Cardboard (внизу) или планшет в руках</div>
-  <button id="tabletBtn">ПЛАНШЕТ (1 ЭКРАН + ГИРОСКОП)</button>
+  <div id="info">Нажмите ENTER VR (очки) или ПЛАНШЕТ (1 экран)</div>
+  <button id="tabBtn">ПЛАНШЕТ (ПАЛЕЦ / ГИРОСКОП)</button>
 
   <script type="module">
     import * as THREE from 'https://unpkg.com';
     import { VRButton } from 'https://unpkg.com';
 
-    async function initApp() {
-      let nativeVRSupported = false;
-      if (navigator.xr && navigator.xr.isSessionSupported) {
-        try {
-          nativeVRSupported = await navigator.xr.isSessionSupported('immersive-vr');
-        } catch (e) {}
-      }
+    (async () => {
+      let vrOk = false;
+      try { vrOk = await navigator.xr?.isSessionSupported('immersive-vr'); } catch (e) {}
+      if (!vrOk && window.WebXRPolyfill) try { new WebXRPolyfill({ cardboard: true, allowCardboardOnDesktop: true }); } catch (e) {}
 
-      if (!nativeVRSupported) {
-        new WebXRPolyfill({ cardboard: true, allowCardboardOnDesktop: true });
-      }
-
-      // Защита от сна экрана
-      async function keepScreenAwake() {
-        try {
-          if ('wakeLock' in navigator) await navigator.wakeLock.request('screen');
-        } catch (err) {}
-      }
+      const wake = () => { try { navigator.wakeLock?.request('screen'); } catch (e) {} };
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x16213e);
       scene.fog = new THREE.Fog(0x16213e, 6, 28);
 
-      const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 100);
-      const userRig = new THREE.Group();
-      userRig.position.set(0, 1.6, 0);
-      userRig.add(camera);
-      scene.add(userRig);
+      const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 100);
+      camera.rotation.order = 'YXZ';
+      const rig = new THREE.Group();
+      rig.position.set(0, 1.6, 0);
+      rig.add(camera);
+      scene.add(rig);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setPixelRatio(window.devicePixelRatio);
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
       renderer.xr.enabled = true;
       renderer.xr.setReferenceSpaceType('local');
       document.body.appendChild(renderer.domElement);
 
-      // Кнопка VR для очков
       const vrBtn = VRButton.createButton(renderer);
+      vrBtn.onclick = () => { wake(); DeviceOrientationEvent?.requestPermission?.().catch(()=>{}); };
       document.body.appendChild(vrBtn);
 
-      // Кнопка для планшета без очков (один экран + гироскоп)
-      let tabletGyroActive = false;
-      const tabletBtn = document.getElementById('tabletBtn');
-      
-      tabletBtn.addEventListener('click', async () => {
-        keepScreenAwake();
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}
-        }
-        tabletGyroActive = true;
-        tabletBtn.style.display = 'none';
-        vrBtn.style.display = 'none';
-        document.getElementById('info').innerText = 'Режим планшета: вращайте планшет и смотрите на пол для ходьбы';
+      let tabMode = false, hasGyro = false, drag = false, px = 0, py = 0, yaw = 0, pitch = 0;
+      const tabBtn = document.getElementById('tabBtn');
+      tabBtn.onclick = async () => {
+        wake();
+        try { await DeviceOrientationEvent?.requestPermission?.(); } catch (e) {}
+        tabMode = true; tabBtn.style.display = vrBtn.style.display = 'none';
+        document.getElementById('info').innerText = 'Водите пальцем или крутите планшет. Смотрите на пол, чтобы идти.';
+      };
+
+      const eu = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), zee = new THREE.Vector3(0, 0, 1);
+      addEventListener('deviceorientation', e => {
+        if (!tabMode || renderer.xr.isPresenting || e.alpha === null) return;
+        hasGyro = true;
+        eu.set(THREE.MathUtils.degToRad(e.beta), THREE.MathUtils.degToRad(e.alpha), -THREE.MathUtils.degToRad(e.gamma), 'YXZ');
+        camera.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(zee, -(screen.orientation?.angle || 0) * Math.PI / 180));
       });
 
-      // Простой обработчик гироскопа для режима планшета (без разделения экрана)
-      const deviceEuler = new THREE.Euler();
-      const q0 = new THREE.Quaternion();
-      const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
-      const zee = new THREE.Vector3(0, 0, 1);
-
-      window.addEventListener('deviceorientation', (event) => {
-        if (!tabletGyroActive || renderer.xr.isPresenting || event.alpha === null) return;
-        const alpha = THREE.MathUtils.degToRad(event.alpha);
-        const beta = THREE.MathUtils.degToRad(event.beta);
-        const gamma = THREE.MathUtils.degToRad(event.gamma);
-        const orient = window.screen.orientation ? THREE.MathUtils.degToRad(window.screen.orientation.angle) : 0;
-
-        deviceEuler.set(beta, alpha, -gamma, 'YXZ');
-        camera.quaternion.setFromEuler(deviceEuler);
-        camera.quaternion.multiply(q1);
-        camera.quaternion.multiply(q0.setFromAxisAngle(zee, -orient));
+      renderer.domElement.onpointerdown = e => { if (!renderer.xr.isPresenting) { drag = true; px = e.clientX; py = e.clientY; } };
+      addEventListener('pointermove', e => {
+        if (!drag || renderer.xr.isPresenting) return;
+        yaw -= (e.clientX - px) * 0.005; pitch = Math.max(-1.4, Math.min(1.4, pitch - (e.clientY - py) * 0.005));
+        px = e.clientX; py = e.clientY;
+        if (!hasGyro) { camera.rotation.y = yaw; camera.rotation.x = pitch; }
       });
+      addEventListener('pointerup', () => drag = false);
 
-      // Освещение и сцена
       scene.add(new THREE.HemisphereLight(0xffffff, 0x444466, 1.3));
-      const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
-      dirLight.position.set(3, 8, 4);
-      scene.add(dirLight);
+      const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(3, 8, 4); scene.add(dl);
 
-      const floor = new THREE.Mesh(
-        new THREE.PlaneGeometry(40, 40),
-        new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.85 })
-      );
-      floor.rotation.x = -Math.PI / 2;
-      scene.add(floor);
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.85 }));
+      floor.rotation.x = -Math.PI / 2; scene.add(floor);
+      scene.add(new THREE.GridHelper(40, 40, 0x4cc9f0, 0x0f3460));
 
-      const grid = new THREE.GridHelper(40, 40, 0x4cc9f0, 0x0f3460);
-      grid.position.y = 0.005;
-      scene.add(grid);
-
-      // Куб и подставка
-      const cube = new THREE.Mesh(
-        new THREE.BoxGeometry(0.65, 0.65, 0.65),
-        new THREE.MeshStandardMaterial({ color: 0xe94560, roughness: 0.3, metalness: 0.2 })
-      );
-      cube.position.set(0, 1.35, -2.5);
-      scene.add(cube);
-
-      const stand = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.35, 0.42, 0.9, 24),
-        new THREE.MeshStandardMaterial({ color: 0x533483 })
-      );
-      stand.position.set(0, 0.45, -2.5);
-      scene.add(stand);
-
-      // Прицел и маркер на полу
-      const reticle = new THREE.Mesh(
-        new THREE.RingGeometry(0.012, 0.022, 32),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
-      );
-      reticle.position.z = -1.2;
-      camera.add(reticle);
-
-      const floorMarker = new THREE.Mesh(
-        new THREE.RingGeometry(0.15, 0.22, 32),
-        new THREE.MeshBasicMaterial({ color: 0x4cc9f0, side: THREE.DoubleSide })
-      );
-      floorMarker.rotation.x = -Math.PI / 2;
-      floorMarker.position.y = 0.01;
-      floorMarker.visible = false;
-      scene.add(floorMarker);
-
-      // Ходьба взглядом
-      const raycaster = new THREE.Raycaster();
-      const clock = new THREE.Clock();
-      let gazeTarget = null, gazeTimer = 0, moveDestination = null, isLookingAtCube = false;
-
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+      [[-4,-4],[4,-4],[-4,4],[4,4]].forEach(([x, z]) => {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.2, 16), new THREE.MeshStandardMaterial({ color: 0x0f3460 }));
+        p.position.set(x, 1.6, z); scene.add(p);
       });
+
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), new THREE.MeshStandardMaterial({ color: 0xe94560, roughness: 0.3 }));
+      cube.position.set(0, 1.35, -2.5); scene.add(cube);
+
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 0.9, 24), new THREE.MeshStandardMaterial({ color: 0x533483 }));
+      stand.position.set(0, 0.45, -2.5); scene.add(stand);
+
+      const reticle = new THREE.Mesh(new THREE.RingGeometry(0.012, 0.022, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+      reticle.position.z = -1.2; camera.add(reticle);
+
+      const marker = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.22, 32), new THREE.MeshBasicMaterial({ color: 0x4cc9f0, side: THREE.DoubleSide }));
+      marker.rotation.x = -Math.PI / 2; marker.position.y = 0.01; marker.visible = false; scene.add(marker);
+
+      const ray = new THREE.Raycaster(), clock = new THREE.Clock();
+      let target = null, timer = 0, dest = null, onCube = false;
+
+      const ctrl = renderer.xr.getController(0);
+      ctrl.addEventListener('selectstart', () => {
+        if (onCube) { cube.material.color.setHex(Math.random() * 0xffffff); dest = null; }
+        else if (dest) dest = null;
+        else if (target) { dest = target.clone(); timer = 0; }
+      });
+      scene.add(ctrl);
+
+      addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
       renderer.setAnimationLoop(() => {
-        const delta = clock.getDelta();
-        cube.rotation.y += 0.8 * delta;
+        const dt = clock.getDelta();
+        cube.rotation.y += 0.8 * dt;
+        ray.setFromCamera({ x: 0, y: 0 }, camera);
 
-        raycaster.setFromCamera({ x: 0, y: 0 }, camera);
-        const cubeHits = raycaster.intersectObject(cube);
-
-        if (cubeHits.length > 0) {
-          isLookingAtCube = true;
-          gazeTarget = null;
-          gazeTimer = 0;
-          floorMarker.visible = false;
-          reticle.material.color.setHex(0xe94560);
+        if (ray.intersectObject(cube).length > 0) {
+          onCube = true; target = null; timer = 0; marker.visible = false;
+          reticle.material.color.setHex(0xe94560); reticle.scale.set(1.5, 1.5, 1.5);
         } else {
-          isLookingAtCube = false;
-          const floorHits = raycaster.intersectObject(floor);
-
-          if (floorHits.length > 0 && floorHits[0].distance > 0.7 && floorHits[0].distance < 12) {
-            const hitPoint = floorHits[0].point;
-            floorMarker.visible = true;
-            floorMarker.position.set(hitPoint.x, 0.01, hitPoint.z);
-
-            if (gazeTarget && gazeTarget.distanceTo(hitPoint) < 0.6) {
-              gazeTimer += delta;
-              const progress = Math.min(gazeTimer / 1.2, 1);
-              reticle.scale.set(1 + progress * 0.8, 1 + progress * 0.8, 1);
-              reticle.material.color.setHex(0x4cc9f0);
-
-              if (gazeTimer >= 1.2) {
-                moveDestination = hitPoint.clone();
-                gazeTimer = 0;
-              }
-            } else {
-              gazeTarget = hitPoint.clone();
-              gazeTimer = 0;
-            }
+          onCube = false;
+          const hits = ray.intersectObject(floor);
+          if (hits.length > 0 && hits[0].distance > 0.7 && hits[0].distance < 12) {
+            const pt = hits[0].point;
+            marker.visible = true; marker.position.set(pt.x, 0.01, pt.z);
+            if (target && target.distanceTo(pt) < 0.6) {
+              timer += dt;
+              const s = 1 + Math.min(timer / 1.2, 1) * 0.8;
+              reticle.scale.set(s, s, 1); reticle.material.color.setHex(0x4cc9f0);
+              if (timer >= 1.2) { dest = pt.clone(); timer = 0; }
+            } else { target = pt.clone(); timer = 0; }
           } else {
-            gazeTarget = null;
-            gazeTimer = 0;
-            floorMarker.visible = false;
-            reticle.material.color.setHex(0xffffff);
-            reticle.scale.set(1, 1, 1);
+            target = null; timer = 0; marker.visible = false;
+            reticle.material.color.setHex(0xffffff); reticle.scale.set(1, 1, 1);
           }
         }
 
-        if (moveDestination) {
-          const currentPos = new THREE.Vector3(userRig.position.x, 0, userRig.position.z);
-          if (currentPos.distanceTo(moveDestination) > 0.15) {
-            const direction = moveDestination.clone().sub(currentPos).normalize();
-            userRig.position.x += direction.x * 1.6 * delta;
-            userRig.position.z += direction.z * 1.6 * delta;
-          } else {
-            moveDestination = null;
-          }
+        if (dest) {
+          const cur = new THREE.Vector3(rig.position.x, 0, rig.position.z);
+          if (cur.distanceTo(dest) > 0.15) {
+            const dir = dest.clone().sub(cur).normalize();
+            rig.position.x += dir.x * 1.6 * dt; rig.position.z += dir.z * 1.6 * dt;
+          } else dest = null;
         }
-
         renderer.render(scene, camera);
       });
-    }
-
-    initApp();
+    })();
   </script>
 </body>
 </html>
