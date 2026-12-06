@@ -1,279 +1,256 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>VR Тир для Cardboard (2 глаза)</title>
-  <style>
-    body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; }
-    #overlay {
-      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: #070719; color: #fff;
-      display: flex; flex-direction: column; justify-content: center; align-items: center;
-      z-index: 100; text-align: center; padding: 20px; box-sizing: border-box;
-    }
-    .btn {
-      padding: 18px 30px; font-size: 18px; font-weight: bold;
-      background: #00ffcc; color: #000; border: none; border-radius: 12px;
-      margin-top: 20px; cursor: pointer; width: 80%; max-width: 300px;
-    }
-    #hud-left, #hud-right {
-      position: fixed; top: 15px; color: #00ffcc; font-size: 16px; font-weight: bold;
-      pointer-events: none; z-index: 50; display: none;
-    }
-    #hud-left { left: 20%; }
-    #hud-right { left: 70%; }
-    #divider {
-      position: fixed; top: 0; left: 50%; width: 2px; height: 100%;
-      background: rgba(255, 255, 255, 0.2); z-index: 40; display: none;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Cardboard VR Android</title>
+<style>
+  *{box-sizing:border-box;user-select:none}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#040410;font-family:sans-serif}
+  #menu{position:fixed;inset:0;background:#070718;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:99;text-align:center;padding:20px}
+  button{background:#00ffcc;color:#000;border:0;border-radius:12px;padding:18px 32px;font-size:20px;font-weight:bold;margin-top:20px}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;inset:0;pointer-events:none;display:none}
+  .line{position:absolute;top:0;bottom:0;left:50%;width:2px;background:rgba(255,255,255,0.25)}
+  .score{position:absolute;top:12px;color:#00ffcc;font-size:18px;font-weight:bold;transform:translateX(-50%)}
+  #sL{left:25%} #sR{left:75%}
+  .aim{position:absolute;top:50%;width:22px;height:22px;border:3px solid #00ffcc;border-radius:50%;transform:translate(-50%,-50%)}
+  #aL{left:25%} #aR{left:75%}
+  #info{position:absolute;bottom:10px;left:10px;color:#888;font-size:12px}
+</style>
 </head>
 <body>
 
-  <!-- Стартовый экран с большой кнопкой -->
-  <div id="overlay">
-    <h2>VR Космический Тир</h2>
-    <p>Поверните телефон горизонтально, нажмите кнопку ниже и вставьте в Cardboard.</p>
-    <button class="btn" id="start-vr-btn">ЗАПУСТИТЬ (2 ГЛАЗА + ГИРОСКОП)</button>
-  </div>
+<div id="menu">
+  <h2>VR Тир для Android Cardboard</h2>
+  <p>Поверните телефон горизонтально и нажмите кнопку:</p>
+  <button id="go">ЗАПУСТИТЬ VR (2 ГЛАЗА)</button>
+</div>
 
-  <!-- Разделитель и счет для левого и правого глаза -->
-  <div id="divider"></div>
-  <div id="hud-left">Очки: 0</div>
-  <div id="hud-right">Очки: 0</div>
+<div id="hud">
+  <div class="line"></div>
+  <div class="score" id="sL">Очки: 0</div>
+  <div class="score" id="sR">Очки: 0</div>
+  <div class="aim" id="aL"></div>
+  <div class="aim" id="aR"></div>
+  <div id="info">Датчик: ожидание...</div>
+</div>
 
-  <!-- Подключаем Three.js -->
-  <script src="https://cloudflare.com"></script>
+<canvas id="c"></canvas>
 
-  <script>
-    let scene, camera, renderer, stereoEffect;
-    let targets = [];
-    let score = 0;
-    let gazeTimer = 0;
-    let currentTarget = null;
-    let reticleLeft, reticleRight;
-    let isRunning = false;
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const info = document.getElementById('info');
+let W, H, running = false, score = 0;
 
-    // Встроенный стерео-рендерер (делит экран строго пополам для 2 глаз)
-    class CustomStereoEffect {
-      constructor(renderer) {
-        this.renderer = renderer;
-        this.eyeSep = 0.064;
-        this.cameraL = new THREE.PerspectiveCamera();
-        this.cameraR = new THREE.PerspectiveCamera();
-      }
-      render(scene, camera) {
-        scene.updateMatrixWorld();
-        if (camera.parent === null) camera.updateMatrixWorld();
+// Углы поворота головы (в радианах)
+let yaw = 0, pitch = 0, roll = 0;
+let baseAlpha = null;
 
-        const size = new THREE.Vector2();
-        this.renderer.getSize(size);
+// Список 3D-мишеней
+let targets = [];
+const colors = ['#ff0055', '#ffaa00', '#00ff66', '#aa00ff', '#00ccff'];
 
-        this.cameraL.projectionMatrix.copy(camera.projectionMatrix);
-        this.cameraR.projectionMatrix.copy(camera.projectionMatrix);
+function spawnTarget() {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 8 + Math.random() * 10;
+  targets.push({
+    x: Math.cos(angle) * dist,
+    y: (Math.random() - 0.5) * 8,
+    z: Math.sin(angle) * dist,
+    r: 1.1,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    gaze: 0
+  });
+}
 
-        this.cameraL.matrixWorld.copy(camera.matrixWorld);
-        this.cameraR.matrixWorld.copy(camera.matrixWorld);
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
 
-        this.cameraL.translateX(-this.eyeSep / 2);
-        this.cameraR.translateX(this.eyeSep / 2);
+// Подключение гироскопа Android
+function startSensors() {
+  // 1. Современный API датчиков Android Chrome (работает плавнее всего)
+  if ('RelativeOrientationSensor' in window) {
+    try {
+      const sensor = new RelativeOrientationSensor({ frequency: 60, referenceFrame: 'screen' });
+      sensor.addEventListener('reading', () => {
+        const [x, y, z, w] = sensor.quaternion;
+        // Перевод кватерниона в углы обзора для ландшафтного режима
+        const sinr = 2 * (w * x + y * z);
+        const cosr = 1 - 2 * (x * x + y * y);
+        const sinp = 2 * (w * y - z * x);
+        const siny = 2 * (w * z + x * y);
+        const cosy = 1 - 2 * (y * y + z * z);
 
-        this.renderer.setScissorTest(true);
-
-        // Левый глаз
-        this.renderer.setScissor(0, 0, size.width / 2, size.height);
-        this.renderer.setViewport(0, 0, size.width / 2, size.height);
-        this.renderer.render(scene, this.cameraL);
-
-        // Правый глаз
-        this.renderer.setScissor(size.width / 2, 0, size.width / 2, size.height);
-        this.renderer.setViewport(size.width / 2, 0, size.width / 2, size.height);
-        this.renderer.render(scene, this.cameraR);
-
-        this.renderer.setScissorTest(false);
-      }
-    }
-
-    // Контроллер гироскопа (работает на iOS и Android)
-    class DeviceOrientationController {
-      constructor(object) {
-        this.object = object;
-        this.object.rotation.reorder('YXZ');
-        this.deviceOrientation = {};
-        this.screenOrientation = 0;
-
-        window.addEventListener('orientationchange', () => {
-          this.screenOrientation = window.orientation || 0;
-        });
-        window.addEventListener('deviceorientation', (event) => {
-          this.deviceOrientation = event;
-        });
-      }
-      update() {
-        const alpha = this.deviceOrientation.alpha ? THREE.MathUtils.degToRad(this.deviceOrientation.alpha) : 0;
-        const beta = this.deviceOrientation.beta ? THREE.MathUtils.degToRad(this.deviceOrientation.beta) : 0;
-        const gamma = this.deviceOrientation.gamma ? THREE.MathUtils.degToRad(this.deviceOrientation.gamma) : 0;
-        const orient = this.screenOrientation ? THREE.MathUtils.degToRad(this.screenOrientation) : 0;
-
-        const zee = new THREE.Vector3(0, 0, 1);
-        const euler = new THREE.Euler();
-        const q0 = new THREE.Quaternion();
-        const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
-
-        euler.set(beta, alpha, -gamma, 'YXZ');
-        this.object.quaternion.setFromEuler(euler);
-        this.object.quaternion.multiply(q1);
-        this.object.quaternion.multiply(q0.setFromAxisAngle(zee, -orient));
-      }
-    }
-
-    let gyroControls;
-    const raycaster = new THREE.Raycaster();
-    const center = new THREE.Vector2(0, 0);
-    let reticleMesh;
-
-    function init() {
-      scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x040412);
-
-      camera = new THREE.PerspectiveCamera(75, (window.innerWidth / 2) / window.innerHeight, 0.1, 100);
-      scene.add(camera);
-
-      // Прицел перед глазами
-      const ringGeo = new THREE.RingGeometry(0.02, 0.035, 32);
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0x00ffcc, side: THREE.DoubleSide });
-      reticleMesh = new THREE.Mesh(ringGeo, ringMat);
-      reticleMesh.position.z = -1.5;
-      camera.add(reticleMesh);
-
-      // Освещение и сетка пола
-      const light = new THREE.PointLight(0xffffff, 1.5, 50);
-      light.position.set(0, 10, 0);
-      scene.add(light);
-      scene.add(new THREE.AmbientLight(0x404040));
-
-      const grid = new THREE.GridHelper(60, 30, 0x00ffcc, 0x1a224a);
-      grid.position.y = -2;
-      scene.add(grid);
-
-      renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      document.body.appendChild(renderer.domElement);
-
-      stereoEffect = new CustomStereoEffect(renderer);
-      gyroControls = new DeviceOrientationController(camera);
-
-      // Создаем 8 мишеней вокруг
-      for (let i = 0; i < 8; i++) spawnTarget();
-
-      window.addEventListener('resize', () => {
-        camera.aspect = (window.innerWidth / 2) / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        yaw = Math.atan2(siny, cosy);
+        pitch = Math.abs(sinp) >= 1 ? Math.sign(sinp) * Math.PI / 2 : Math.asin(sinp);
+        info.innerText = 'Гироскоп Android: ОК';
       });
+      sensor.start();
+      return;
+    } catch (e) {}
+  }
+
+  // 2. Классический гироскоп Android (deviceorientation)
+  window.addEventListener('deviceorientation', (e) => {
+    if (e.alpha === null) return;
+    if (baseAlpha === null) baseAlpha = e.alpha;
+    const rad = Math.PI / 180;
+    // Учет горизонтального поворота экрана Android (90 градусов)
+    yaw = (e.alpha - baseAlpha) * rad;
+    pitch = (Math.abs(e.gamma) - 90) * rad;
+    if (e.gamma > 0) pitch = -pitch;
+    info.innerText = 'Датчик ориентации: ОК';
+  });
+}
+
+// Резервное управление пальцем (для проверки без поворота головы)
+let tx = 0, ty = 0, down = false;
+window.addEventListener('touchstart', e => { down = true; tx = e.touches[0].clientX; ty = e.touches[0].clientY; });
+window.addEventListener('touchmove', e => {
+  if (!down) return;
+  yaw += (e.touches[0].clientX - tx) * 0.005;
+  pitch += (e.touches[0].clientY - ty) * 0.005;
+  tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+});
+window.addEventListener('touchend', () => down = false);
+
+// Отрисовка одного глаза (eyeOffset: -0.15 левый, +0.15 правый)
+function renderEye(xStart, eyeW, eyeOffset, dt) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(xStart, 0, eyeW, H);
+  ctx.clip();
+
+  // Фон космоса
+  ctx.fillStyle = '#050514';
+  ctx.fillRect(xStart, 0, eyeW, H);
+
+  // Линия горизонта (помогает чувствовать наклон головы)
+  const horizonY = H / 2 + Math.sin(pitch) * (H * 0.8);
+  ctx.strokeStyle = '#18244d';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(xStart, horizonY);
+  ctx.lineTo(xStart + eyeW, horizonY);
+  ctx.stroke();
+
+  const cx = xStart + eyeW / 2;
+  const cy = H / 2;
+  const fov = eyeW * 0.9;
+
+  // Сортируем мишени от дальних к ближним
+  const projected = [];
+  for (let t of targets) {
+    // Поворот мира относительно взгляда игрока
+    const dx = t.x;
+    const dy = t.y;
+    const dz = t.z;
+
+    // Поворот по горизонтали (yaw)
+    const rx = dx * Math.cos(yaw) - dz * Math.sin(yaw) - eyeOffset;
+    const rz1 = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+
+    // Поворот по вертикали (pitch)
+    const ry = dy * Math.cos(pitch) - rz1 * Math.sin(pitch);
+    const rz = dy * Math.sin(pitch) + rz1 * Math.cos(pitch);
+
+    if (rz > 0.5) {
+      const scale = fov / rz;
+      const sx = cx + rx * scale;
+      const sy = cy - ry * scale;
+      const sr = t.r * scale;
+      projected.push({ t, sx, sy, sr, rz });
     }
+  }
 
-    function spawnTarget() {
-      const geo = new THREE.OctahedronGeometry(0.7);
-      const colors = [0xff0055, 0xffaa00, 0x00ff66, 0xaa00ff, 0x00ccff];
-      const mat = new THREE.MeshStandardMaterial({
-        color: colors[Math.floor(Math.random() * colors.length)],
-        roughness: 0.3
-      });
-      const mesh = new THREE.Mesh(geo, mat);
+  projected.sort((a, b) => b.rz - a.rz);
 
-      const angle = Math.random() * Math.PI * 2;
-      const dist = 6 + Math.random() * 6;
-      mesh.position.set(Math.cos(angle) * dist, (Math.random() - 0.3) * 4, Math.sin(angle) * dist);
-      scene.add(mesh);
-      targets.push(mesh);
-    }
+  let hitAny = false;
+  for (let p of projected) {
+    // Рисуем 3D-кристалл (с градиентом объема)
+    const grad = ctx.createRadialGradient(p.sx - p.sr * 0.3, p.sy - p.sr * 0.3, p.sr * 0.1, p.sx, p.sy, p.sr);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.3, p.t.color);
+    grad.addColorStop(1, '#000000');
 
-    function updateScore() {
-      score += 10;
-      document.getElementById('hud-left').innerText = `Очки: ${score}`;
-      document.getElementById('hud-right').innerText = `Очки: ${score}`;
-    }
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, p.sr, 0, Math.PI * 2);
+    ctx.fill();
 
-    let lastTime = performance.now();
+    // Проверка попадания прицела (только для левого прохода, чтобы не считать дважды)
+    if (eyeOffset < 0) {
+      const distToCenter = Math.hypot(p.sx - cx, p.sy - cy);
+      if (distToCenter < p.sr) {
+        hitAny = true;
+        p.t.gaze += dt;
+        const prog = Math.max(0.25, 1 - p.t.gaze / 1.0);
+        document.getElementById('aL').style.transform = `translate(-50%,-50%) scale(${prog})`;
+        document.getElementById('aR').style.transform = `translate(-50%,-50%) scale(${prog})`;
+        document.getElementById('aL').style.borderColor = '#ff0055';
+        document.getElementById('aR').style.borderColor = '#ff0055';
 
-    function animate() {
-      if (!isRunning) return;
-      requestAnimationFrame(animate);
-
-      const now = performance.now();
-      const delta = (now - lastTime) / 1000;
-      lastTime = now;
-
-      gyroControls.update();
-
-      // Вращение кристаллов
-      targets.forEach(t => {
-        t.rotation.x += delta * 1.5;
-        t.rotation.y += delta * 2.0;
-      });
-
-      // Проверка наведения взгляда (Raycast из центра камеры)
-      raycaster.setFromCamera(center, camera);
-      const intersects = raycaster.intersectObjects(targets);
-
-      if (intersects.length > 0) {
-        const hit = intersects[0].object;
-        if (currentTarget === hit) {
-          gazeTimer += delta;
-          // Сужаем прицел по мере удержания взгляда
-          const scale = Math.max(0.2, 1 - (gazeTimer / 1.2));
-          reticleMesh.scale.set(scale, scale, 1);
-          reticleMesh.material.color.setHex(0xff0055);
-
-          if (gazeTimer >= 1.2) {
-            // Уничтожение мишени
-            scene.remove(hit);
-            targets = targets.filter(t => t !== hit);
-            updateScore();
-            spawnTarget();
-            gazeTimer = 0;
-            currentTarget = null;
-            reticleMesh.scale.set(1, 1, 1);
-            reticleMesh.material.color.setHex(0x00ffcc);
-          }
-        } else {
-          currentTarget = hit;
-          gazeTimer = 0;
+        if (p.t.gaze >= 1.0) {
+          score += 10;
+          document.getElementById('sL').innerText = 'Очки: ' + score;
+          document.getElementById('sR').innerText = 'Очки: ' + score;
+          targets = targets.filter(item => item !== p.t);
+          spawnTarget();
+          hitAny = false;
         }
       } else {
-        currentTarget = null;
-        gazeTimer = 0;
-        reticleMesh.scale.set(1, 1, 1);
-        reticleMesh.material.color.setHex(0x00ffcc);
+        p.t.gaze = 0;
       }
-
-      stereoEffect.render(scene, camera);
     }
+  }
 
-    document.getElementById('start-vr-btn').addEventListener('click', async () => {
-      // Запрос прав на гироскоп для iOS
-      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-        try {
-          await DeviceOrientationEvent.requestPermission();
-        } catch (e) {}
-      }
+  if (eyeOffset < 0 && !hitAny) {
+    document.getElementById('aL').style.transform = 'translate(-50%,-50%) scale(1)';
+    document.getElementById('aR').style.transform = 'translate(-50%,-50%) scale(1)';
+    document.getElementById('aL').style.borderColor = '#00ffcc';
+    document.getElementById('aR').style.borderColor = '#00ffcc';
+  }
 
-      // Попытка перейти в полноэкранный режим
-      if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
+  ctx.restore();
+}
 
-      document.getElementById('overlay').style.display = 'none';
-      document.getElementById('divider').style.display = 'block';
-      document.getElementById('hud-left').style.display = 'block';
-      document.getElementById('hud-right').style.display = 'block';
+let last = performance.now();
+function loop() {
+  if (!running) return;
+  const now = performance.now();
+  const dt = (now - last) / 1000;
+  last = now;
 
-      init();
-      isRunning = true;
-      animate();
-    });
-  </script>
+  // Левый глаз и правый глаз со стерео-смещением
+  renderEye(0, W / 2, -0.18, dt);
+  renderEye(W / 2, W / 2, 0.18, dt);
+
+  requestAnimationFrame(loop);
+}
+
+document.getElementById('go').addEventListener('click', () => {
+  // Полноэкранный режим и блокировка в горизонтальном положении (Android)
+  if (document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {});
+  }
+
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+
+  resize();
+  for (let i = 0; i < 10; i++) spawnTarget();
+  startSensors();
+  running = true;
+  loop();
+});
+</script>
 </body>
 </html>
