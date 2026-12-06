@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>VR для телефона и планшета</title>
+  <style>
+    body { margin: 0; overflow: hidden; background-color: #111; font-family: sans-serif; }
+    #info {
+      position: absolute; top: 15px; width: 100%; text-align: center;
+      color: #fff; pointer-events: none; z-index: 10; text-shadow: 1px 1px 2px #000;
+      padding: 0 10px; box-sizing: border-box; font-size: 14px;
+    }
+    #tabletBtn {
+      position: absolute; bottom: 75px; left: 50%; transform: translateX(-50%);
+      padding: 12px 20px; border: 1px solid #fff; border-radius: 4px;
+      background: rgba(0,0,0,0.6); color: #fff; font-size: 13px; cursor: pointer; z-index: 20;
+    }
+  </style>
+  <script src="https://jsdelivr.net"></script>
+</head>
+<body>
+  <div id="info">Выберите режим: очки Cardboard (внизу) или планшет в руках</div>
+  <button id="tabletBtn">ПЛАНШЕТ (1 ЭКРАН + ГИРОСКОП)</button>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com';
+    import { VRButton } from 'https://unpkg.com';
+
+    async function initApp() {
+      let nativeVRSupported = false;
+      if (navigator.xr && navigator.xr.isSessionSupported) {
+        try {
+          nativeVRSupported = await navigator.xr.isSessionSupported('immersive-vr');
+        } catch (e) {}
+      }
+
+      if (!nativeVRSupported) {
+        new WebXRPolyfill({ cardboard: true, allowCardboardOnDesktop: true });
+      }
+
+      // Защита от сна экрана
+      async function keepScreenAwake() {
+        try {
+          if ('wakeLock' in navigator) await navigator.wakeLock.request('screen');
+        } catch (err) {}
+      }
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x16213e);
+      scene.fog = new THREE.Fog(0x16213e, 6, 28);
+
+      const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 100);
+      const userRig = new THREE.Group();
+      userRig.position.set(0, 1.6, 0);
+      userRig.add(camera);
+      scene.add(userRig);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.xr.enabled = true;
+      renderer.xr.setReferenceSpaceType('local');
+      document.body.appendChild(renderer.domElement);
+
+      // Кнопка VR для очков
+      const vrBtn = VRButton.createButton(renderer);
+      document.body.appendChild(vrBtn);
+
+      // Кнопка для планшета без очков (один экран + гироскоп)
+      let tabletGyroActive = false;
+      const tabletBtn = document.getElementById('tabletBtn');
+      
+      tabletBtn.addEventListener('click', async () => {
+        keepScreenAwake();
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+        }
+        tabletGyroActive = true;
+        tabletBtn.style.display = 'none';
+        vrBtn.style.display = 'none';
+        document.getElementById('info').innerText = 'Режим планшета: вращайте планшет и смотрите на пол для ходьбы';
+      });
+
+      // Простой обработчик гироскопа для режима планшета (без разделения экрана)
+      const deviceEuler = new THREE.Euler();
+      const q0 = new THREE.Quaternion();
+      const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+      const zee = new THREE.Vector3(0, 0, 1);
+
+      window.addEventListener('deviceorientation', (event) => {
+        if (!tabletGyroActive || renderer.xr.isPresenting || event.alpha === null) return;
+        const alpha = THREE.MathUtils.degToRad(event.alpha);
+        const beta = THREE.MathUtils.degToRad(event.beta);
+        const gamma = THREE.MathUtils.degToRad(event.gamma);
+        const orient = window.screen.orientation ? THREE.MathUtils.degToRad(window.screen.orientation.angle) : 0;
+
+        deviceEuler.set(beta, alpha, -gamma, 'YXZ');
+        camera.quaternion.setFromEuler(deviceEuler);
+        camera.quaternion.multiply(q1);
+        camera.quaternion.multiply(q0.setFromAxisAngle(zee, -orient));
+      });
+
+      // Освещение и сцена
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x444466, 1.3));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+      dirLight.position.set(3, 8, 4);
+      scene.add(dirLight);
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(40, 40),
+        new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.85 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
+
+      const grid = new THREE.GridHelper(40, 40, 0x4cc9f0, 0x0f3460);
+      grid.position.y = 0.005;
+      scene.add(grid);
+
+      // Куб и подставка
+      const cube = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.65, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0xe94560, roughness: 0.3, metalness: 0.2 })
+      );
+      cube.position.set(0, 1.35, -2.5);
+      scene.add(cube);
+
+      const stand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35, 0.42, 0.9, 24),
+        new THREE.MeshStandardMaterial({ color: 0x533483 })
+      );
+      stand.position.set(0, 0.45, -2.5);
+      scene.add(stand);
+
+      // Прицел и маркер на полу
+      const reticle = new THREE.Mesh(
+        new THREE.RingGeometry(0.012, 0.022, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      );
+      reticle.position.z = -1.2;
+      camera.add(reticle);
+
+      const floorMarker = new THREE.Mesh(
+        new THREE.RingGeometry(0.15, 0.22, 32),
+        new THREE.MeshBasicMaterial({ color: 0x4cc9f0, side: THREE.DoubleSide })
+      );
+      floorMarker.rotation.x = -Math.PI / 2;
+      floorMarker.position.y = 0.01;
+      floorMarker.visible = false;
+      scene.add(floorMarker);
+
+      // Ходьба взглядом
+      const raycaster = new THREE.Raycaster();
+      const clock = new THREE.Clock();
+      let gazeTarget = null, gazeTimer = 0, moveDestination = null, isLookingAtCube = false;
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      renderer.setAnimationLoop(() => {
+        const delta = clock.getDelta();
+        cube.rotation.y += 0.8 * delta;
+
+        raycaster.setFromCamera({ x: 0, y: 0 }, camera);
+        const cubeHits = raycaster.intersectObject(cube);
+
+        if (cubeHits.length > 0) {
+          isLookingAtCube = true;
+          gazeTarget = null;
+          gazeTimer = 0;
+          floorMarker.visible = false;
+          reticle.material.color.setHex(0xe94560);
+        } else {
+          isLookingAtCube = false;
+          const floorHits = raycaster.intersectObject(floor);
+
+          if (floorHits.length > 0 && floorHits[0].distance > 0.7 && floorHits[0].distance < 12) {
+            const hitPoint = floorHits[0].point;
+            floorMarker.visible = true;
+            floorMarker.position.set(hitPoint.x, 0.01, hitPoint.z);
+
+            if (gazeTarget && gazeTarget.distanceTo(hitPoint) < 0.6) {
+              gazeTimer += delta;
+              const progress = Math.min(gazeTimer / 1.2, 1);
+              reticle.scale.set(1 + progress * 0.8, 1 + progress * 0.8, 1);
+              reticle.material.color.setHex(0x4cc9f0);
+
+              if (gazeTimer >= 1.2) {
+                moveDestination = hitPoint.clone();
+                gazeTimer = 0;
+              }
+            } else {
+              gazeTarget = hitPoint.clone();
+              gazeTimer = 0;
+            }
+          } else {
+            gazeTarget = null;
+            gazeTimer = 0;
+            floorMarker.visible = false;
+            reticle.material.color.setHex(0xffffff);
+            reticle.scale.set(1, 1, 1);
+          }
+        }
+
+        if (moveDestination) {
+          const currentPos = new THREE.Vector3(userRig.position.x, 0, userRig.position.z);
+          if (currentPos.distanceTo(moveDestination) > 0.15) {
+            const direction = moveDestination.clone().sub(currentPos).normalize();
+            userRig.position.x += direction.x * 1.6 * delta;
+            userRig.position.z += direction.z * 1.6 * delta;
+          } else {
+            moveDestination = null;
+          }
+        }
+
+        renderer.render(scene, camera);
+      });
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
