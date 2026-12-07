@@ -3,168 +3,122 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>AR Мячики в комнате + Микро-ИИ руки</title>
+  <title>AR Мячики (100% автономный)</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; }
+    body { margin: 0; overflow: hidden; background: #111; font-family: sans-serif; touch-action: none; }
     #cam { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
-    canvas { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
-    #hud { position: fixed; top: 15px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #fff; padding: 10px 18px; border-radius: 20px; z-index: 10; font-size: 14px; text-align: center; border: 1px solid #4cc9f0; }
-    #startBtn { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 16px 26px; font-size: 16px; font-weight: bold; background: #e94560; color: #fff; border: none; border-radius: 12px; z-index: 20; cursor: pointer; }
+    #c { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; }
+    #hud { position: fixed; top: 15px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #fff; padding: 10px 18px; border-radius: 20px; z-index: 10; font-size: 14px; text-align: center; width: 80%; }
+    #btn { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 18px 28px; font-size: 16px; font-weight: bold; background: #e94560; color: #fff; border: none; border-radius: 12px; z-index: 20; cursor: pointer; }
   </style>
 </head>
 <body>
-  <div id="hud">Нажмите «Запустить», чтобы включить камеру и ИИ</div>
-  <button id="startBtn">ЗАПУСТИТЬ AR И ИИ</button>
+  <div id="hud">Нажмите кнопку ниже</div>
+  <button id="btn">ЗАПУСТИТЬ</button>
   <video id="cam" autoplay playsinline muted></video>
+  <canvas id="c"></canvas>
 
-  <script type="module">
-    import * as THREE from 'https://unpkg.com';
-    import { FilesetResolver, HandLandmarker } from 'https://jsdelivr.net';
-
+  <script>
     const hud = document.getElementById('hud');
     const video = document.getElementById('cam');
-    const startBtn = document.getElementById('startBtn');
+    const btn = document.getElementById('btn');
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
 
-    // 1. 3D-сцена с прозрачным фоном (поверх видео с камеры)
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.05, 50);
-    camera.position.set(0, 0, 0);
+    function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
+    resize();
+    addEventListener('resize', resize);
 
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    document.body.appendChild(renderer.domElement);
-
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.5));
-    const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(2, 5, 3); scene.add(dl);
-
-    // 2. Создаем мячики в комнате перед камерой
-    const ballConfigs = [
-      { name: 'Красный мяч', color: 0xe94560, pos: [-0.45, 0.1, -1.3] },
-      { name: 'Голубой мяч', color: 0x4cc9f0, pos: [0, 0.25, -1.2] },
-      { name: 'Зеленый мяч', color: 0x06d6a0, pos: [0.45, 0.1, -1.3] },
-      { name: 'Желтый мяч',  color: 0xffd166, pos: [0, -0.2, -1.1] }
+    // 3D-координаты мячиков в комнате
+    const balls = [
+      { name: 'Красный', color: '#e94560', x: -0.4, y: 0, z: 1.5, r: 0.18, vy: 0 },
+      { name: 'Голубой', color: '#4cc9f0', x:  0.0, y: 0.2, z: 1.3, r: 0.18, vy: 0 },
+      { name: 'Зелёный', color: '#06d6a0', x:  0.4, y: 0, z: 1.5, r: 0.18, vy: 0 }
     ];
 
-    const balls = ballConfigs.map(cfg => {
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 32, 32),
-        new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.25, metalness: 0.1 })
-      );
-      mesh.position.set(...cfg.pos);
-      mesh.userData = { name: cfg.name, baseY: cfg.pos[1], velY: 0 };
-      scene.add(mesh);
-      return mesh;
-    });
+    let yaw = 0, pitch = 0, baseAlpha = null;
 
-    // Виртуальный индикатор кончика пальца (видит ИИ)
-    const fingerDot = new THREE.Mesh(
-      new THREE.SphereGeometry(0.03, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0xffffff })
-    );
-    fingerDot.visible = false;
-    scene.add(fingerDot);
+    // Кнопка запуска с подробным выводом статуса на экран
+    btn.onclick = async () => {
+      btn.style.display = 'none';
+      hud.innerText = 'Запрашиваю камеру и гироскоп...';
 
-    // 3. Гироскоп для вращения камеры в комнате
-    const eu = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), zee = new THREE.Vector3(0, 0, 1);
-    let gyroOn = false;
-    addEventListener('deviceorientation', e => {
-      if (!gyroOn || e.alpha === null) return;
-      eu.set(THREE.MathUtils.degToRad(e.beta), THREE.MathUtils.degToRad(e.alpha), -THREE.MathUtils.degToRad(e.gamma), 'YXZ');
-      camera.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(zee, -(screen.orientation?.angle || 0) * Math.PI / 180));
-    });
-
-    // 4. Запуск камеры и микро-ИИ (MediaPipe Hand Landmarker)
-    let handAI = null;
-    startBtn.onclick = async () => {
-      startBtn.style.display = 'none';
-      hud.innerText = 'Загрузка камеры и нейросети ИИ...';
-      try { navigator.wakeLock?.request('screen'); } catch (e) {}
-      try { await DeviceOrientationEvent?.requestPermission?.(); } catch (e) {}
-      gyroOn = true;
-
-      // Включаем тыльную камеру (чтобы видеть комнату и руку перед собой)
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false
-      });
-      video.srcObject = stream;
-      await video.play();
-
-      // Загружаем модель нейросети для распознавания пальцев
-      const vision = await FilesetResolver.forVisionTasks('https://jsdelivr.net');
-      handAI = await HandLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: 'https://googleapis.com',
-          delegate: 'GPU'
-        },
-        runningMode: 'VIDEO',
-        numHands: 1
-      });
-
-      hud.innerText = 'ИИ активен! Протяните руку в кадр и нажмите на любой мяч.';
-    };
-
-    // 5. Анализ кадра ИИ и проверка касания шариков
-    const ray = new THREE.Raycaster();
-    let lastVideoTime = -1;
-
-    addEventListener('resize', () => {
-      camera.aspect = innerWidth / innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth, innerHeight);
-    });
-
-    renderer.setAnimationLoop(() => {
-      // Физика подпрыгивания мячиков
-      balls.forEach(b => {
-        b.rotation.y += 0.01;
-        if (b.userData.velY !== 0 || b.position.y > b.userData.baseY) {
-          b.position.y += b.userData.velY;
-          b.userData.velY -= 0.004; // Гравитация
-          if (b.position.y <= b.userData.baseY) {
-            b.position.y = b.userData.baseY;
-            b.userData.velY = 0;
-          }
-        }
-      });
-
-      // ИИ анализирует текущий кадр видео
-      if (handAI && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-        lastVideoTime = video.currentTime;
-        const result = handAI.detectForVideo(video, performance.now());
-
-        if (result.landmarks && result.landmarks.length > 0) {
-          // Точка №8 в MediaPipe — кончик указательного пальца
-          const indexTip = result.landmarks[0][8];
-          // Переводим координаты пальца (0..1) в экранные координаты (-1..1)
-          const ndcX = indexTip.x * 2 - 1;
-          const ndcY = -(indexTip.y * 2 - 1);
-
-          // Пускаем луч от камеры через палец в комнату
-          ray.setFromCamera({ x: ndcX, y: ndcY }, camera);
-          
-          // Показываем белую точку на кончике пальца в 3D
-          fingerDot.visible = true;
-          ray.ray.at(1.1, fingerDot.position);
-
-          // Проверяем, попал ли палец по какому-нибудь мячику
-          const hits = ray.intersectObjects(balls);
-          if (hits.length > 0) {
-            const hitBall = hits[0].object;
-            if (hitBall.userData.velY === 0) {
-              hitBall.userData.velY = 0.05; // Подбрасываем мяч вверх
-              hitBall.material.color.setHex(Math.random() * 0xffffff);
-              hud.innerText = `ИИ распознал нажатие: ${hitBall.userData.name}!`;
-            }
-          }
-        } else {
-          fingerDot.visible = false;
-        }
+      // 1. Запрос гироскопа (для iPhone и Android)
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}
       }
 
-      renderer.render(scene, camera);
+      addEventListener('deviceorientation', e => {
+        if (e.alpha === null) return;
+        if (baseAlpha === null) baseAlpha = e.alpha;
+        yaw = ((e.alpha - baseAlpha) * Math.PI) / 180;
+        pitch = ((e.beta - 90) * Math.PI) / 180;
+      });
+
+      // 2. Запрос камеры
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        video.srcObject = stream;
+        await video.play();
+        hud.innerText = 'Готово! Крутите телефон и нажимайте на мячики!';
+      } catch (err) {
+        hud.innerText = 'Камера не включилась (' + err.message + '), но мячики работают!';
+      }
+    };
+
+    // Нажатие на мячик пальцем
+    canvas.addEventListener('pointerdown', e => {
+      balls.forEach(b => {
+        if (b.screenR && Math.hypot(e.clientX - b.screenX, e.clientY - b.screenY) < b.screenR * 1.3) {
+          b.vy = 0.06;
+          b.color = '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
+          hud.innerText = 'Вы нажали на ' + b.name + ' мяч!';
+        }
+      });
     });
+
+    // Главный цикл отрисовки 3D-мячиков
+    function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const fov = canvas.width * 0.8;
+
+      balls.forEach(b => {
+        // Физика прыжка
+        if (b.vy !== 0 || b.y > 0) {
+          b.y += b.vy;
+          b.vy -= 0.004;
+          if (b.y <= 0 && b.name !== 'Голубой') { b.y = 0; b.vy = 0; }
+          if (b.y <= 0.2 && b.name === 'Голубой') { b.y = 0.2; b.vy = 0; }
+        }
+
+        // Поворот мира относительно гироскопа телефона
+        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        const rx = b.x * cosY - b.z * sinY;
+        const rz = b.x * sinY + b.z * cosY;
+
+        if (rz > 0.2) {
+          b.screenX = canvas.width / 2 + (rx / rz) * fov;
+          b.screenY = canvas.height / 2 - ((b.y + pitch * 0.8) / rz) * fov;
+          b.screenR = (b.r / rz) * fov;
+
+          // Рисуем объёмный шар с бликом
+          const grad = ctx.createRadialGradient(b.screenX - b.screenR * 0.3, b.screenY - b.screenR * 0.3, b.screenR * 0.1, b.screenX, b.screenY, b.screenR);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.3, b.color);
+          grad.addColorStop(1, '#111111');
+
+          ctx.beginPath();
+          ctx.arc(b.screenX, b.screenY, b.screenR, 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+        } else {
+          b.screenR = 0;
+        }
+      });
+
+      requestAnimationFrame(loop);
+    }
+    loop();
   </script>
 </body>
 </html>
