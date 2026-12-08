@@ -1,221 +1,361 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Cardboard 6DoF + Нажатие рукой в воздухе</title>
-  <style>
-    body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; touch-action: none; }
-    #c { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; }
-    #hud { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #fff; padding: 6px 14px; border-radius: 14px; z-index: 10; font-size: 12px; text-align: center; pointer-events: none; border: 1px solid #4cc9f0; }
-    #btn { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 18px 28px; font-size: 16px; font-weight: bold; background: #e94560; color: #fff; border: none; border-radius: 12px; z-index: 20; cursor: pointer; }
-    #ipdBtn { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 8px 14px; font-size: 12px; background: rgba(255,255,255,0.2); color: #fff; border: 1px solid #fff; border-radius: 8px; z-index: 20; display: none; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Cardboard 6DoF v3.0</title>
+<style>
+*{box-sizing:border-box}
+html,body{
+  margin:0;width:100%;height:100%;overflow:hidden;
+  background:#000;color:white;font-family:Arial,sans-serif;
+  touch-action:none
+}
+#screen{
+  position:fixed;inset:0;width:100%;height:100%;
+  display:block;background:#000
+}
+#video{display:none}
+#hud{
+  position:fixed;top:10px;left:10px;z-index:5;
+  padding:10px 12px;background:#0009;
+  border:1px solid #ffffff30;border-radius:12px;
+  font-size:12px;line-height:1.6;
+  pointer-events:none
+}
+#controls{
+  position:fixed;bottom:15px;left:0;right:0;
+  display:flex;justify-content:center;gap:10px;z-index:6
+}
+button{
+  border:1px solid #ffffff55;background:#161616dd;
+  color:white;border-radius:12px;padding:12px 16px;
+  font-size:14px
+}
+#message{
+  position:fixed;inset:0;display:flex;align-items:center;
+  justify-content:center;text-align:center;padding:25px;
+  background:#080808;z-index:10;flex-direction:column;gap:15px
+}
+#message button{background:#1769ff;border:0}
+</style>
 </head>
 <body>
-  <div id="hud">Нажмите ЗАПУСТИТЬ, затем наводите палец в воздухе на шары</div>
-  <button id="btn">ЗАПУСТИТЬ CARDBOARD 6DoF</button>
-  <button id="ipdBtn">IPD: 64мм</button>
-  <video id="cam" autoplay playsinline muted style="display:none"></video>
-  <canvas id="c"></canvas>
 
-  <script>
-    const hud = document.getElementById('hud'), video = document.getElementById('cam'), btn = document.getElementById('btn'), ipdBtn = document.getElementById('ipdBtn');
-    const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
-    const aiCanvas = document.createElement('canvas'), aiCtx = aiCanvas.getContext('2d', { willReadFrequently: true });
-    aiCanvas.width = 64; aiCanvas.height = 48;
+<video id="video" autoplay muted playsinline></video>
+<canvas id="screen"></canvas>
 
-    function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
-    resize(); addEventListener('resize', resize);
+<div id="hud">
+  <b>CARDBOARD 6DoF v3.0</b><br>
+  Camera: <span id="cameraStatus">OFF</span><br>
+  Resolution: <span id="resolution">--</span><br>
+  FPS: <span id="fps">0</span><br>
+  Yaw: <span id="yaw">0</span>°<br>
+  Pitch: <span id="pitch">0</span>°<br>
+  Roll: <span id="roll">0</span>°<br>
+  Position: <span id="position">0 / 0 / 0</span>
+</div>
 
-    let posX = 0, posY = 0, posZ = 0, yaw = 0, pitch = 0, baseAlpha = null;
-    let ipd = 0.064, prevFrame = null;
-    // Координаты кончика пальца в кадре (0..1), сила движения и флаг нажатия в воздухе
-    let hand = { active: false, nx: 0.5, ny: 0.5, prevSize: 0, poke: false, hoverBall: null, hoverTime: 0 };
+<div id="controls">
+  <button id="reset">Reset</button>
+  <button id="quality">Quality: HIGH</button>
+  <button id="fullscreen">Fullscreen</button>
+</div>
 
-    const balls = [
-      { name: 'Красный', color: '#e94560', x: -0.35, y: 0.00, z: 1.35, r: 0.15, vy: 0, cd: 0 },
-      { name: 'Голубой', color: '#4cc9f0', x:  0.00, y: 0.16, z: 1.15, r: 0.15, vy: 0, cd: 0 },
-      { name: 'Зелёный', color: '#06d6a0', x:  0.35, y: 0.00, z: 1.35, r: 0.15, vy: 0, cd: 0 }
-    ];
+<div id="message">
+  <h2>CARDBOARD 6DoF</h2>
+  <div>Камера • Стереоскопия • Датчики движения</div>
+  <button id="start">ЗАПУСТИТЬ</button>
+  <small>Для работы камеры нужен HTTPS или localhost.</small>
+</div>
 
-    ipdBtn.onclick = () => {
-      ipd = ipd >= 0.08 ? 0.05 : +(ipd + 0.006).toFixed(3);
-      ipdBtn.innerText = 'IPD: ' + Math.round(ipd * 1000) + 'мм';
-    };
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('screen');
+const ctx = canvas.getContext('2d',{alpha:false});
+const $ = id => document.getElementById(id);
 
-    btn.onclick = async () => {
-      btn.style.display = 'none'; ipdBtn.style.display = 'block';
-      try { navigator.wakeLock?.request('screen'); } catch (e) {}
-      if (typeof DeviceOrientationEvent?.requestPermission === 'function') {
-        try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+let cameraReady=false;
+let highQuality=true;
+let yaw=0,pitch=0,roll=0;
+let pos={x:0,y:0,z:0};
+let lastTime=performance.now();
+let frames=0,fpsTime=performance.now();
+let currentFPS=0;
+let orientationReady=false;
+let sensorPermission=false;
+
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+
+function resize(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.round(innerWidth*dpr);
+  canvas.height=Math.round(innerHeight*dpr);
+  canvas.style.width=innerWidth+'px';
+  canvas.style.height=innerHeight+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='high';
+}
+window.addEventListener('resize',resize);
+resize();
+
+async function startCamera(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({
+      audio:false,
+      video:{
+        facingMode:{ideal:'environment'},
+        width:{ideal:1920},
+        height:{ideal:1080},
+        frameRate:{ideal:30,max:60}
       }
-      addEventListener('deviceorientation', e => {
-        if (e.alpha === null) return;
-        if (baseAlpha === null) baseAlpha = e.alpha;
-        yaw = ((e.alpha - baseAlpha) * Math.PI) / 180;
-        pitch = ((e.beta - 90) * Math.PI) / 180;
-      });
-      try {
-        video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: 320, height: 240 }, audio: false });
-        await video.play();
-        hud.innerText = 'Протяните руку в воздух: белый круг — ваш палец!';
-      } catch (err) {
-        hud.innerText = 'Ошибка камеры: ' + err.message;
-      }
-    };
+    });
 
-    // Анализ кадров: 6DoF комнаты + поиск пальца и нажатия в воздухе
-    function analyzeFrames() {
-      if (video.readyState < 2) return;
-      aiCtx.drawImage(video, 0, 0, 64, 48);
-      const curr = aiCtx.getImageData(0, 0, 64, 48).data;
-      if (!prevFrame) { prevFrame = new Uint8ClampedArray(curr); return; }
+    video.srcObject=stream;
+    await video.play();
 
-      // 1. 6DoF сдвиг комнаты (X, Y)
-      let bestDx = 0, bestDy = 0, minDiff = Infinity;
-      for (let dy = -3; dy <= 3; dy++) {
-        for (let dx = -3; dx <= 3; dx++) {
-          let diff = 0, count = 0;
-          for (let y = 6; y < 42; y += 3) {
-            for (let x = 6; x < 58; x += 3) {
-              const i1 = (y * 64 + x) * 4, i2 = ((y + dy) * 64 + (x + dx)) * 4;
-              diff += Math.abs(curr[i1] - prevFrame[i2]);
-              count++;
-            }
-          }
-          if (diff / count < minDiff) { minDiff = diff / count; bestDx = dx; bestDy = dy; }
-        }
-      }
+    cameraReady=true;
+    $('cameraStatus').textContent='ON';
 
-      // 2. 6DoF приближение/отдаление (Z)
-      let zoomDelta = 0, samples = 0;
-      for (let y = 10; y < 38; y += 4) {
-        for (let x = 12; x < 52; x += 4) {
-          const sx = Math.round(32 + (x - 32) * 0.92), sy = Math.round(24 + (y - 24) * 0.92);
-          const iC = (y * 64 + x) * 4, iZ = (sy * 64 + sx) * 4;
-          zoomDelta += Math.abs(curr[iC] - prevFrame[iC]) - Math.abs(curr[iC] - prevFrame[iZ]);
-          samples++;
-        }
-      }
+    const settings=stream.getVideoTracks()[0].getSettings();
+    $('resolution').textContent=
+      (settings.width||'?')+' × '+(settings.height||'?');
 
-      if (minDiff > 4 && minDiff < 40) {
-        posX -= bestDx * 0.014;
-        posY += bestDy * 0.014;
-        if (Math.abs(zoomDelta / samples) > 1.8) posZ += Math.sign(zoomDelta) * 0.022;
-      }
+    return true;
+  }catch(error){
+    $('cameraStatus').textContent='ERROR';
+    alert('Не удалось запустить камеру: '+error.message);
+    return false;
+  }
+}
 
-      // 3. Поиск руки и кончика пальца в воздухе (по цвету кожи + движению)
-      let handPixels = 0, tipX = 32, tipY = 48, sumX = 0, sumY = 0;
-      for (let y = 2; y < 46; y++) {
-        for (let x = 2; x < 62; x++) {
-          const i = (y * 64 + x) * 4;
-          const r = curr[i], g = curr[i + 1], b = curr[i + 2];
-          const motion = Math.abs(r - prevFrame[i]) + Math.abs(g - prevFrame[i + 1]);
-          // Фильтр оттенка кожи (R > G > B) или активного движения в кадре
-          const isSkin = (r > 85 && g > 40 && b > 20 && r > g && r > b && Math.abs(r - g) > 12);
-          if (isSkin && (motion > 14 || hand.active)) {
-            handPixels++;
-            sumX += x; sumY += y;
-            // Самая верхняя точка контура руки — это кончик вытянутого пальца
-            if (y < tipY) { tipY = y; tipX = x; }
-          }
-        }
-      }
-
-      if (handPixels > 12 && handPixels < 1800) {
-        hand.active = true;
-        // Плавное сглаживание координат кончика пальца
-        const targetNx = (tipX * 0.7 + (sumX / handPixels) * 0.3) / 64;
-        const targetNy = (tipY * 0.8 + (sumY / handPixels) * 0.2) / 48;
-        hand.nx += (targetNx - hand.nx) * 0.45;
-        hand.ny += (targetNy - hand.ny) * 0.45;
-
-        // Регистрация "тычка" в воздухе: контур руки резко увеличился (палец подался вперёд к камере)
-        hand.poke = (handPixels - hand.prevSize) > 28;
-        hand.prevSize = handPixels;
-      } else {
-        hand.active = false;
-        hand.poke = false;
-        hand.prevSize = 0;
-      }
-
-      prevFrame.set(curr);
+async function startSensors(){
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined' &&
+       typeof DeviceOrientationEvent.requestPermission==='function'){
+      const result=await DeviceOrientationEvent.requestPermission();
+      if(result!=='granted')return;
     }
 
-    function renderEye(eyeOffsetX, viewX, viewW) {
-      ctx.save();
-      ctx.beginPath(); ctx.rect(viewX, 0, viewW, canvas.height); ctx.clip();
+    window.addEventListener('deviceorientation',e=>{
+      if(e.alpha===null)return;
+      orientationReady=true;
 
-      if (video.readyState >= 2) ctx.drawImage(video, viewX, 0, viewW, canvas.height);
-      else { ctx.fillStyle = '#16213e'; ctx.fillRect(viewX, 0, viewW, canvas.height); }
+      yaw=e.alpha||0;
+      pitch=e.beta||0;
+      roll=e.gamma||0;
+    });
 
-      const fov = viewW * 0.9;
-      const hx = viewX + hand.nx * viewW;
-      const hy = hand.ny * canvas.height;
+    sensorPermission=true;
+  }catch(e){
+    console.warn('Orientation unavailable',e);
+  }
+}
 
-      balls.forEach(b => {
-        const wx = b.x - posX - eyeOffsetX, wy = b.y - posY, wz = b.z - posZ;
-        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-        const rx = wx * cosY - wz * sinY, rz = wx * sinY + wz * cosY;
+/* Экспериментальная оценка перемещения по акселерометру.
+   Это не метрический трекинг и со временем может дрейфовать. */
+let velocity={x:0,y:0,z:0};
 
-        if (rz > 0.15) {
-          const sx = viewX + viewW / 2 + (rx / rz) * fov;
-          const sy = canvas.height / 2 - ((wy + pitch * 0.8) / rz) * fov;
-          const sr = (b.r / rz) * fov;
+window.addEventListener('devicemotion',e=>{
+  const a=e.acceleration;
+  if(!a)return;
 
-          // Проверяем наведение пальца в воздухе на шарик (считаем один раз на левом глазу)
-          if (eyeOffsetX < 0 && hand.active && b.cd === 0) {
-            const dist = Math.hypot(hx - sx, hy - sy);
-            if (dist < sr * 1.35) {
-              hand.hoverTime++;
-              // Срабатывает при тычке пальцем вперёд ИЛИ удержании пальца на шаре 0.25 сек
-              if (hand.poke || hand.hoverTime > 8) {
-                b.vy = 0.06; b.cd = 25; hand.hoverTime = 0;
-                b.color = '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
-                hud.innerText = 'НАЖАТИЕ В ВОЗДУХЕ: ' + b.name + ' шар!';
-              }
-            } else if (hand.hoverBall === b) {
-              hand.hoverTime = 0;
-            }
-          }
+  const dt=0.016;
+  const factor=0.00015;
 
-          const g = ctx.createRadialGradient(sx - sr * 0.3, sy - sr * 0.3, sr * 0.1, sx, sy, sr);
-          g.addColorStop(0, '#fff'); g.addColorStop(0.35, b.color); g.addColorStop(1, '#000');
-          ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
-        }
-      });
+  velocity.x+=((a.x||0)*factor);
+  velocity.y+=((a.y||0)*factor);
+  velocity.z+=((a.z||0)*factor);
 
-      // Рисуем курсор кончика пальца в воздухе
-      if (hand.active) {
-        ctx.beginPath();
-        ctx.arc(hx, hy, hand.poke ? 18 : 12, 0, Math.PI * 2);
-        ctx.strokeStyle = hand.poke ? '#06d6a0' : '#ffffff';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+  velocity.x*=0.96;
+  velocity.y*=0.96;
+  velocity.z*=0.96;
 
-    function loop() {
-      analyzeFrames();
-      balls.forEach(b => {
-        if (b.cd > 0) b.cd--;
-        const baseY = b.name === 'Голубой' ? 0.16 : 0;
-        if (b.vy !== 0 || b.y > baseY) {
-          b.y += b.vy; b.vy -= 0.004;
-          if (b.y <= baseY) { b.y = baseY; b.vy = 0; }
-        }
-      });
+  pos.x=clamp(pos.x+velocity.x*dt,-2,2);
+  pos.y=clamp(pos.y+velocity.y*dt,-2,2);
+  pos.z=clamp(pos.z+velocity.z*dt,-2,2);
+});
 
-      const halfW = canvas.width / 2;
-      renderEye(-ipd / 2, 0, halfW);
-      renderEye(ipd / 2, halfW, halfW);
-      ctx.fillStyle = '#000'; ctx.fillRect(halfW - 2, 0, 4, canvas.height);
-      requestAnimationFrame(loop);
-    }
-    loop();
-  </script>
+function drawBackground(x,w,h){
+  if(!cameraReady || video.readyState<2){
+    ctx.fillStyle='#080808';
+    ctx.fillRect(x,0,w,h);
+    return;
+  }
+
+  const vw=video.videoWidth;
+  const vh=video.videoHeight;
+  if(!vw||!vh)return;
+
+  // Заполняем область, сохраняя пропорции камеры.
+  const scale=Math.max(w/vw,h/vh);
+  const sw=w/scale;
+  const sh=h/scale;
+  const sx=(vw-sw)/2;
+  const sy=(vh-sh)/2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x,0,w,h);
+  ctx.clip();
+
+  ctx.filter=highQuality
+    ?'brightness(1.04) contrast(1.06) saturate(1.08)'
+    :'none';
+
+  ctx.drawImage(video,sx,sy,sw,sh,x,0,w,h);
+  ctx.restore();
+}
+
+function project(x,y,z,eye){
+  const fov=500;
+  const depth=z+5;
+  const scale=fov/Math.max(0.5,depth);
+
+  return {
+    x:innerWidth/2 + (x-pos.x)*scale + eye,
+    y:innerHeight/2 - (y-pos.y)*scale,
+    scale
+  };
+}
+
+function drawScene(eye){
+  // Небольшая сетка для ощущения глубины.
+  ctx.save();
+  ctx.strokeStyle='#ffffff55';
+  ctx.lineWidth=1;
+
+  for(let i=-5;i<=5;i++){
+    const a=project(i,0,0,eye);
+    const b=project(i*2,0,8,eye);
+    ctx.beginPath();
+    ctx.moveTo(a.x,a.y);
+    ctx.lineTo(b.x,b.y);
+    ctx.stroke();
+  }
+
+  for(let z=1;z<=9;z++){
+    const left=project(-z,0,z,eye);
+    const right=project(z,0,z,eye);
+    ctx.beginPath();
+    ctx.moveTo(left.x,left.y);
+    ctx.lineTo(right.x,right.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Объекты виртуальной сцены.
+  const objects=[
+    {x:0,y:0,z:3,r:0.35,color:'#00eaff'},
+    {x:-1.3,y:0.5,z:5,r:0.45,color:'#ff3d85'},
+    {x:1.2,y:-0.4,z:6,r:0.5,color:'#8bff63'},
+    {x:0.3,y:1.2,z:8,r:0.55,color:'#ffc34d'}
+  ];
+
+  for(const o of objects){
+    const p=project(o.x,o.y,o.z,eye);
+    const r=o.r*p.scale;
+
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,r,0,Math.PI*2);
+    ctx.fillStyle=o.color;
+    ctx.shadowColor=o.color;
+    ctx.shadowBlur=18;
+    ctx.fill();
+    ctx.shadowBlur=0;
+  }
+}
+
+function render(){
+  const w=innerWidth;
+  const h=innerHeight;
+  const half=w/2;
+
+  ctx.clearRect(0,0,w,h);
+
+  // Два отдельных изображения для Cardboard.
+  drawBackground(0,half,h);
+  drawBackground(half,half,h);
+
+  // Условный стереоскопический сдвиг сцены.
+  const stereo=highQuality?10:7;
+  drawScene(-stereo);
+  drawScene(stereo);
+
+  // Разделитель между глазами.
+  ctx.fillStyle='#000';
+  ctx.fillRect(half-1,0,2,h);
+
+  // Лёгкая рамка.
+  ctx.strokeStyle='#ffffff25';
+  ctx.lineWidth=1;
+  ctx.strokeRect(0,0,half,h);
+  ctx.strokeRect(half,0,half,h);
+
+  frames++;
+  const now=performance.now();
+
+  if(now-fpsTime>=1000){
+    currentFPS=frames;
+    frames=0;
+    fpsTime=now;
+    $('fps').textContent=currentFPS;
+  }
+
+  $('yaw').textContent=Math.round(yaw);
+  $('pitch').textContent=Math.round(pitch);
+  $('roll').textContent=Math.round(roll);
+  $('position').textContent=
+    pos.x.toFixed(2)+' / '+pos.y.toFixed(2)+' / '+pos.z.toFixed(2);
+
+  requestAnimationFrame(render);
+}
+
+$('start').addEventListener('click',async()=>{
+  $('start').disabled=true;
+  const ok=await startCamera();
+  if(!ok){
+    $('start').disabled=false;
+    return;
+  }
+
+  await startSensors();
+  $('message').style.display='none';
+  render();
+});
+
+$('reset').addEventListener('click',()=>{
+  pos={x:0,y:0,z:0};
+  velocity={x:0,y:0,z:0};
+});
+
+$('quality').addEventListener('click',()=>{
+  highQuality=!highQuality;
+  $('quality').textContent=
+    'Quality: '+(highQuality?'HIGH':'NORMAL');
+});
+
+$('fullscreen').addEventListener('click',()=>{
+  if(!document.fullscreenElement){
+    document.documentElement.requestFullscreen?.();
+  }else{
+    document.exitFullscreen?.();
+  }
+});
+
+// Управление перемещением с клавиатуры для тестирования.
+window.addEventListener('keydown',e=>{
+  const step=0.15;
+  if(e.key==='w')pos.z-=step;
+  if(e.key==='s')pos.z+=step;
+  if(e.key==='a')pos.x-=step;
+  if(e.key==='d')pos.x+=step;
+  if(e.key===' ')pos.y+=step;
+  if(e.key==='Shift')pos.y-=step;
+});
+</script>
 </body>
 </html>
 
