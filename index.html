@@ -4,43 +4,33 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>AR OS v11.0 Cardboard</title>
+<title>AR OS v11.1 Cardboard</title>
 <style>
 *{box-sizing:border-box}
 html,body{
- margin:0;width:100%;height:100%;
- overflow:hidden;background:#000;
- touch-action:none;font-family:Arial,sans-serif
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#000;touch-action:none;
+ font-family:Arial,sans-serif
 }
-#screen{width:100%;height:100%;display:block}
+canvas{display:block;width:100%;height:100%}
+#video{position:fixed;left:-10px;top:-10px;width:2px;height:2px;opacity:0}
 #start{
  position:fixed;inset:0;z-index:10;
  display:flex;align-items:center;justify-content:center;
- flex-direction:column;gap:15px;
- background:#080b12;color:white;text-align:center;
- padding:24px
+ flex-direction:column;gap:16px;
+ background:#080b12;color:white;text-align:center;padding:24px
 }
 #start h2{margin:0;font-size:25px}
-#start p{
- color:#aabbd5;font-size:13px;
- line-height:1.7;max-width:340px
-}
-#start button{
- border:0;border-radius:13px;
- padding:16px 30px;background:#397cff;
- color:white;font-size:17px;font-weight:bold
+#start p{color:#aabbd5;font-size:13px;line-height:1.7;max-width:340px}
+button{
+ border:0;border-radius:13px;padding:16px 30px;
+ background:#397cff;color:white;font-size:16px;font-weight:bold
 }
 #status{font-size:12px;color:#8fb8ff;min-height:18px}
 #exit{
- position:fixed;right:12px;top:12px;
- z-index:11;width:38px;height:38px;
- border:0;border-radius:50%;
- background:#18243a99;color:white;font-size:22px
-}
-#video{
- position:fixed;left:-10px;top:-10px;
- width:2px;height:2px;opacity:0;
- pointer-events:none
+ position:fixed;right:12px;top:12px;z-index:11;
+ width:38px;height:38px;padding:0;
+ border-radius:50%;background:#18243aaa;color:white;font-size:22px
 }
 </style>
 </head>
@@ -50,13 +40,13 @@ html,body{
 <canvas id="screen"></canvas>
 
 <div id="start">
- <h2>AR OS <span style="color:#5795ff">v11.0</span></h2>
- <div>CAMERA HAND · CARDBOARD</div>
+ <h2>AR OS <span style="color:#5795ff">v11.1</span></h2>
+ <div>CARDBOARD · HAND TRACKING</div>
  <p>
- Камера ищет руку.<br>
- A перемещается к руке автоматически.<br>
- Гироскоп управляет направлением взгляда.<br>
- Задержи руку в центре прицела, чтобы включить или остановить слежение.
+ Покажи руку задней камере.<br>
+ A перемещается к найденной руке.<br>
+ Гироскоп управляет обзором.<br>
+ Задержи руку в центре прицела, чтобы остановить или возобновить слежение.
  </p>
  <button id="launch">ЗАПУСТИТЬ</button>
  <div id="status"></div>
@@ -67,15 +57,15 @@ html,body{
 <script>
 'use strict';
 
-// ======================================
+// ===================================
 // CANVAS
-// ======================================
+// ===================================
 
 const canvas=document.querySelector('#screen');
 const ctx=canvas.getContext('2d');
 
-const sceneCanvas=document.createElement('canvas');
-const sceneCtx=sceneCanvas.getContext('2d');
+const stage=document.createElement('canvas');
+const sctx=stage.getContext('2d');
 
 const video=document.querySelector('#video');
 
@@ -85,11 +75,7 @@ let DPR=1;
 
 const FOV=75*Math.PI/180;
 const EYE=.032;
-
-// Приближённая коррекция линз Cardboard.
-// Отрицательное значение создаёт бочкообразную
-// предварительную деформацию изображения.
-const BARREL=-0.035;
+const BARREL=.025;
 
 function resize(){
  W=innerWidth;
@@ -99,92 +85,75 @@ function resize(){
  canvas.width=Math.round(W*DPR);
  canvas.height=Math.round(H*DPR);
 
- sceneCanvas.width=canvas.width;
- sceneCanvas.height=canvas.height;
+ stage.width=canvas.width;
+ stage.height=canvas.height;
 }
 
 resize();
 addEventListener('resize',resize);
 
-// ======================================
+// ===================================
 // VECTOR MATH
-// ======================================
+// ===================================
 
 function V(x=0,y=0,z=0){return {x,y,z}}
+function add(a,b){return V(a.x+b.x,a.y+b.y,a.z+b.z)}
+function sub(a,b){return V(a.x-b.x,a.y-b.y,a.z-b.z)}
+function mul(a,s){return V(a.x*s,a.y*s,a.z*s)}
+function dot(a,b){return a.x*b.x+a.y*b.y+a.z*b.z}
 
-function add(a,b){
- return V(a.x+b.x,a.y+b.y,a.z+b.z)
-}
-function sub(a,b){
- return V(a.x-b.x,a.y-b.y,a.z-b.z)
-}
-function mul(a,s){
- return V(a.x*s,a.y*s,a.z*s)
-}
-function dot(a,b){
- return a.x*b.x+a.y*b.y+a.z*b.z
-}
 function cross(a,b){
  return V(
   a.y*b.z-a.z*b.y,
   a.z*b.x-a.x*b.z,
   a.x*b.y-a.y*b.x
- )
+ );
 }
-function normalize(a){
+
+function norm(a){
  const l=Math.hypot(a.x,a.y,a.z)||1;
- return mul(a,1/l)
+ return mul(a,1/l);
 }
 
-// ======================================
+function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
+
+// ===================================
 // QUATERNIONS
-// ======================================
+// ===================================
 
-function Q(x=0,y=0,z=0,w=1){
- return {x,y,z,w}
-}
+function Q(x=0,y=0,z=0,w=1){return {x,y,z,w}}
 
-function qMul(a,b){
+function qm(a,b){
  return Q(
   a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
   a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,
   a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,
   a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z
- )
-}
-
-function qInv(q){
- return Q(-q.x,-q.y,-q.z,q.w)
-}
-
-function qNorm(q){
- const l=Math.hypot(q.x,q.y,q.z,q.w)||1;
- return Q(q.x/l,q.y/l,q.z/l,q.w/l)
-}
-
-function qAxis(axis,angle){
- const s=Math.sin(angle/2);
- return Q(
-  axis.x*s,
-  axis.y*s,
-  axis.z*s,
-  Math.cos(angle/2)
- )
-}
-
-function qRotate(p,q){
- const result=qMul(
-  qMul(q,Q(p.x,p.y,p.z,0)),
-  qInv(q)
  );
- return V(result.x,result.y,result.z)
+}
+
+function qi(q){return Q(-q.x,-q.y,-q.z,q.w)}
+
+function qn(q){
+ const l=Math.hypot(q.x,q.y,q.z,q.w)||1;
+ return Q(q.x/l,q.y/l,q.z/l,q.w/l);
+}
+
+function qa(axis,angle){
+ const s=Math.sin(angle/2);
+ return Q(axis.x*s,axis.y*s,axis.z*s,Math.cos(angle/2));
+}
+
+function qr(v,q){
+ const r=qm(qm(q,Q(v.x,v.y,v.z,0)),qi(q));
+ return V(r.x,r.y,r.z);
 }
 
 function qBlend(a,b,t){
- if(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0){
+ if(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0)
   b=Q(-b.x,-b.y,-b.z,-b.w);
- }
- return qNorm(Q(
+
+ return qn(Q(
   a.x+(b.x-a.x)*t,
   a.y+(b.y-a.y)*t,
   a.z+(b.z-a.z)*t,
@@ -192,73 +161,69 @@ function qBlend(a,b,t){
  ));
 }
 
-// ======================================
-// GYROSCOPE / HEAD GAZE
-// ======================================
+// ===================================
+// GYROSCOPE
+// ===================================
+
+const X=V(1,0,0);
+const Y=V(0,1,0);
+const Z=V(0,0,1);
 
 let cameraQ=Q();
 let sensorBase=null;
 let gyroActive=false;
-let manualYaw=0;
-let manualPitch=0;
-
-const AXIS_X=V(1,0,0);
-const AXIS_Y=V(0,1,0);
-const AXIS_Z=V(0,0,1);
 
 function orientationHandler(e){
  if(e.alpha===null||e.beta===null||e.gamma===null)return;
 
- const a=e.alpha*Math.PI/180;
- const b=e.beta*Math.PI/180;
- const g=-e.gamma*Math.PI/180;
+ const alpha=e.alpha*Math.PI/180;
+ const beta=e.beta*Math.PI/180;
+ const gamma=-e.gamma*Math.PI/180;
 
- const qY=qAxis(AXIS_Y,a);
- const qX=qAxis(AXIS_X,b);
- const qZ=qAxis(AXIS_Z,g);
+ let q=qm(
+  qm(qa(Y,alpha),qa(X,beta)),
+  qa(Z,gamma)
+ );
 
- let q=qMul(qMul(qY,qX),qZ);
-
- // Поправка ориентации телефона
- q=qMul(q,qAxis(AXIS_X,-Math.PI/2));
+ q=qm(q,qa(X,-Math.PI/2));
 
  const screenAngle=(screen.orientation?.angle||0)*Math.PI/180;
- q=qMul(q,qAxis(AXIS_Z,-screenAngle));
- q=qNorm(q);
+ q=qm(q,qa(Z,-screenAngle));
+ q=qn(q);
 
  if(!sensorBase){
-  sensorBase=qInv(q);
+  sensorBase=qi(q);
   cameraQ=Q();
  }else{
-  cameraQ=qNorm(qMul(sensorBase,q));
+  cameraQ=qn(qm(sensorBase,q));
  }
 
  gyroActive=true;
 }
 
-function axes(){
+function getAxes(){
  return {
-  right:qRotate(AXIS_X,cameraQ),
-  up:qRotate(AXIS_Y,cameraQ),
-  forward:qRotate(V(0,0,-1),cameraQ)
+  right:qr(X,cameraQ),
+  up:qr(Y,cameraQ),
+  forward:qr(V(0,0,-1),cameraQ)
  };
 }
 
-// ======================================
+// ===================================
 // 3D LETTER A
-// ======================================
+// ===================================
 
 const object={
  position:V(0,0,-1.5),
  rotation:Q(),
- visible:false
+ visible:true
 };
 
 const faces=[];
 
-function createBeam(a,b,radius,depth){
- const d=normalize(sub(b,a));
- const side=normalize(V(-d.y,d.x,0));
+function beam(a,b,radius,depth){
+ const direction=norm(sub(b,a));
+ const side=norm(V(-direction.y,direction.x,0));
  const sw=mul(side,radius);
  const z=V(0,0,depth/2);
 
@@ -274,302 +239,268 @@ function createBeam(a,b,radius,depth){
  ];
 
  const quads=[
-  [0,1,2,3],
-  [4,7,6,5],
-  [0,3,7,4],
-  [1,5,6,2],
-  [0,4,5,1],
-  [3,2,6,7]
+  [0,1,2,3],[4,7,6,5],
+  [0,3,7,4],[1,5,6,2],
+  [0,4,5,1],[3,2,6,7]
  ];
 
- for(const indices of quads){
-  faces.push({
-   vertices:indices.map(i=>vertices[i])
-  });
+ for(const ids of quads){
+  faces.push({v:ids.map(i=>vertices[i])});
  }
 }
 
-createBeam(V(-.38,-.5,0),V(0,.5,0),.07,.13);
-createBeam(V(.38,-.5,0),V(0,.5,0),.07,.13);
-createBeam(V(-.21,-.12,0),V(.21,-.12,0),.06,.14);
+beam(V(-.38,-.5,0),V(0,.5,0),.07,.13);
+beam(V(.38,-.5,0),V(0,.5,0),.07,.13);
+beam(V(-.21,-.12,0),V(.21,-.12,0),.06,.14);
 
 function worldVertex(p){
- return add(object.position,qRotate(p,object.rotation))
+ return add(object.position,qr(p,object.rotation));
 }
 
-// ======================================
+// ===================================
 // 3D PROJECTION
-// ======================================
+// ===================================
 
-function project(p,eyeOffset,originX,viewWidth){
- const basis=axes();
- const eye=mul(basis.right,eyeOffset);
- const relative=sub(p,eye);
+function project(p,eye,x0,w){
+ const a=getAxes();
+ const relative=sub(p,mul(a.right,eye));
 
- const x=dot(relative,basis.right);
- const y=dot(relative,basis.up);
- const z=dot(relative,basis.forward);
+ const px=dot(relative,a.right);
+ const py=dot(relative,a.up);
+ const pz=dot(relative,a.forward);
 
- if(z<=.06)return null;
+ if(pz<=.05)return null;
 
  const focal=H/(2*Math.tan(FOV/2));
 
  return {
-  x:originX+viewWidth/2+x*focal/z,
-  y:H/2-y*focal/z,
-  z
+  x:x0+w/2+px*focal/pz,
+  y:H/2-py*focal/pz,
+  z:pz
  };
 }
 
-function drawLetter(x,w,eyeOffset){
- if(!object.visible)return;
+// ===================================
+// DRAW LETTER
+// ===================================
 
- const rendered=[];
+function drawLetter(x0,w,eye){
+ const sorted=[];
 
  for(const face of faces){
-  const vertices=face.vertices.map(worldVertex);
-  const points=vertices.map(p=>
-   project(p,eyeOffset,x,w)
-  );
+  const vertices=face.v.map(worldVertex);
+  const points=vertices.map(p=>project(p,eye,x0,w));
 
   if(points.some(p=>!p))continue;
 
-  const normal=normalize(cross(
+  const normal=norm(cross(
    sub(vertices[1],vertices[0]),
    sub(vertices[2],vertices[0])
   ));
 
-  const worldNormal=normalize(
-   qRotate(normal,object.rotation)
-  );
+  const brightness=.48+.52*Math.abs(dot(
+   norm(qr(normal,object.rotation)),
+   norm(V(-.4,.7,.8))
+  ));
 
-  const light=normalize(V(-.4,.7,.8));
-  const brightness=.48+.52*Math.abs(dot(worldNormal,light));
-
-  rendered.push({
+  sorted.push({
    points,
-   depth:points.reduce((s,p)=>s+p.z,0)/points.length,
+   depth:points.reduce((sum,p)=>sum+p.z,0)/points.length,
    brightness
   });
  }
 
- rendered.sort((a,b)=>b.depth-a.depth);
+ sorted.sort((a,b)=>b.depth-a.depth);
 
- for(const face of rendered){
-  const c=Math.round(70*face.brightness);
-  const g=Math.round(145*face.brightness);
-  const b=Math.round(255*face.brightness);
+ for(const f of sorted){
+  const r=Math.round(65*f.brightness);
+  const g=Math.round(145*f.brightness);
+  const b=Math.round(255*f.brightness);
 
-  ctx.beginPath();
-  ctx.moveTo(face.points[0].x,face.points[0].y);
+  sctx.beginPath();
+  sctx.moveTo(f.points[0].x,f.points[0].y);
 
-  for(let i=1;i<face.points.length;i++){
-   ctx.lineTo(face.points[i].x,face.points[i].y);
+  for(let i=1;i<f.points.length;i++){
+   sctx.lineTo(f.points[i].x,f.points[i].y);
   }
 
-  ctx.closePath();
-  ctx.fillStyle=`rgb(${c},${g},${b})`;
-  ctx.fill();
+  sctx.closePath();
+  sctx.fillStyle=`rgb(${r},${g},${b})`;
+  sctx.fill();
 
-  ctx.strokeStyle='rgba(165,210,255,.65)';
-  ctx.lineWidth=1.3;
-  ctx.stroke();
+  sctx.strokeStyle='rgba(170,215,255,.7)';
+  sctx.lineWidth=1.2;
+  sctx.stroke();
  }
 }
 
-// ======================================
-// SIMPLE HAND DETECTION
-// No AI models and no external libraries
-// ======================================
+// ===================================
+// GAZE RETICLE
+// ===================================
+
+let gazeProgress=0;
+
+function drawReticle(x0,w){
+ const cx=x0+w/2;
+ const cy=H/2;
+
+ sctx.save();
+ sctx.strokeStyle='rgba(220,235,255,.8)';
+ sctx.lineWidth=1.4;
+
+ sctx.beginPath();
+ sctx.arc(cx,cy,7,0,Math.PI*2);
+ sctx.stroke();
+
+ sctx.beginPath();
+ sctx.moveTo(cx-14,cy);
+ sctx.lineTo(cx-5,cy);
+ sctx.moveTo(cx+5,cy);
+ sctx.lineTo(cx+14,cy);
+ sctx.moveTo(cx,cy-14);
+ sctx.lineTo(cx,cy-5);
+ sctx.moveTo(cx,cy+5);
+ sctx.lineTo(cx,cy+14);
+ sctx.stroke();
+
+ if(gazeProgress>0){
+  sctx.beginPath();
+  sctx.arc(cx,cy,13,-Math.PI/2,-Math.PI/2+Math.PI*2*gazeProgress);
+  sctx.strokeStyle='#55a0ff';
+  sctx.lineWidth=3;
+  sctx.stroke();
+ }
+
+ sctx.restore();
+}
+
+// ===================================
+// HAND DETECTION
+// ===================================
 
 const SW=88;
 const SH=66;
+const TOTAL=SW*SH;
 
-const sampleCanvas=document.createElement('canvas');
-sampleCanvas.width=SW;
-sampleCanvas.height=SH;
+const sample=document.createElement('canvas');
+sample.width=SW;
+sample.height=SH;
 
-const sampleCtx=sampleCanvas.getContext('2d',{
+const sampleCtx=sample.getContext('2d',{
  willReadFrequently:true
 });
 
-const total=SW*SH;
-const binary=new Uint8Array(total);
-const visited=new Uint8Array(total);
-const stack=new Int32Array(total);
+const pixels=new Uint8Array(TOTAL);
+const visited=new Uint8Array(TOTAL);
+const stack=new Int32Array(TOTAL);
 
 let hand=null;
 let lastHandTime=0;
-let lastProcessTime=0;
+let lastProcess=0;
 
 function isSkin(r,g,b){
- // Approximate YCbCr skin-color filter
  const cb=128-.168736*r-.331264*g+.5*b;
  const cr=128+.5*r-.418688*g-.081312*b;
+ const y=.299*r+.587*g+.114*b;
 
- return (
-  r>60 && g>30 && b>15 &&
-  r>g*.88 &&
-  r>b*1.08 &&
-  cb>72 && cb<137 &&
-  cr>128 && cr<181 &&
-  Math.max(r,g,b)-Math.min(r,g,b)>12
- );
+ return y>35 &&
+  r>g*.85 &&
+  r>b*1.05 &&
+  cb>65&&cb<140 &&
+  cr>120&&cr<185;
 }
 
 function detectHand(){
  if(video.readyState<2)return null;
 
- try{
-  sampleCtx.drawImage(video,0,0,SW,SH);
+ sampleCtx.drawImage(video,0,0,SW,SH);
 
-  const image=sampleCtx.getImageData(0,0,SW,SH);
-  const data=image.data;
+ const image=sampleCtx.getImageData(0,0,SW,SH).data;
 
-  binary.fill(0);
-  visited.fill(0);
+ pixels.fill(0);
+ visited.fill(0);
 
-  for(let i=0;i<total;i++){
-   const p=i*4;
-
-   if(isSkin(data[p],data[p+1],data[p+2])){
-    binary[i]=1;
-   }
+ for(let i=0;i<TOTAL;i++){
+  const p=i*4;
+  if(isSkin(image[p],image[p+1],image[p+2])){
+   pixels[i]=1;
   }
+ }
 
-  let best=null;
+ let best=null;
 
-  for(let i=0;i<total;i++){
-   if(!binary[i]||visited[i])continue;
+ for(let i=0;i<TOTAL;i++){
+  if(!pixels[i]||visited[i])continue;
 
-   let top=0;
-   stack[top++]=i;
-   visited[i]=1;
+  let top=0;
+  stack[top++]=i;
+  visited[i]=1;
 
-   let count=0;
-   let sumX=0;
-   let sumY=0;
-   let minX=SW;
-   let maxX=0;
-   let minY=SH;
-   let maxY=0;
+  let count=0;
+  let sx=0,sy=0;
+  let minX=SW,maxX=0,minY=SH,maxY=0;
 
-   while(top>0){
-    const index=stack[--top];
-    const px=index%SW;
-    const py=Math.floor(index/SW);
+  while(top){
+   const index=stack[--top];
+   const px=index%SW;
+   const py=Math.floor(index/SW);
 
-    count++;
-    sumX+=px;
-    sumY+=py;
+   count++;
+   sx+=px;
+   sy+=py;
 
-    minX=Math.min(minX,px);
-    maxX=Math.max(maxX,px);
-    minY=Math.min(minY,py);
-    maxY=Math.max(maxY,py);
+   minX=Math.min(minX,px);
+   maxX=Math.max(maxX,px);
+   minY=Math.min(minY,py);
+   maxY=Math.max(maxY,py);
 
-    const neighbors=[
-     px>0?index-1:-1,
-     px<SW-1?index+1:-1,
-     py>0?index-SW:-1,
-     py<SH-1?index+SW:-1
-    ];
+   const neighbors=[
+    px>0?index-1:-1,
+    px<SW-1?index+1:-1,
+    py>0?index-SW:-1,
+    py<SH-1?index+SW:-1
+   ];
 
-    for(const n of neighbors){
-     if(n>=0&&binary[n]&&!visited[n]){
-      visited[n]=1;
-      stack[top++]=n;
-     }
+   for(const n of neighbors){
+    if(n>=0&&pixels[n]&&!visited[n]){
+     visited[n]=1;
+     stack[top++]=n;
     }
    }
-
-   const boxW=maxX-minX+1;
-   const boxH=maxY-minY+1;
-   const aspect=boxW/boxH;
-
-   if(
-    count<30 ||
-    count>total*.28 ||
-    aspect<.2 ||
-    aspect>4
-   )continue;
-
-   if(!best||count>best.count){
-    best={
-     count,
-     x:sumX/count/SW,
-     y:sumY/count/SH,
-     width:boxW/SW,
-     height:boxH/SH
-    };
-   }
   }
 
-  return best;
+  const boxW=maxX-minX+1;
+  const boxH=maxY-minY+1;
+  const aspect=boxW/boxH;
 
- }catch(e){
-  return null;
+  if(count<24||count>TOTAL*.35||aspect<.18||aspect>3.5)continue;
+
+  if(!best||count>best.count){
+   best={
+    count,
+    x:sx/count/SW,
+    y:sy/count/SH,
+    width:boxW/SW,
+    height:boxH/SH
+   };
+  }
  }
+
+ return best;
 }
 
-// ======================================
-// TELEPORT LETTER TO HAND
-// ======================================
+// ===================================
+// MOVE A TO HAND
+// ===================================
 
 let followHand=true;
 let gazeStart=0;
 let gazeFired=false;
-let gazeProgress=0;
-
-function clamp(v,min,max){
- return Math.max(min,Math.min(max,v));
-}
-
-function updateHand(){
- const now=performance.now();
-
- // Do not process every camera frame.
- if(now-lastProcessTime<65)return;
- lastProcessTime=now;
-
- const detected=detectHand();
-
- if(detected){
-  lastHandTime=now;
-
-  if(!hand){
-   hand=detected;
-  }else{
-   hand={
-    x:hand.x*.48+detected.x*.52,
-    y:hand.y*.48+detected.y*.52,
-    width:hand.width*.48+detected.width*.52,
-    height:hand.height*.48+detected.height*.52,
-    count:detected.count
-   };
-  }
-
-  if(followHand){
-   moveLetterToHand(hand);
-  }
-
-  updateGazeToggle(hand,now);
-
- }else{
-  if(now-lastHandTime>350){
-   hand=null;
-   gazeStart=0;
-   gazeProgress=0;
-   gazeFired=false;
-  }
- }
-}
 
 function moveLetterToHand(h){
- const basis=axes();
+ const basis=getAxes();
 
- // Estimate distance from apparent hand size.
- const apparent=Math.max(h.height,.07);
+ const apparent=Math.max(h.height,.06);
  const depth=clamp(
   .30/(2*Math.tan(FOV/2)*apparent),
   .65,
@@ -578,11 +509,8 @@ function moveLetterToHand(h){
 
  const aspect=(W/2)/H;
 
- const offsetX=(h.x-.5)*
-  2*depth*Math.tan(FOV/2)*aspect;
-
- const offsetY=(.5-h.y)*
-  2*depth*Math.tan(FOV/2);
+ const offsetX=(h.x-.5)*2*depth*Math.tan(FOV/2)*aspect;
+ const offsetY=(.5-h.y)*2*depth*Math.tan(FOV/2);
 
  let target=mul(basis.forward,depth);
  target=add(target,mul(basis.right,offsetX));
@@ -594,32 +522,20 @@ function moveLetterToHand(h){
   object.visible=true;
  }else{
   object.position=add(
-   mul(object.position,.42),
-   mul(target,.58)
+   mul(object.position,.35),
+   mul(target,.65)
   );
-  object.rotation=qBlend(
-   object.rotation,
-   cameraQ,
-   .35
-  );
+
+  object.rotation=qBlend(object.rotation,cameraQ,.25);
  }
 }
 
-// ======================================
-// HEAD GAZE TOGGLE
-// Keep detected hand near screen center
-// ======================================
+function updateGaze(h,now){
+ const d=Math.hypot(h.x-.5,h.y-.5);
 
-function updateGazeToggle(h,now){
- const distance=Math.hypot(
-  h.x-.5,
-  h.y-.5
- );
-
- if(distance<.12){
+ if(d<.12){
   if(!gazeStart)gazeStart=now;
-
-  gazeProgress=clamp((now-gazeStart)/1100,0,1);
+  gazeProgress=clamp((now-gazeStart)/1000,0,1);
 
   if(gazeProgress>=1&&!gazeFired){
    followHand=!followHand;
@@ -632,195 +548,175 @@ function updateGazeToggle(h,now){
  }
 }
 
-// ======================================
-// CARDBOARD GAZE RETICLE
-// ======================================
+function updateHand(){
+ const now=performance.now();
 
-function drawReticle(x,w){
- const cx=x+w/2;
- const cy=H/2;
+ if(now-lastProcess<70)return;
+ lastProcess=now;
 
- ctx.save();
+ let found=null;
 
- ctx.strokeStyle='rgba(210,230,255,.75)';
- ctx.lineWidth=1.5;
-
- ctx.beginPath();
- ctx.arc(cx,cy,7,0,Math.PI*2);
- ctx.stroke();
-
- ctx.beginPath();
- ctx.moveTo(cx-14,cy);
- ctx.lineTo(cx-5,cy);
- ctx.moveTo(cx+5,cy);
- ctx.lineTo(cx+14,cy);
- ctx.moveTo(cx,cy-14);
- ctx.lineTo(cx,cy-5);
- ctx.moveTo(cx,cy+5);
- ctx.lineTo(cx,cy+14);
- ctx.stroke();
-
- if(gazeProgress>0){
-  ctx.beginPath();
-  ctx.arc(
-   cx,cy,12,
-   -Math.PI/2,
-   -Math.PI/2+Math.PI*2*gazeProgress
-  );
-  ctx.strokeStyle='#55a0ff';
-  ctx.lineWidth=3;
-  ctx.stroke();
+ try{
+  found=detectHand();
+ }catch(e){
+  return;
  }
 
- ctx.restore();
+ if(found){
+  lastHandTime=now;
+
+  if(hand){
+   hand={
+    x:hand.x*.4+found.x*.6,
+    y:hand.y*.4+found.y*.6,
+    width:hand.width*.4+found.width*.6,
+    height:hand.height*.4+found.height*.6
+   };
+  }else{
+   hand=found;
+  }
+
+  updateGaze(hand,now);
+
+  if(followHand)moveLetterToHand(hand);
+
+ }else if(now-lastHandTime>400){
+  hand=null;
+  gazeStart=0;
+  gazeProgress=0;
+  gazeFired=false;
+ }
 }
 
-// ======================================
-// EYE VIEW
-// ======================================
+// ===================================
+// CARDBOARD SCENE
+// ===================================
 
-function renderEye(x,w,eyeOffset){
- ctx.save();
+function renderEye(x0,w,eye){
+ sctx.save();
 
- ctx.beginPath();
- ctx.rect(x,0,w,H);
- ctx.clip();
+ sctx.beginPath();
+ sctx.rect(x0,0,w,H);
+ sctx.clip();
 
- // Camera passthrough
+ // Camera image
  if(video.readyState>=2){
-  ctx.drawImage(video,x,0,w,H);
+  sctx.drawImage(video,x0,0,w,H);
  }else{
-  ctx.fillStyle='#000';
-  ctx.fillRect(x,0,w,H);
+  sctx.fillStyle='#000';
+  sctx.fillRect(x0,0,w,H);
  }
 
- // A follows detected hand
- drawLetter(x,w,eyeOffset);
+ drawLetter(x0,w,eye);
+ drawReticle(x0,w);
 
- // Cardboard reticle
- drawReticle(x,w);
-
- ctx.restore();
+ sctx.restore();
 }
 
-// ======================================
+// ===================================
 // BARREL DISTORTION
-// Warp each eye independently
-// ======================================
+// ===================================
 
 function mapWarp(x0,w,x,y){
  const u=(x-x0)/w*2-1;
  const v=y/H*2-1;
+ const r2=u*u+v*v;
 
- const radius=u*u+v*v;
- const factor=1+BARREL*radius;
+ const factor=1-BARREL*r2;
 
  return {
-  x:(x0+(u*factor+1)*w/2)*DPR,
-  y:(v*factor+1)*H/2*DPR
+  x:(x0+w/2+u*factor*w/2)*DPR,
+  y:(H/2+v*factor*H/2)*DPR
  };
 }
 
-function drawWarpTriangle(src,dst){
- const x0=src[0].x;
- const y0=src[0].y;
- const x1=src[1].x;
- const y1=src[1].y;
- const x2=src[2].x;
- const y2=src[2].y;
-
- const u0=dst[0].x;
- const v0=dst[0].y;
- const u1=dst[1].x;
- const v1=dst[1].y;
- const u2=dst[2].x;
- const v2=dst[2].y;
+function drawTriangle(src,dst){
+ const [p0,p1,p2]=src;
+ const [q0,q1,q2]=dst;
 
  const den=
-  x0*(y1-y2)+
-  x1*(y2-y0)+
-  x2*(y0-y1);
+  p0.x*(p1.y-p2.y)+
+  p1.x*(p2.y-p0.y)+
+  p2.x*(p0.y-p1.y);
 
  if(Math.abs(den)<.001)return;
 
- const a=(
-  u0*(y1-y2)+
-  u1*(y2-y0)+
-  u2*(y0-y1)
- )/den;
+ function solve(a,b,c){
+  return (
+   a*(p1.y-p2.y)+
+   b*(p2.y-p0.y)+
+   c*(p0.y-p1.y)
+  )/den;
+ }
 
+ const a=solve(q0.x,q1.x,q2.x);
  const c=(
-  u0*(x2-x1)+
-  u1*(x0-x2)+
-  u2*(x1-x0)
+  q0.x*(p2.x-p1.x)+
+  q1.x*(p0.x-p2.x)+
+  q2.x*(p1.x-p0.x)
  )/den;
 
  const e=(
-  u0*(x1*y2-x2*y1)+
-  u1*(x2*y0-x0*y2)+
-  u2*(x0*y1-x1*y0)
+  q0.x*(p1.x*p2.y-p2.x*p1.y)+
+  q1.x*(p2.x*p0.y-p0.x*p2.y)+
+  q2.x*(p0.x*p1.y-p1.x*p0.y)
  )/den;
 
- const b=(
-  v0*(y1-y2)+
-  v1*(y2-y0)+
-  v2*(y0-y1)
- )/den;
+ const b=solve(q0.y,q1.y,q2.y);
 
  const d=(
-  v0*(x2-x1)+
-  v1*(x0-x2)+
-  v2*(x1-x0)
+  q0.y*(p2.x-p1.x)+
+  q1.y*(p0.x-p2.x)+
+  q2.y*(p1.x-p0.x)
  )/den;
 
  const f=(
-  v0*(x1*y2-x2*y1)+
-  v1*(x2*y0-x0*y2)+
-  v2*(x0*y1-x1*y0)
+  q0.y*(p1.x*p2.y-p2.x*p1.y)+
+  q1.y*(p2.x*p0.y-p0.x*p2.y)+
+  q2.y*(p0.x*p1.y-p1.x*p0.y)
  )/den;
 
  ctx.save();
 
  ctx.beginPath();
- ctx.moveTo(u0,v0);
- ctx.lineTo(u1,v1);
- ctx.lineTo(u2,v2);
+ ctx.moveTo(q0.x,q0.y);
+ ctx.lineTo(q1.x,q1.y);
+ ctx.lineTo(q2.x,q2.y);
  ctx.closePath();
  ctx.clip();
 
  ctx.transform(a,b,c,d,e,f);
- ctx.drawImage(sceneCanvas,0,0);
+ ctx.drawImage(stage,0,0);
 
  ctx.restore();
 }
 
 function warpEye(x0,w){
- const cols=9;
- const rows=9;
+ const n=7;
 
- for(let y=0;y<rows;y++){
-  for(let x=0;x<cols;x++){
-   const xA=x0+x*w/cols;
-   const xB=x0+(x+1)*w/cols;
-   const yA=y*H/rows;
-   const yB=(y+1)*H/rows;
+ for(let y=0;y<n;y++){
+  for(let x=0;x<n;x++){
+   const xa=x0+x*w/n;
+   const xb=x0+(x+1)*w/n;
+   const ya=y*H/n;
+   const yb=(y+1)*H/n;
 
-   const s00={x:xA*DPR,y:yA*DPR};
-   const s10={x:xB*DPR,y:yA*DPR};
-   const s01={x:xA*DPR,y:yB*DPR};
-   const s11={x:xB*DPR,y:yB*DPR};
+   const s00={x:xa*DPR,y:ya*DPR};
+   const s10={x:xb*DPR,y:ya*DPR};
+   const s01={x:xa*DPR,y:yb*DPR};
+   const s11={x:xb*DPR,y:yb*DPR};
 
-   const d00=mapWarp(x0,w,xA,yA);
-   const d10=mapWarp(x0,w,xB,yA);
-   const d01=mapWarp(x0,w,xA,yB);
-   const d11=mapWarp(x0,w,xB,yB);
+   const d00=mapWarp(x0,w,xa,ya);
+   const d10=mapWarp(x0,w,xb,ya);
+   const d01=mapWarp(x0,w,xa,yb);
+   const d11=mapWarp(x0,w,xb,yb);
 
-   drawWarpTriangle(
+   drawTriangle(
     [s00,s10,s11],
     [d00,d10,d11]
    );
 
-   drawWarpTriangle(
+   drawTriangle(
     [s00,s11,s01],
     [d00,d11,d01]
    );
@@ -828,9 +724,9 @@ function warpEye(x0,w){
  }
 }
 
-// ======================================
+// ===================================
 // MAIN LOOP
-// ======================================
+// ===================================
 
 let running=false;
 
@@ -839,17 +735,13 @@ function frame(){
 
  updateHand();
 
+ sctx.setTransform(DPR,0,0,DPR,0,0);
+ sctx.clearRect(0,0,W,H);
+
  const half=W/2;
 
- sceneCtx.setTransform(DPR,0,0,DPR,0,0);
- sceneCtx.fillStyle='#000';
- sceneCtx.fillRect(0,0,W,H);
-
- const oldCtx=ctx;
-
- // Draw both eyes into the offscreen scene.
- // The visible canvas is only used by the warp stage.
- renderSceneBothEyes();
+ renderEye(0,half,-EYE/2);
+ renderEye(half,half,EYE/2);
 
  ctx.setTransform(1,0,0,1,0,0);
  ctx.fillStyle='#000';
@@ -861,148 +753,23 @@ function frame(){
  requestAnimationFrame(frame);
 }
 
-function renderSceneBothEyes(){
- // Temporarily use the offscreen context
- const visibleCtx=ctx;
- window.__unused=visibleCtx;
+// ===================================
+// WAKE LOCK
+// ===================================
 
- // The scene context handles the undistorted image.
- sceneCtx.save();
- sceneCtx.setTransform(DPR,0,0,DPR,0,0);
-
- const half=W/2;
-
- drawEyeScene(0,half,-EYE/2);
- drawEyeScene(half,half,EYE/2);
-
- sceneCtx.restore();
-}
-
-function drawEyeScene(x,w,eyeOffset){
- sceneCtx.save();
-
- sceneCtx.beginPath();
- sceneCtx.rect(x,0,w,H);
- sceneCtx.clip();
-
- if(video.readyState>=2){
-  sceneCtx.drawImage(video,x,0,w,H);
- }else{
-  sceneCtx.fillStyle='#000';
-  sceneCtx.fillRect(x,0,w,H);
- }
-
- // Render the 3D letter in the correct context.
- const saved=ctx;
- window.__renderCtx=sceneCtx;
-
- drawLetterOnContext(x,w,eyeOffset);
-
- drawReticleOnContext(x,w);
-
- window.__renderCtx=null;
-
- sceneCtx.restore();
-}
-
-function drawLetterOnContext(x,w,eyeOffset){
- const c=sceneCtx;
- if(!object.visible)return;
-
- const rendered=[];
-
- for(const face of faces){
-  const vertices=face.vertices.map(worldVertex);
-  const points=vertices.map(p=>project(p,eyeOffset,x,w));
-
-  if(points.some(p=>!p))continue;
-
-  const normal=normalize(cross(
-   sub(vertices[1],vertices[0]),
-   sub(vertices[2],vertices[0])
-  ));
-
-  const brightness=.45+.55*Math.abs(dot(
-   normalize(qRotate(normal,object.rotation)),
-   normalize(V(-.4,.7,.8))
-  ));
-
-  rendered.push({
-   points,
-   depth:points.reduce((s,p)=>s+p.z,0)/points.length,
-   brightness
-  });
- }
-
- rendered.sort((a,b)=>b.depth-a.depth);
-
- for(const face of rendered){
-  const c1=Math.round(70*face.brightness);
-  const c2=Math.round(145*face.brightness);
-  const c3=Math.round(255*face.brightness);
-
-  sceneCtx.beginPath();
-  sceneCtx.moveTo(face.points[0].x,face.points[0].y);
-
-  for(let i=1;i<face.points.length;i++){
-   sceneCtx.lineTo(face.points[i].x,face.points[i].y);
-  }
-
-  sceneCtx.closePath();
-  sceneCtx.fillStyle=`rgb(${c1},${c2},${c3})`;
-  sceneCtx.fill();
-
-  sceneCtx.strokeStyle='rgba(165,210,255,.65)';
-  sceneCtx.lineWidth=1.3;
-  sceneCtx.stroke();
- }
-}
-
-function drawReticleOnContext(x,w){
- const cx=x+w/2;
- const cy=H/2;
-
- sceneCtx.save();
- sceneCtx.strokeStyle='rgba(220,235,255,.8)';
- sceneCtx.lineWidth=1.5;
-
- sceneCtx.beginPath();
- sceneCtx.arc(cx,cy,7,0,Math.PI*2);
- sceneCtx.stroke();
-
- sceneCtx.beginPath();
- sceneCtx.moveTo(cx-14,cy);
- sceneCtx.lineTo(cx-5,cy);
- sceneCtx.moveTo(cx+5,cy);
- sceneCtx.lineTo(cx+14,cy);
- sceneCtx.moveTo(cx,cy-14);
- sceneCtx.lineTo(cx,cy-5);
- sceneCtx.moveTo(cx,cy+5);
- sceneCtx.lineTo(cx,cy+14);
- sceneCtx.stroke();
-
- if(gazeProgress>0){
-  sceneCtx.beginPath();
-  sceneCtx.arc(
-   cx,cy,12,
-   -Math.PI/2,
-   -Math.PI/2+Math.PI*2*gazeProgress
-  );
-  sceneCtx.strokeStyle='#55a0ff';
-  sceneCtx.lineWidth=3;
-  sceneCtx.stroke();
- }
-
- sceneCtx.restore();
-}
-
-// ======================================
-// START / STOP / CAMERA
-// ======================================
-
-let stream=null;
 let wakeLock=null;
-let lastHandDetected=false;
+
+async function enableWakeLock(){
+ try{
+  if('wakeLock' in navigator){
+   wakeLock=await navigator.wakeLock.request('screen');
+  }
+ }catch(e){}
+}
+
+// ===================================
+// START
+// ===================================
 
 const startPanel=document.querySelector('#start');
 const launch=document.querySelector('#launch');
@@ -1011,12 +778,17 @@ const exit=document.querySelector('#exit');
 
 async function start(){
  launch.disabled=true;
- status.textContent='Запрашиваю камеру...';
+ status.textContent='Запрашиваю разрешения...';
 
  try{
-  // Request orientation permission during user gesture.
-  if(typeof DeviceOrientationEvent!=='undefined'&&
-     typeof DeviceOrientationEvent.requestPermission==='function'){
+  if(!navigator.mediaDevices?.getUserMedia){
+   throw new Error('Браузер не разрешает доступ к камере. Открой страницу через HTTPS.');
+  }
+
+  if(
+   typeof DeviceOrientationEvent!=='undefined' &&
+   typeof DeviceOrientationEvent.requestPermission==='function'
+  ){
    const permission=await DeviceOrientationEvent.requestPermission();
 
    if(permission==='granted'){
@@ -1026,24 +798,17 @@ async function start(){
    addEventListener('deviceorientation',orientationHandler,true);
   }
 
-  // Rear camera
-  stream=await navigator.mediaDevices.getUserMedia({
+  const stream=await navigator.mediaDevices.getUserMedia({
    audio:false,
    video:{
     facingMode:{ideal:'environment'},
-    width:{ideal:640},
-    height:{ideal:480}
+    width:{ideal:320},
+    height:{ideal:240}
    }
   });
 
   video.srcObject=stream;
   await video.play();
-
-  try{
-   if(screen.orientation?.lock){
-    await screen.orientation.lock('landscape');
-   }
-  }catch(e){}
 
   try{
    if(document.documentElement.requestFullscreen){
@@ -1052,10 +817,12 @@ async function start(){
   }catch(e){}
 
   try{
-   if('wakeLock' in navigator){
-    wakeLock=await navigator.wakeLock.request('screen');
+   if(screen.orientation?.lock){
+    await screen.orientation.lock('landscape');
    }
   }catch(e){}
+
+  await enableWakeLock();
 
   running=true;
   startPanel.hidden=true;
@@ -1064,24 +831,26 @@ async function start(){
   frame();
 
  }catch(error){
-  status.textContent='Ошибка: '+error.message;
+  status.textContent=error.message||'Не удалось запустить приложение';
   launch.disabled=false;
  }
 }
 
+// ===================================
+// STOP
+// ===================================
+
 async function stop(){
  running=false;
 
- removeEventListener('deviceorientation',orientationHandler,true);
+ removeEventListener(
+  'deviceorientation',orientationHandler,true
+ );
 
- if(stream){
-  stream.getTracks().forEach(track=>track.stop());
-  stream=null;
+ if(video.srcObject){
+  video.srcObject.getTracks().forEach(t=>t.stop());
+  video.srcObject=null;
  }
-
- video.srcObject=null;
- hand=null;
- object.visible=false;
 
  if(wakeLock){
   try{await wakeLock.release()}catch(e){}
@@ -1102,10 +871,8 @@ launch.addEventListener('click',start);
 exit.addEventListener('click',stop);
 
 document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible'&&running&&'wakeLock' in navigator){
-  navigator.wakeLock.request('screen')
-   .then(lock=>wakeLock=lock)
-   .catch(()=>{});
+ if(document.visibilityState==='visible'&&running){
+  enableWakeLock();
  }
 });
 
