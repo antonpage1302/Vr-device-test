@@ -4,878 +4,374 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>AR OS v11.1 Cardboard</title>
+<title>AR OS v6.0 — Hand Control</title>
+
 <style>
 *{box-sizing:border-box}
-html,body{
- margin:0;width:100%;height:100%;overflow:hidden;
- background:#000;touch-action:none;
- font-family:Arial,sans-serif
+body{
+ margin:0;background:#080b12;color:white;
+ font-family:Arial,sans-serif;overflow:hidden
 }
-canvas{display:block;width:100%;height:100%}
-#video{position:fixed;left:-10px;top:-10px;width:2px;height:2px;opacity:0}
-#start{
- position:fixed;inset:0;z-index:10;
- display:flex;align-items:center;justify-content:center;
- flex-direction:column;gap:16px;
- background:#080b12;color:white;text-align:center;padding:24px
+#panel{
+ position:fixed;z-index:5;top:12px;left:12px;right:12px;
+ padding:15px;background:#151c2ddd;
+ border:1px solid #34425c;border-radius:16px;
+ backdrop-filter:blur(12px)
 }
-#start h2{margin:0;font-size:25px}
-#start p{color:#aabbd5;font-size:13px;line-height:1.7;max-width:340px}
+h2{margin:0 0 8px;font-size:19px}
+#status{font-size:13px;color:#a9c7ff;margin-bottom:12px}
 button{
- border:0;border-radius:13px;padding:16px 30px;
- background:#397cff;color:white;font-size:16px;font-weight:bold
+ border:0;border-radius:10px;padding:12px 15px;
+ background:#3478f6;color:white;font-weight:bold;
+ margin:3px;font-size:14px
 }
-#status{font-size:12px;color:#8fb8ff;min-height:18px}
-#exit{
- position:fixed;right:12px;top:12px;z-index:11;
- width:38px;height:38px;padding:0;
- border-radius:50%;background:#18243aaa;color:white;font-size:22px
+button:disabled{opacity:.4}
+#preview{
+ position:fixed;right:12px;bottom:12px;
+ width:120px;height:160px;object-fit:cover;
+ border-radius:12px;border:2px solid #526b94;
+ transform:scaleX(-1);background:#111
+}
+#gesture{
+ position:fixed;bottom:185px;left:12px;
+ font-size:14px;color:#b9d2ff;
+ background:#151c2ddd;padding:10px 13px;
+ border-radius:10px
+}
+#hint{
+ position:fixed;bottom:12px;left:12px;
+ font-size:11px;color:#8492aa
 }
 </style>
 </head>
+
 <body>
-
-<video id="video" autoplay muted playsinline></video>
-<canvas id="screen"></canvas>
-
-<div id="start">
- <h2>AR OS <span style="color:#5795ff">v11.1</span></h2>
- <div>CARDBOARD · HAND TRACKING</div>
- <p>
- Покажи руку задней камере.<br>
- A перемещается к найденной руке.<br>
- Гироскоп управляет обзором.<br>
- Задержи руку в центре прицела, чтобы остановить или возобновить слежение.
- </p>
- <button id="launch">ЗАПУСТИТЬ</button>
- <div id="status"></div>
+<div id="panel">
+ <h2>AR OS <span style="color:#68a0ff">v6.0</span></h2>
+ <div id="status">Ожидание запуска...</div>
+ <button id="start">ЗАПУСТИТЬ AR</button>
+ <button id="hand">ВКЛЮЧИТЬ РУКУ</button>
+ <button id="place">РАЗМЕСТИТЬ A</button>
 </div>
 
-<button id="exit" hidden>×</button>
-
-<script>
-'use strict';
-
-// ===================================
-// CANVAS
-// ===================================
-
-const canvas=document.querySelector('#screen');
-const ctx=canvas.getContext('2d');
-
-const stage=document.createElement('canvas');
-const sctx=stage.getContext('2d');
-
-const video=document.querySelector('#video');
-
-let W=innerWidth;
-let H=innerHeight;
-let DPR=1;
-
-const FOV=75*Math.PI/180;
-const EYE=.032;
-const BARREL=.025;
-
-function resize(){
- W=innerWidth;
- H=innerHeight;
- DPR=Math.min(devicePixelRatio||1,1.5);
-
- canvas.width=Math.round(W*DPR);
- canvas.height=Math.round(H*DPR);
-
- stage.width=canvas.width;
- stage.height=canvas.height;
-}
-
-resize();
-addEventListener('resize',resize);
-
-// ===================================
-// VECTOR MATH
-// ===================================
-
-function V(x=0,y=0,z=0){return {x,y,z}}
-function add(a,b){return V(a.x+b.x,a.y+b.y,a.z+b.z)}
-function sub(a,b){return V(a.x-b.x,a.y-b.y,a.z-b.z)}
-function mul(a,s){return V(a.x*s,a.y*s,a.z*s)}
-function dot(a,b){return a.x*b.x+a.y*b.y+a.z*b.z}
-
-function cross(a,b){
- return V(
-  a.y*b.z-a.z*b.y,
-  a.z*b.x-a.x*b.z,
-  a.x*b.y-a.y*b.x
- );
-}
-
-function norm(a){
- const l=Math.hypot(a.x,a.y,a.z)||1;
- return mul(a,1/l);
-}
-
-function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
-
-// ===================================
-// QUATERNIONS
-// ===================================
-
-function Q(x=0,y=0,z=0,w=1){return {x,y,z,w}}
-
-function qm(a,b){
- return Q(
-  a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
-  a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,
-  a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,
-  a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z
- );
-}
-
-function qi(q){return Q(-q.x,-q.y,-q.z,q.w)}
-
-function qn(q){
- const l=Math.hypot(q.x,q.y,q.z,q.w)||1;
- return Q(q.x/l,q.y/l,q.z/l,q.w/l);
-}
-
-function qa(axis,angle){
- const s=Math.sin(angle/2);
- return Q(axis.x*s,axis.y*s,axis.z*s,Math.cos(angle/2));
-}
-
-function qr(v,q){
- const r=qm(qm(q,Q(v.x,v.y,v.z,0)),qi(q));
- return V(r.x,r.y,r.z);
-}
-
-function qBlend(a,b,t){
- if(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0)
-  b=Q(-b.x,-b.y,-b.z,-b.w);
-
- return qn(Q(
-  a.x+(b.x-a.x)*t,
-  a.y+(b.y-a.y)*t,
-  a.z+(b.z-a.z)*t,
-  a.w+(b.w-a.w)*t
- ));
-}
-
-// ===================================
-// GYROSCOPE
-// ===================================
-
-const X=V(1,0,0);
-const Y=V(0,1,0);
-const Z=V(0,0,1);
-
-let cameraQ=Q();
-let sensorBase=null;
-let gyroActive=false;
-
-function orientationHandler(e){
- if(e.alpha===null||e.beta===null||e.gamma===null)return;
-
- const alpha=e.alpha*Math.PI/180;
- const beta=e.beta*Math.PI/180;
- const gamma=-e.gamma*Math.PI/180;
-
- let q=qm(
-  qm(qa(Y,alpha),qa(X,beta)),
-  qa(Z,gamma)
- );
-
- q=qm(q,qa(X,-Math.PI/2));
-
- const screenAngle=(screen.orientation?.angle||0)*Math.PI/180;
- q=qm(q,qa(Z,-screenAngle));
- q=qn(q);
-
- if(!sensorBase){
-  sensorBase=qi(q);
-  cameraQ=Q();
- }else{
-  cameraQ=qn(qm(sensorBase,q));
- }
-
- gyroActive=true;
-}
-
-function getAxes(){
- return {
-  right:qr(X,cameraQ),
-  up:qr(Y,cameraQ),
-  forward:qr(V(0,0,-1),cameraQ)
- };
-}
-
-// ===================================
-// 3D LETTER A
-// ===================================
-
-const object={
- position:V(0,0,-1.5),
- rotation:Q(),
- visible:true
-};
-
-const faces=[];
-
-function beam(a,b,radius,depth){
- const direction=norm(sub(b,a));
- const side=norm(V(-direction.y,direction.x,0));
- const sw=mul(side,radius);
- const z=V(0,0,depth/2);
-
- const vertices=[
-  add(add(a,sw),z),
-  add(sub(a,sw),z),
-  add(sub(b,sw),z),
-  add(add(b,sw),z),
-  sub(add(a,sw),z),
-  sub(sub(a,sw),z),
-  sub(sub(b,sw),z),
-  sub(add(b,sw),z)
- ];
-
- const quads=[
-  [0,1,2,3],[4,7,6,5],
-  [0,3,7,4],[1,5,6,2],
-  [0,4,5,1],[3,2,6,7]
- ];
-
- for(const ids of quads){
-  faces.push({v:ids.map(i=>vertices[i])});
- }
-}
-
-beam(V(-.38,-.5,0),V(0,.5,0),.07,.13);
-beam(V(.38,-.5,0),V(0,.5,0),.07,.13);
-beam(V(-.21,-.12,0),V(.21,-.12,0),.06,.14);
-
-function worldVertex(p){
- return add(object.position,qr(p,object.rotation));
-}
-
-// ===================================
-// 3D PROJECTION
-// ===================================
-
-function project(p,eye,x0,w){
- const a=getAxes();
- const relative=sub(p,mul(a.right,eye));
-
- const px=dot(relative,a.right);
- const py=dot(relative,a.up);
- const pz=dot(relative,a.forward);
-
- if(pz<=.05)return null;
-
- const focal=H/(2*Math.tan(FOV/2));
-
- return {
-  x:x0+w/2+px*focal/pz,
-  y:H/2-py*focal/pz,
-  z:pz
- };
-}
-
-// ===================================
-// DRAW LETTER
-// ===================================
-
-function drawLetter(x0,w,eye){
- const sorted=[];
-
- for(const face of faces){
-  const vertices=face.v.map(worldVertex);
-  const points=vertices.map(p=>project(p,eye,x0,w));
-
-  if(points.some(p=>!p))continue;
-
-  const normal=norm(cross(
-   sub(vertices[1],vertices[0]),
-   sub(vertices[2],vertices[0])
-  ));
-
-  const brightness=.48+.52*Math.abs(dot(
-   norm(qr(normal,object.rotation)),
-   norm(V(-.4,.7,.8))
-  ));
-
-  sorted.push({
-   points,
-   depth:points.reduce((sum,p)=>sum+p.z,0)/points.length,
-   brightness
-  });
- }
-
- sorted.sort((a,b)=>b.depth-a.depth);
-
- for(const f of sorted){
-  const r=Math.round(65*f.brightness);
-  const g=Math.round(145*f.brightness);
-  const b=Math.round(255*f.brightness);
-
-  sctx.beginPath();
-  sctx.moveTo(f.points[0].x,f.points[0].y);
-
-  for(let i=1;i<f.points.length;i++){
-   sctx.lineTo(f.points[i].x,f.points[i].y);
-  }
-
-  sctx.closePath();
-  sctx.fillStyle=`rgb(${r},${g},${b})`;
-  sctx.fill();
-
-  sctx.strokeStyle='rgba(170,215,255,.7)';
-  sctx.lineWidth=1.2;
-  sctx.stroke();
- }
-}
-
-// ===================================
-// GAZE RETICLE
-// ===================================
-
-let gazeProgress=0;
-
-function drawReticle(x0,w){
- const cx=x0+w/2;
- const cy=H/2;
-
- sctx.save();
- sctx.strokeStyle='rgba(220,235,255,.8)';
- sctx.lineWidth=1.4;
-
- sctx.beginPath();
- sctx.arc(cx,cy,7,0,Math.PI*2);
- sctx.stroke();
-
- sctx.beginPath();
- sctx.moveTo(cx-14,cy);
- sctx.lineTo(cx-5,cy);
- sctx.moveTo(cx+5,cy);
- sctx.lineTo(cx+14,cy);
- sctx.moveTo(cx,cy-14);
- sctx.lineTo(cx,cy-5);
- sctx.moveTo(cx,cy+5);
- sctx.lineTo(cx,cy+14);
- sctx.stroke();
-
- if(gazeProgress>0){
-  sctx.beginPath();
-  sctx.arc(cx,cy,13,-Math.PI/2,-Math.PI/2+Math.PI*2*gazeProgress);
-  sctx.strokeStyle='#55a0ff';
-  sctx.lineWidth=3;
-  sctx.stroke();
- }
-
- sctx.restore();
-}
-
-// ===================================
-// HAND DETECTION
-// ===================================
-
-const SW=88;
-const SH=66;
-const TOTAL=SW*SH;
-
-const sample=document.createElement('canvas');
-sample.width=SW;
-sample.height=SH;
-
-const sampleCtx=sample.getContext('2d',{
- willReadFrequently:true
+<div id="gesture">Жест: ожидание</div>
+<video id="preview" autoplay muted playsinline></video>
+<div id="hint">🤏 Щипок: захватить и переместить букву</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+import { ARButton } from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/ARButton.js';
+
+import {
+ HandLandmarker,
+ FilesetResolver
+} from
+'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+
+const status = document.querySelector('#status');
+const gestureText = document.querySelector('#gesture');
+const video = document.querySelector('#preview');
+
+const startBtn = document.querySelector('#start');
+const handBtn = document.querySelector('#hand');
+const placeBtn = document.querySelector('#place');
+
+let renderer, scene, camera, letter;
+let handLandmarker = null;
+let handStream = null;
+
+let handEnabled = false;
+let placed = false;
+let grabbing = false;
+let latestHit = null;
+let lastVideoTime = -1;
+let lastHand = null;
+let depth = 1.2;
+
+const sceneReady = new Promise(resolve => {
+ window.sceneReady = resolve;
 });
 
-const pixels=new Uint8Array(TOTAL);
-const visited=new Uint8Array(TOTAL);
-const stack=new Int32Array(TOTAL);
-
-let hand=null;
-let lastHandTime=0;
-let lastProcess=0;
-
-function isSkin(r,g,b){
- const cb=128-.168736*r-.331264*g+.5*b;
- const cr=128+.5*r-.418688*g-.081312*b;
- const y=.299*r+.587*g+.114*b;
-
- return y>35 &&
-  r>g*.85 &&
-  r>b*1.05 &&
-  cb>65&&cb<140 &&
-  cr>120&&cr<185;
+function setStatus(text){
+ status.textContent = text;
 }
 
-function detectHand(){
- if(video.readyState<2)return null;
+// Создание объёмной буквы A
+function createLetter(){
+ const group = new THREE.Group();
 
- sampleCtx.drawImage(video,0,0,SW,SH);
+ const material = new THREE.MeshStandardMaterial({
+  color:0x4b91ff,
+  metalness:.45,
+  roughness:.25
+ });
 
- const image=sampleCtx.getImageData(0,0,SW,SH).data;
-
- pixels.fill(0);
- visited.fill(0);
-
- for(let i=0;i<TOTAL;i++){
-  const p=i*4;
-  if(isSkin(image[p],image[p+1],image[p+2])){
-   pixels[i]=1;
-  }
- }
-
- let best=null;
-
- for(let i=0;i<TOTAL;i++){
-  if(!pixels[i]||visited[i])continue;
-
-  let top=0;
-  stack[top++]=i;
-  visited[i]=1;
-
-  let count=0;
-  let sx=0,sy=0;
-  let minX=SW,maxX=0,minY=SH,maxY=0;
-
-  while(top){
-   const index=stack[--top];
-   const px=index%SW;
-   const py=Math.floor(index/SW);
-
-   count++;
-   sx+=px;
-   sy+=py;
-
-   minX=Math.min(minX,px);
-   maxX=Math.max(maxX,px);
-   minY=Math.min(minY,py);
-   maxY=Math.max(maxY,py);
-
-   const neighbors=[
-    px>0?index-1:-1,
-    px<SW-1?index+1:-1,
-    py>0?index-SW:-1,
-    py<SH-1?index+SW:-1
-   ];
-
-   for(const n of neighbors){
-    if(n>=0&&pixels[n]&&!visited[n]){
-     visited[n]=1;
-     stack[top++]=n;
-    }
-   }
-  }
-
-  const boxW=maxX-minX+1;
-  const boxH=maxY-minY+1;
-  const aspect=boxW/boxH;
-
-  if(count<24||count>TOTAL*.35||aspect<.18||aspect>3.5)continue;
-
-  if(!best||count>best.count){
-   best={
-    count,
-    x:sx/count/SW,
-    y:sy/count/SH,
-    width:boxW/SW,
-    height:boxH/SH
-   };
-  }
- }
-
- return best;
-}
-
-// ===================================
-// MOVE A TO HAND
-// ===================================
-
-let followHand=true;
-let gazeStart=0;
-let gazeFired=false;
-
-function moveLetterToHand(h){
- const basis=getAxes();
-
- const apparent=Math.max(h.height,.06);
- const depth=clamp(
-  .30/(2*Math.tan(FOV/2)*apparent),
-  .65,
-  3.2
- );
-
- const aspect=(W/2)/H;
-
- const offsetX=(h.x-.5)*2*depth*Math.tan(FOV/2)*aspect;
- const offsetY=(.5-h.y)*2*depth*Math.tan(FOV/2);
-
- let target=mul(basis.forward,depth);
- target=add(target,mul(basis.right,offsetX));
- target=add(target,mul(basis.up,offsetY));
-
- if(!object.visible){
-  object.position=target;
-  object.rotation=cameraQ;
-  object.visible=true;
- }else{
-  object.position=add(
-   mul(object.position,.35),
-   mul(target,.65)
+ function beam(a,b,radius){
+  const start = new THREE.Vector3(...a);
+  const end = new THREE.Vector3(...b);
+  const direction = new THREE.Vector3().subVectors(end,start);
+  const mesh = new THREE.Mesh(
+   new THREE.CylinderGeometry(radius,radius,direction.length(),12),
+   material
   );
-
-  object.rotation=qBlend(object.rotation,cameraQ,.25);
+  mesh.position.copy(start).add(end).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(
+   new THREE.Vector3(0,1,0),direction.normalize()
+  );
+  group.add(mesh);
  }
+
+ beam([-0.35,-0.45,0],[0,0.45,0],.065);
+ beam([0.35,-0.45,0],[0,0.45,0],.065);
+ beam([-0.19,-0.12,0],[0.19,-0.12,0],.055);
+
+ return group;
 }
 
-function updateGaze(h,now){
- const d=Math.hypot(h.x-.5,h.y-.5);
-
- if(d<.12){
-  if(!gazeStart)gazeStart=now;
-  gazeProgress=clamp((now-gazeStart)/1000,0,1);
-
-  if(gazeProgress>=1&&!gazeFired){
-   followHand=!followHand;
-   gazeFired=true;
-  }
- }else{
-  gazeStart=0;
-  gazeProgress=0;
-  gazeFired=false;
+async function initAR(){
+ if(!navigator.xr){
+  setStatus('WebXR не поддерживается этим браузером');
+  return;
  }
-}
-
-function updateHand(){
- const now=performance.now();
-
- if(now-lastProcess<70)return;
- lastProcess=now;
-
- let found=null;
 
  try{
-  found=detectHand();
+  const supported = await navigator.xr.isSessionSupported('immersive-ar');
+  if(!supported){
+   setStatus('ARCore / immersive-ar недоступен');
+   return;
+  }
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera();
+
+  renderer = new THREE.WebGLRenderer({
+   antialias:true,
+   alpha:true
+  });
+
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType('local');
+  renderer.setClearColor(0x000000,0);
+
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xffffff,0x536080,2));
+
+  const light = new THREE.DirectionalLight(0xffffff,2);
+  light.position.set(1,3,2);
+  scene.add(light);
+
+  letter = createLetter();
+  letter.visible = false;
+  scene.add(letter);
+
+  const arButton = ARButton.createButton(renderer,{
+   requiredFeatures:['hit-test'],
+   optionalFeatures:['dom-overlay'],
+   domOverlay:{root:document.body}
+  });
+
+  arButton.style.display='none';
+  document.body.appendChild(arButton);
+
+  startBtn.onclick = () => arButton.click();
+
+  renderer.xr.addEventListener('sessionstart',async()=>{
+   setStatus('AR запущен. Наведи камеру на поверхность.');
+   placed = false;
+   latestHit = null;
+
+   const session = renderer.xr.getSession();
+
+   try{
+    const viewerSpace = await session.requestReferenceSpace('viewer');
+    const hitSource = await session.requestHitTestSource({
+     space:viewerSpace
+    });
+
+    session.addEventListener('select',()=>{
+     if(latestHit){
+      letter.position.copy(latestHit.position);
+      letter.quaternion.copy(latestHit.rotation);
+      letter.visible=true;
+      placed=true;
+      setStatus('Буква закреплена в пространстве');
+     }
+    });
+
+    renderer.setAnimationLoop((time,frame)=>{
+     if(frame){
+      const referenceSpace = renderer.xr.getReferenceSpace();
+      const hits = frame.getHitTestResults(hitSource);
+
+      if(hits.length){
+       const pose = hits[0].getPose(referenceSpace);
+       if(pose){
+        const p = pose.transform.position;
+        const q = pose.transform.orientation;
+
+        latestHit = {
+         position:new THREE.Vector3(p.x,p.y,p.z),
+         rotation:new THREE.Quaternion(q.x,q.y,q.z,q.w)
+        };
+       }
+      }
+
+      updateHand(frame);
+     }
+
+     renderer.render(scene,camera);
+    });
+
+   }catch(e){
+    setStatus('Ошибка AR: '+e.message);
+   }
+  });
+
+  renderer.xr.addEventListener('sessionend',()=>{
+   renderer.setAnimationLoop(null);
+   setStatus('AR завершён');
+  });
+
+  window.addEventListener('resize',()=>{
+   renderer.setSize(innerWidth,innerHeight);
+  });
+
+ }catch(e){
+  setStatus('Ошибка запуска: '+e.message);
+ }
+}
+
+// Запуск MediaPipe
+async function initHand(){
+ try{
+  setStatus('Загрузка распознавания руки...');
+
+  const vision = await FilesetResolver.forVisionTasks(
+   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+  );
+
+  handLandmarker = await HandLandmarker.createFromOptions(
+   vision,{
+    baseOptions:{
+     modelAssetPath:
+     'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+     delegate:'GPU'
+    },
+    runningMode:'VIDEO',
+    numHands:1
+   }
+  );
+
+  handStream = await navigator.mediaDevices.getUserMedia({
+   audio:false,
+   video:{
+    facingMode:'environment',
+    width:{ideal:640},
+    height:{ideal:480}
+   }
+  });
+
+  video.srcObject = handStream;
+  await video.play();
+
+  handEnabled=true;
+  handBtn.textContent='РУКА ВКЛЮЧЕНА';
+  setStatus('Рука распознаётся. Покажи её камере.');
+
+ }catch(e){
+  setStatus('Ошибка камеры или MediaPipe: '+e.message);
+ }
+}
+
+// Расстояние между пальцами
+function distance(a,b){
+ return Math.hypot(a.x-b.x,a.y-b.y);
+}
+
+function updateHand(frame){
+ if(!handEnabled || !handLandmarker || video.readyState<2)return;
+
+ if(video.currentTime===lastVideoTime)return;
+ lastVideoTime=video.currentTime;
+
+ let result;
+
+ try{
+  result=handLandmarker.detectForVideo(video,performance.now());
  }catch(e){
   return;
  }
 
- if(found){
-  lastHandTime=now;
-
-  if(hand){
-   hand={
-    x:hand.x*.4+found.x*.6,
-    y:hand.y*.4+found.y*.6,
-    width:hand.width*.4+found.width*.6,
-    height:hand.height*.4+found.height*.6
-   };
-  }else{
-   hand=found;
-  }
-
-  updateGaze(hand,now);
-
-  if(followHand)moveLetterToHand(hand);
-
- }else if(now-lastHandTime>400){
-  hand=null;
-  gazeStart=0;
-  gazeProgress=0;
-  gazeFired=false;
+ if(!result.landmarks || !result.landmarks.length){
+  gestureText.textContent='Рука не найдена';
+  grabbing=false;
+  return;
  }
-}
 
-// ===================================
-// CARDBOARD SCENE
-// ===================================
+ const points=result.landmarks[0];
 
-function renderEye(x0,w,eye){
- sctx.save();
+ const thumb=points[4];
+ const index=points[8];
 
- sctx.beginPath();
- sctx.rect(x0,0,w,H);
- sctx.clip();
+ const pinch=distance(thumb,index)<0.065;
 
- // Camera image
- if(video.readyState>=2){
-  sctx.drawImage(video,x0,0,w,H);
+ const x=(thumb.x+index.x)/2;
+ const y=(thumb.y+index.y)/2;
+
+ if(pinch){
+  gestureText.textContent='🤏 Захват';
+  if(placed){
+   grabbing=true;
+   moveLetter(x,y);
+  }
  }else{
-  sctx.fillStyle='#000';
-  sctx.fillRect(x0,0,w,H);
- }
-
- drawLetter(x0,w,eye);
- drawReticle(x0,w);
-
- sctx.restore();
-}
-
-// ===================================
-// BARREL DISTORTION
-// ===================================
-
-function mapWarp(x0,w,x,y){
- const u=(x-x0)/w*2-1;
- const v=y/H*2-1;
- const r2=u*u+v*v;
-
- const factor=1-BARREL*r2;
-
- return {
-  x:(x0+w/2+u*factor*w/2)*DPR,
-  y:(H/2+v*factor*H/2)*DPR
- };
-}
-
-function drawTriangle(src,dst){
- const [p0,p1,p2]=src;
- const [q0,q1,q2]=dst;
-
- const den=
-  p0.x*(p1.y-p2.y)+
-  p1.x*(p2.y-p0.y)+
-  p2.x*(p0.y-p1.y);
-
- if(Math.abs(den)<.001)return;
-
- function solve(a,b,c){
-  return (
-   a*(p1.y-p2.y)+
-   b*(p2.y-p0.y)+
-   c*(p0.y-p1.y)
-  )/den;
- }
-
- const a=solve(q0.x,q1.x,q2.x);
- const c=(
-  q0.x*(p2.x-p1.x)+
-  q1.x*(p0.x-p2.x)+
-  q2.x*(p1.x-p0.x)
- )/den;
-
- const e=(
-  q0.x*(p1.x*p2.y-p2.x*p1.y)+
-  q1.x*(p2.x*p0.y-p0.x*p2.y)+
-  q2.x*(p0.x*p1.y-p1.x*p0.y)
- )/den;
-
- const b=solve(q0.y,q1.y,q2.y);
-
- const d=(
-  q0.y*(p2.x-p1.x)+
-  q1.y*(p0.x-p2.x)+
-  q2.y*(p1.x-p0.x)
- )/den;
-
- const f=(
-  q0.y*(p1.x*p2.y-p2.x*p1.y)+
-  q1.y*(p2.x*p0.y-p0.x*p2.y)+
-  q2.y*(p0.x*p1.y-p1.x*p0.y)
- )/den;
-
- ctx.save();
-
- ctx.beginPath();
- ctx.moveTo(q0.x,q0.y);
- ctx.lineTo(q1.x,q1.y);
- ctx.lineTo(q2.x,q2.y);
- ctx.closePath();
- ctx.clip();
-
- ctx.transform(a,b,c,d,e,f);
- ctx.drawImage(stage,0,0);
-
- ctx.restore();
-}
-
-function warpEye(x0,w){
- const n=7;
-
- for(let y=0;y<n;y++){
-  for(let x=0;x<n;x++){
-   const xa=x0+x*w/n;
-   const xb=x0+(x+1)*w/n;
-   const ya=y*H/n;
-   const yb=(y+1)*H/n;
-
-   const s00={x:xa*DPR,y:ya*DPR};
-   const s10={x:xb*DPR,y:ya*DPR};
-   const s01={x:xa*DPR,y:yb*DPR};
-   const s11={x:xb*DPR,y:yb*DPR};
-
-   const d00=mapWarp(x0,w,xa,ya);
-   const d10=mapWarp(x0,w,xb,ya);
-   const d01=mapWarp(x0,w,xa,yb);
-   const d11=mapWarp(x0,w,xb,yb);
-
-   drawTriangle(
-    [s00,s10,s11],
-    [d00,d10,d11]
-   );
-
-   drawTriangle(
-    [s00,s11,s01],
-    [d00,d11,d01]
-   );
-  }
+  gestureText.textContent='✋ Отпущено';
+  grabbing=false;
  }
 }
 
-// ===================================
-// MAIN LOOP
-// ===================================
+// Перемещение буквы относительно AR-камеры
+function moveLetter(x,y){
+ if(!letter || !renderer || !placed)return;
 
-let running=false;
+ const xrCamera=renderer.xr.getCamera(camera);
 
-function frame(){
- if(!running)return;
-
- updateHand();
-
- sctx.setTransform(DPR,0,0,DPR,0,0);
- sctx.clearRect(0,0,W,H);
-
- const half=W/2;
-
- renderEye(0,half,-EYE/2);
- renderEye(half,half,EYE/2);
-
- ctx.setTransform(1,0,0,1,0,0);
- ctx.fillStyle='#000';
- ctx.fillRect(0,0,canvas.width,canvas.height);
-
- warpEye(0,half);
- warpEye(half,half);
-
- requestAnimationFrame(frame);
-}
-
-// ===================================
-// WAKE LOCK
-// ===================================
-
-let wakeLock=null;
-
-async function enableWakeLock(){
- try{
-  if('wakeLock' in navigator){
-   wakeLock=await navigator.wakeLock.request('screen');
-  }
- }catch(e){}
-}
-
-// ===================================
-// START
-// ===================================
-
-const startPanel=document.querySelector('#start');
-const launch=document.querySelector('#launch');
-const status=document.querySelector('#status');
-const exit=document.querySelector('#exit');
-
-async function start(){
- launch.disabled=true;
- status.textContent='Запрашиваю разрешения...';
-
- try{
-  if(!navigator.mediaDevices?.getUserMedia){
-   throw new Error('Браузер не разрешает доступ к камере. Открой страницу через HTTPS.');
-  }
-
-  if(
-   typeof DeviceOrientationEvent!=='undefined' &&
-   typeof DeviceOrientationEvent.requestPermission==='function'
-  ){
-   const permission=await DeviceOrientationEvent.requestPermission();
-
-   if(permission==='granted'){
-    addEventListener('deviceorientation',orientationHandler,true);
-   }
-  }else{
-   addEventListener('deviceorientation',orientationHandler,true);
-  }
-
-  const stream=await navigator.mediaDevices.getUserMedia({
-   audio:false,
-   video:{
-    facingMode:{ideal:'environment'},
-    width:{ideal:320},
-    height:{ideal:240}
-   }
-  });
-
-  video.srcObject=stream;
-  await video.play();
-
-  try{
-   if(document.documentElement.requestFullscreen){
-    await document.documentElement.requestFullscreen();
-   }
-  }catch(e){}
-
-  try{
-   if(screen.orientation?.lock){
-    await screen.orientation.lock('landscape');
-   }
-  }catch(e){}
-
-  await enableWakeLock();
-
-  running=true;
-  startPanel.hidden=true;
-  exit.hidden=false;
-
-  frame();
-
- }catch(error){
-  status.textContent=error.message||'Не удалось запустить приложение';
-  launch.disabled=false;
- }
-}
-
-// ===================================
-// STOP
-// ===================================
-
-async function stop(){
- running=false;
-
- removeEventListener(
-  'deviceorientation',orientationHandler,true
+ const localPosition=new THREE.Vector3(
+  (0.5-x)*depth*1.25,
+  (0.5-y)*depth*1.25,
+  -depth
  );
 
- if(video.srcObject){
-  video.srcObject.getTracks().forEach(t=>t.stop());
-  video.srcObject=null;
- }
+ const worldPosition=localPosition.applyMatrix4(
+  xrCamera.matrixWorld
+ );
 
- if(wakeLock){
-  try{await wakeLock.release()}catch(e){}
-  wakeLock=null;
- }
-
- if(document.fullscreenElement){
-  try{await document.exitFullscreen()}catch(e){}
- }
-
- exit.hidden=true;
- startPanel.hidden=false;
- launch.disabled=false;
- status.textContent='';
+ letter.position.copy(worldPosition);
+ letter.quaternion.copy(xrCamera.quaternion);
 }
 
-launch.addEventListener('click',start);
-exit.addEventListener('click',stop);
+handBtn.onclick=()=>{
+ if(!handEnabled)initHand();
+};
 
-document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible'&&running){
-  enableWakeLock();
+placeBtn.onclick=()=>{
+ if(latestHit && letter){
+  letter.position.copy(latestHit.position);
+  letter.quaternion.copy(latestHit.rotation);
+  letter.visible=true;
+  placed=true;
+  setStatus('Буква размещена');
  }
-});
+};
 
+initAR();
 </script>
 </body>
 </html>
+
