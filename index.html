@@ -4,401 +4,400 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Cardboard AR OS v4.0</title>
+<title>AR OS v5.0</title>
 <style>
 *{box-sizing:border-box}
-html,body{
-  margin:0;width:100%;height:100%;overflow:hidden;
-  background:#000;color:white;font-family:Arial,sans-serif;
-  touch-action:none
-}
-#screen{
-  position:fixed;inset:0;width:100%;height:100%;
-  display:block
-}
-#video{display:none}
-#hud{
-  position:fixed;top:10px;left:10px;z-index:5;
-  padding:10px 13px;background:#0009;
-  border:1px solid #ffffff35;border-radius:12px;
-  font-size:12px;line-height:1.6;
-  pointer-events:none
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b12;color:white;font-family:Arial}
+#screen{position:fixed;inset:0;width:100%;height:100%;display:block}
+#panel{
+ position:fixed;top:12px;left:12px;z-index:5;
+ background:#080b12cc;border:1px solid #ffffff30;
+ border-radius:13px;padding:12px;font-size:13px;
+ line-height:1.7;pointer-events:none
 }
 #controls{
-  position:fixed;bottom:15px;left:0;right:0;
-  display:flex;justify-content:center;gap:8px;z-index:6
+ position:fixed;bottom:20px;left:0;right:0;
+ display:flex;justify-content:center;gap:10px;z-index:5
 }
 button{
-  border:1px solid #ffffff55;background:#161616dd;
-  color:white;border-radius:12px;padding:12px 15px;
-  font-size:13px
+ border:1px solid #ffffff40;background:#101d31;
+ color:white;padding:13px 18px;border-radius:13px;
+ font-size:14px
 }
+#start{background:#087bff;border:0}
 #message{
-  position:fixed;inset:0;display:flex;align-items:center;
-  justify-content:center;text-align:center;padding:25px;
-  background:#080808;z-index:10;flex-direction:column;gap:15px
+ position:fixed;inset:0;z-index:10;
+ background:#080b12;display:flex;
+ align-items:center;justify-content:center;
+ flex-direction:column;text-align:center;
+ padding:25px;gap:15px
 }
-#message button{background:#1769ff;border:0}
+#message button{background:#087bff}
+small{color:#aab5c5;max-width:300px;line-height:1.5}
 </style>
 </head>
 <body>
 
-<video id="video" autoplay muted playsinline></video>
 <canvas id="screen"></canvas>
 
-<div id="hud">
-  <b>AR OS v4.0 | 3D WORLD</b><br>
-  Camera: <span id="cameraStatus">OFF</span><br>
-  Resolution: <span id="resolution">--</span><br>
-  FPS: <span id="fps">0</span><br>
-  Yaw: <span id="yaw">0</span>°<br>
-  Pitch: <span id="pitch">0</span>°<br>
-  Roll: <span id="roll">0</span>°<br>
-  Object: FLOATING 3D A
+<div id="panel">
+ <b>AR OS v5.0 | WORLD TRACKING</b><br>
+ Mode: <span id="mode">READY</span><br>
+ Tracking: <span id="tracking">OFF</span><br>
+ Object: <span id="object">NOT PLACED</span><br>
+ FPS: <span id="fps">0</span><br>
+ <span id="hint">Запусти AR</span>
 </div>
 
 <div id="controls">
-  <button id="reset">RECENTER</button>
-  <button id="quality">QUALITY: HIGH</button>
-  <button id="fullscreen">FULLSCREEN</button>
+ <button id="place">REPLACE A</button>
+ <button id="exit">EXIT AR</button>
 </div>
 
 <div id="message">
-  <h2>AR OS v4.0</h2>
-  <div>Floating 3D objects • Cardboard • Camera AR</div>
-  <button id="start">START AR</button>
-  <small>Для камеры нужен HTTPS или localhost.</small>
+ <h1>AR OS v5.0</h1>
+ <div>REAL WORLD • 3D OBJECTS • WORLD TRACKING</div>
+ <button id="start">START AR</button>
+ <small>
+ Для работы нужен Android с поддержкой WebXR AR и ARCore.
+ Открой страницу через HTTPS в совместимом браузере.
+ </small>
 </div>
 
 <script>
-const video=document.getElementById('video');
 const canvas=document.getElementById('screen');
-const ctx=canvas.getContext('2d',{alpha:false});
+const gl=canvas.getContext('webgl',{
+ alpha:true,antialias:true,depth:true,
+ stencil:false,preserveDrawingBuffer:false
+});
+
 const $=id=>document.getElementById(id);
 
-let cameraReady=false;
-let highQuality=true;
-let yaw=0,pitch=0,roll=0;
-let baseYaw=null,basePitch=null,baseRoll=null;
-let frames=0,fpsTime=performance.now();
-let animationTime=0;
+let session=null;
+let referenceSpace=null;
+let viewerSpace=null;
+let hitSource=null;
+let placedMatrix=null;
+let latestHit=null;
+let frameCount=0;
+let fpsTime=0;
 
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function status(id,value){
+ $(id).textContent=value;
+}
+
+/* Матрицы 4x4 */
+function multiply(a,b){
+ const out=new Float32Array(16);
+ for(let c=0;c<4;c++){
+  for(let r=0;r<4;r++){
+   out[c*4+r]=
+    a[r]*b[c*4]+
+    a[4+r]*b[c*4+1]+
+    a[8+r]*b[c*4+2]+
+    a[12+r]*b[c*4+3];
+  }
+ }
+ return out;
+}
+
+/* Шейдеры */
+const vertexShader=`
+attribute vec3 position;
+attribute vec3 color;
+uniform mat4 mvp;
+varying vec3 vColor;
+varying float light;
+void main(){
+ gl_Position=mvp*vec4(position,1.0);
+ vColor=color;
+ vec3 n=normalize(vec3(position.x*0.3,position.y*0.3,1.0));
+ light=0.65+0.35*abs(n.z);
+}
+`;
+
+const fragmentShader=`
+precision mediump float;
+varying vec3 vColor;
+varying float light;
+void main(){
+ gl_FragColor=vec4(vColor*light,1.0);
+}
+`;
+
+function compile(type,source){
+ const shader=gl.createShader(type);
+ gl.shaderSource(shader,source);
+ gl.compileShader(shader);
+ if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){
+  throw new Error(gl.getShaderInfoLog(shader));
+ }
+ return shader;
+}
+
+let program;
+let buffer;
+let positionLocation;
+let colorLocation;
+let mvpLocation;
+
+function setupGL(){
+ const vs=compile(gl.VERTEX_SHADER,vertexShader);
+ const fs=compile(gl.FRAGMENT_SHADER,fragmentShader);
+
+ program=gl.createProgram();
+ gl.attachShader(program,vs);
+ gl.attachShader(program,fs);
+ gl.linkProgram(program);
+
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
+  throw new Error(gl.getProgramInfoLog(program));
+ }
+
+ gl.useProgram(program);
+
+ positionLocation=gl.getAttribLocation(program,'position');
+ colorLocation=gl.getAttribLocation(program,'color');
+ mvpLocation=gl.getUniformLocation(program,'mvp');
+
+ buffer=gl.createBuffer();
+
+ const geometry=createLetter();
+ gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ gl.bufferData(gl.ARRAY_BUFFER,geometry,gl.STATIC_DRAW);
+
+ const stride=24;
+
+ gl.enableVertexAttribArray(positionLocation);
+ gl.vertexAttribPointer(positionLocation,3,gl.FLOAT,false,stride,0);
+
+ gl.enableVertexAttribArray(colorLocation);
+ gl.vertexAttribPointer(colorLocation,3,gl.FLOAT,false,stride,12);
+
+ gl.enable(gl.DEPTH_TEST);
+ gl.enable(gl.CULL_FACE);
+ gl.cullFace(gl.BACK);
+}
+
+/* Создание объёмной буквы из 3D-балок */
+function createLetter(){
+ const data=[];
+
+ function triangle(a,b,c,color){
+  for(const p of [a,b,c]){
+   data.push(p[0],p[1],p[2],color[0],color[1],color[2]);
+  }
+ }
+
+ function quad(a,b,c,d,color){
+  triangle(a,b,c,color);
+  triangle(a,c,d,color);
+ }
+
+ function beam(x1,y1,x2,y2,width,depth,color){
+  const dx=x2-x1;
+  const dy=y2-y1;
+  const len=Math.hypot(dx,dy);
+  const px=-dy/len*width/2;
+  const py=dx/len*width/2;
+  const z=depth/2;
+
+  const a=[x1+px,y1+py,z];
+  const b=[x2+px,y2+py,z];
+  const c=[x2-px,y2-py,z];
+  const d=[x1-px,y1-py,z];
+
+  const A=[a[0],a[1],-z];
+  const B=[b[0],b[1],-z];
+  const C=[c[0],c[1],-z];
+  const D=[d[0],d[1],-z];
+
+  quad(a,b,c,d,color);
+  quad(D,C,B,A,[0.02,0.18,0.35]);
+  quad(A,B,b,a,[0.02,0.35,0.55]);
+  quad(b,B,C,c,[0.02,0.25,0.48]);
+  quad(c,C,D,d,[0.01,0.15,0.35]);
+  quad(d,D,A,a,[0.1,0.65,0.9]);
+ }
+
+ const front=[0.08,0.8,1.0];
+
+ // Левая ножка
+ beam(-0.22,-0.25,0,0.25,0.065,0.065,front);
+
+ // Правая ножка
+ beam(0,0.25,0.22,-0.25,0.065,0.065,[0.05,0.55,1]);
+
+ // Перекладина
+ beam(-0.125,-0.08,0.125,-0.08,0.055,0.065,[0.5,0.95,1]);
+
+ return new Float32Array(data);
+}
 
 function resize(){
-  const dpr=Math.min(devicePixelRatio||1,2);
-  canvas.width=Math.round(innerWidth*dpr);
-  canvas.height=Math.round(innerHeight*dpr);
-  canvas.style.width=innerWidth+'px';
-  canvas.style.height=innerHeight+'px';
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.imageSmoothingEnabled=true;
-  ctx.imageSmoothingQuality='high';
-}
-addEventListener('resize',resize);
-resize();
-
-async function startCamera(){
-  try{
-    const stream=await navigator.mediaDevices.getUserMedia({
-      audio:false,
-      video:{
-        facingMode:{ideal:'environment'},
-        width:{ideal:1920},
-        height:{ideal:1080},
-        frameRate:{ideal:30}
-      }
-    });
-
-    video.srcObject=stream;
-    await video.play();
-
-    cameraReady=true;
-    $('cameraStatus').textContent='ON';
-
-    const s=stream.getVideoTracks()[0].getSettings();
-    $('resolution').textContent=
-      (s.width||'?')+' × '+(s.height||'?');
-
-    return true;
-  }catch(e){
-    alert('Ошибка камеры: '+e.message);
-    return false;
-  }
+ if(!session)return;
+ const w=canvas.width;
+ const h=canvas.height;
+ gl.viewport(0,0,w,h);
 }
 
-async function startSensors(){
-  try{
-    if(typeof DeviceOrientationEvent!=='undefined' &&
-       typeof DeviceOrientationEvent.requestPermission==='function'){
-      const permission=await DeviceOrientationEvent.requestPermission();
-      if(permission!=='granted')return;
-    }
+/* Отрисовка объекта в координатах реального мира */
+function drawObject(view){
+ if(!placedMatrix)return;
 
-    addEventListener('deviceorientation',e=>{
-      if(e.alpha===null)return;
+ const projection=view.projectionMatrix;
+ const viewMatrix=view.transform.inverse.matrix;
 
-      if(baseYaw===null){
-        baseYaw=e.alpha;
-        basePitch=e.beta||0;
-        baseRoll=e.gamma||0;
-      }
+ const mvp=multiply(
+  projection,
+  multiply(viewMatrix,placedMatrix)
+ );
 
-      yaw=((e.alpha-baseYaw+540)%360)-180;
-      pitch=(e.beta||0)-basePitch;
-      roll=(e.gamma||0)-baseRoll;
-    });
-  }catch(e){
-    console.log('Sensors unavailable',e);
-  }
+ gl.useProgram(program);
+ gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+
+ gl.enableVertexAttribArray(positionLocation);
+ gl.vertexAttribPointer(positionLocation,3,gl.FLOAT,false,24,0);
+
+ gl.enableVertexAttribArray(colorLocation);
+ gl.vertexAttribPointer(colorLocation,3,gl.FLOAT,false,24,12);
+
+ gl.uniformMatrix4fv(mvpLocation,false,mvp);
+
+ gl.drawArrays(gl.TRIANGLES,0,createLetterVertexCount);
 }
 
-/* Фон камеры */
-function drawCamera(x,w,h){
-  ctx.fillStyle='#080808';
-  ctx.fillRect(x,0,w,h);
+let createLetterVertexCount=0;
 
-  if(!cameraReady||video.readyState<2)return;
-
-  const vw=video.videoWidth;
-  const vh=video.videoHeight;
-  if(!vw||!vh)return;
-
-  const scale=Math.max(w/vw,h/vh);
-  const sw=w/scale;
-  const sh=h/scale;
-  const sx=(vw-sw)/2;
-  const sy=(vh-sh)/2;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x,0,w,h);
-  ctx.clip();
-
-  ctx.filter=highQuality
-    ?'brightness(1.04) contrast(1.06) saturate(1.08)'
-    :'none';
-
-  ctx.drawImage(video,sx,sy,sw,sh,x,0,w,h);
-  ctx.restore();
-}
-
-/* Перспективная проекция 3D */
-function project3D(x,y,z,eye,w,h){
-  const focal=h*0.85;
-  const depth=Math.max(0.3,z);
-
-  return {
-    x:w/2+(x-eye)*focal/depth,
-    y:h/2-y*focal/depth,
-    scale:focal/depth
-  };
-}
-
-/* Псевдо-3D объёмная буква */
-function drawLetterA(cx,cy,size,rotation,eye,w,h){
-  ctx.save();
-
-  const depth=0.16;
-  const angle=rotation;
-
-  // Небольшой наклон буквы в пространстве
-  const perspective=1+Math.sin(angle)*0.12;
-  const width=size*perspective;
-  const height=size*1.12;
-
-  const x=cx;
-  const y=cy;
-
-  ctx.translate(x,y);
-  ctx.rotate(Math.sin(angle)*0.16);
-
-  const fontSize=height;
-  ctx.font='900 '+fontSize+'px Arial, sans-serif';
-  ctx.textAlign='center';
-  ctx.textBaseline='middle';
-  ctx.lineJoin='round';
-
-  // Тень в пространстве
-  ctx.shadowColor='#00d9ff';
-  ctx.shadowBlur=35;
-
-  // Экструзия: слои создают объём
-  for(let i=16;i>=1;i--){
-    const offset=i*width*0.0022;
-    ctx.fillStyle=i%2===0?'#07516f':'#087da0';
-    ctx.fillText('A',offset,-offset);
+async function startAR(){
+ try{
+  if(!navigator.xr){
+   throw new Error('WebXR не поддерживается этим браузером.');
   }
 
-  ctx.shadowBlur=0;
-
-  // Контур
-  ctx.lineWidth=Math.max(2,width*0.012);
-  ctx.strokeStyle='#a6f4ff';
-  ctx.strokeText('A',0,0);
-
-  // Передняя поверхность
-  const gradient=ctx.createLinearGradient(
-    -width*0.3,-height*0.5,
-    width*0.3,height*0.5
-  );
-  gradient.addColorStop(0,'#ffffff');
-  gradient.addColorStop(0.25,'#9cf5ff');
-  gradient.addColorStop(0.65,'#16bde9');
-  gradient.addColorStop(1,'#075bce');
-
-  ctx.fillStyle=gradient;
-  ctx.fillText('A',0,0);
-
-  // Блик
-  ctx.globalAlpha=0.55;
-  ctx.strokeStyle='#ffffff';
-  ctx.lineWidth=Math.max(1,width*0.006);
-  ctx.beginPath();
-  ctx.moveTo(-width*0.13,-height*0.24);
-  ctx.lineTo(-width*0.04,-height*0.45);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-/* Отрисовка буквы в каждом глазу */
-function drawWorld(eye,w,h,t){
-  /*
-    Буква находится в фиксированной точке виртуального мира.
-    Положение меняется относительно поворота камеры,
-    а не прикрепляется к экрану.
-  */
-
-  const worldX=0;
-  const worldY=0.25+Math.sin(t*0.0012)*0.12;
-  const worldZ=4.0;
-
-  const ry=-yaw*Math.PI/180;
-  const rx=-pitch*Math.PI/180;
-  const rz=-roll*Math.PI/180;
-
-  // Позиция объекта относительно направления камеры
-  let x=worldX;
-  let y=worldY;
-  let z=worldZ;
-
-  // Поворот вокруг вертикальной оси
-  let nx=x*Math.cos(ry)-z*Math.sin(ry);
-  let nz=x*Math.sin(ry)+z*Math.cos(ry);
-  x=nx;z=nz;
-
-  // Поворот по вертикали
-  let ny=y*Math.cos(rx)-z*Math.sin(rx);
-  nz=y*Math.sin(rx)+z*Math.cos(rx);
-  y=ny;z=nz;
-
-  // Наклон изображения
-  const p=project3D(x,y,z,eye,w,h);
-
-  if(z<0.3)return;
-
-  // Буква слегка вращается вокруг своей оси
-  const spin=t*0.00035;
-
-  const size=clamp(p.scale*0.72,35,260);
-
-  drawLetterA(
-    p.x,
-    p.y,
-    size,
-    spin,
-    eye,
-    w,
-    h
-  );
-}
-
-/* Отдельный viewport каждого глаза */
-function renderEye(x,w,h,eye,t){
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x,0,w,h);
-  ctx.clip();
-
-  drawCamera(x,w,h);
-
-  // Координаты внутри viewport
-  ctx.translate(x,0);
-
-  drawWorld(eye,w,h,t);
-
-  ctx.restore();
-}
-
-function render(t){
-  const w=innerWidth;
-  const h=innerHeight;
-  const half=w/2;
-
-  animationTime=t;
-
-  ctx.clearRect(0,0,w,h);
-
-  // Левая и правая камеры Cardboard
-  renderEye(0,half,h,-0.035,t);
-  renderEye(half,half,h,0.035,t);
-
-  // Центральный разделитель
-  ctx.fillStyle='#000';
-  ctx.fillRect(half-1,0,2,h);
-
-  frames++;
-  if(t-fpsTime>=1000){
-    $('fps').textContent=frames;
-    frames=0;
-    fpsTime=t;
+  const supported=await navigator.xr.isSessionSupported('immersive-ar');
+  if(!supported){
+   throw new Error('Режим immersive-ar не поддерживается устройством.');
   }
 
-  $('yaw').textContent=Math.round(yaw);
-  $('pitch').textContent=Math.round(pitch);
-  $('roll').textContent=Math.round(roll);
+  if(!gl)throw new Error('WebGL недоступен.');
 
-  requestAnimationFrame(render);
-}
+  setupGL();
+  createLetterVertexCount=createLetter().length/6;
 
-$('start').addEventListener('click',async()=>{
-  $('start').disabled=true;
+  session=await navigator.xr.requestSession('immersive-ar',{
+   requiredFeatures:['hit-test'],
+   optionalFeatures:['local-floor']
+  });
 
-  const ok=await startCamera();
-  if(!ok){
-    $('start').disabled=false;
-    return;
-  }
+  await gl.makeXRCompatible();
 
-  await startSensors();
+  session.updateRenderState({
+   baseLayer:new XRWebGLLayer(session,gl)
+  });
+
+  referenceSpace=await session.requestReferenceSpace('local');
+  viewerSpace=await session.requestReferenceSpace('viewer');
+
+  hitSource=await session.requestHitTestSource({
+   space:viewerSpace
+  });
+
+  session.addEventListener('select',()=>{
+   if(latestHit){
+    placedMatrix=new Float32Array(
+     latestHit.transform.matrix
+    );
+    status('object','PLACED IN WORLD');
+    status('hint','Буква закреплена в пространстве');
+   }
+  });
+
+  session.addEventListener('end',()=>{
+   session=null;
+   placedMatrix=null;
+   latestHit=null;
+   status('mode','STOPPED');
+   status('tracking','OFF');
+   $('message').style.display='flex';
+  });
+
   $('message').style.display='none';
-  requestAnimationFrame(render);
-});
+  status('mode','IMMERSIVE AR');
+  status('tracking','SEARCHING');
+  status('hint','Наведи камеру на поверхность и нажми экран');
 
-$('reset').addEventListener('click',()=>{
-  baseYaw=null;
-  basePitch=null;
-  baseRoll=null;
-  yaw=0;
-  pitch=0;
-  roll=0;
-});
+  session.requestAnimationFrame(onFrame);
 
-$('quality').addEventListener('click',()=>{
-  highQuality=!highQuality;
-  $('quality').textContent=
-    'QUALITY: '+(highQuality?'HIGH':'NORMAL');
-});
+ }catch(e){
+  alert('AR не запустился: '+e.message);
+ }
+}
 
-$('fullscreen').addEventListener('click',()=>{
-  if(!document.fullscreenElement){
-    document.documentElement.requestFullscreen?.();
+/* Основной цикл AR */
+function onFrame(time,frame){
+ if(!session)return;
+
+ session.requestAnimationFrame(onFrame);
+
+ const pose=frame.getViewerPose(referenceSpace);
+ if(!pose)return;
+
+ const layer=session.renderState.baseLayer;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);
+
+ gl.clearColor(0,0,0,0);
+ gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+
+ // Поиск реальной поверхности перед камерой
+ if(!placedMatrix&&hitSource){
+  const hits=frame.getHitTestResults(hitSource);
+
+  if(hits.length){
+   latestHit=hits[0].getPose(referenceSpace);
+   status('tracking','SURFACE FOUND');
+   status('hint','Нажми на экран, чтобы поставить букву A');
   }else{
-    document.exitFullscreen?.();
+   latestHit=null;
+   status('tracking','SEARCHING');
   }
+ }
+
+ // Объект рисуется отдельно для каждого глаза.
+ // Его мировая матрица остаётся неизменной.
+ for(const view of pose.views){
+  const viewport=layer.getViewport(view);
+  gl.viewport(
+   viewport.x,viewport.y,
+   viewport.width,viewport.height
+  );
+
+  drawObject(view);
+ }
+
+ frameCount++;
+ if(time-fpsTime>1000){
+  status('fps',frameCount);
+  frameCount=0;
+  fpsTime=time;
+ }
+}
+
+$('start').addEventListener('click',startAR);
+
+$('place').addEventListener('click',()=>{
+ if(latestHit){
+  placedMatrix=new Float32Array(latestHit.transform.matrix);
+  status('object','PLACED IN WORLD');
+ }
 });
+
+$('exit').addEventListener('click',async()=>{
+ if(session)await session.end();
+});
+
+/* Для повторного размещения можно нажать экран,
+   когда поверхность снова найдена. */
 </script>
 </body>
 </html>
-
