@@ -105,9 +105,9 @@ async function startSensors(){
 }
 
 /* ---------- Размер и камера ---------- */
-let dprCap=1.25;
+let renderScale=1;
 function resize(){
-  const dpr=Math.min(devicePixelRatio||1,dprCap);
+  const dpr=renderScale;
   canvas.width=Math.round(innerWidth*dpr);
   canvas.height=Math.round(innerHeight*dpr);
   canvas.style.width=innerWidth+'px';
@@ -290,7 +290,7 @@ const VW=128,VH=72,BS=12,SR=3;
 const SCENE_DEPTH=2.0,CAM_HFOV=65*DEG;
 const FPX=(VW/2)/Math.tan(CAM_HFOV/2);
 const mc=document.createElement('canvas');mc.width=VW;mc.height=VH;
-const mx=mc.getContext('2d',{willReadFrequently:true});
+const mx=mc.getContext('2d');
 let stepsOn=true,frames3=[],lastMT=0,lastMV=-1;
 
 function grabFrame(){
@@ -747,19 +747,32 @@ function drawVR(e,w,h,t){
 
 /* ---------- Рендер ---------- */
 let mode='ar',tp=null,lastFrame=0;
-let perfN=0,perfT=0,perfLvl=0;
+let perfN=0,perfT=0,perfLvl=(navigator.hardwareConcurrency||4)<=6?1:0;
+const PERF=[
+  {rs:1,  det:50, mot:66,  e2:true, steps:true, hands:2},
+  {rs:.75,det:70, mot:100, e2:true, steps:true, hands:2},
+  {rs:.6, det:100,mot:150, e2:false,steps:true, hands:2},
+  {rs:.5, det:140,mot:200, e2:false,steps:false,hands:1}
+];
+function applyPerf(l){
+  const c=PERF[l];
+  renderScale=c.rs;detGap=c.det;motGap=c.mot;skipE2=!c.e2;
+  if(!c.steps&&stepsOn){stepsOn=false;frames3=[]}
+  if(c.hands===1&&handLandmarker){try{handLandmarker.setOptions({numHands:1})}catch(e){}}
+  resize();
+}
 function checkPerf(t){
   perfN++;
   if(!perfT){perfT=t;return}
-  if(t-perfT<1500)return;
+  if(t-perfT<2000)return;
   const fps=perfN*1000/(t-perfT);
   perfN=0;perfT=t;
-  if(fps<22&&perfLvl<2){
-    perfLvl++;
-    if(perfLvl===1){detGap=80;motGap=100;dprCap=1;resize()}
-    else{detGap=120;motGap=150;skipE2=true}
+  if(fps<26&&perfLvl<PERF.length-1){
+    perfLvl++;applyPerf(perfLvl);
+    if(perfLvl===PERF.length-1)toast('Включён облегчённый режим для плавности',3500);
   }
 }
+applyPerf(perfLvl);
 
 function renderEye(x,w,h,e,t){
   ctx.save();
