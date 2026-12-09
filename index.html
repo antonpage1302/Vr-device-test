@@ -36,7 +36,7 @@ const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DEG=Math.PI/180;
 
-let cameraReady=false,highQuality=true;
+let cameraReady=false,highQuality=false;
 function toast(){} // Верхние всплывающие подсказки отключены.
 
 /* ---------- Математика 3x3 (row-major) ---------- */
@@ -100,7 +100,7 @@ function resize(){
   // AR: обычная плотность экрана. VR: ограничиваем внутренний рендер высотой 480 px.
   const dpr=outputMode==='vr'
     ? Math.min(480/Math.max(1,innerHeight),1)
-    : Math.min(devicePixelRatio||1,2);
+    : Math.min(devicePixelRatio||1,1.5);
   canvas.width=Math.max(1,Math.round(innerWidth*dpr));
   canvas.height=Math.max(1,Math.round(innerHeight*dpr));
   canvas.style.width=innerWidth+'px';
