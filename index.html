@@ -107,7 +107,7 @@ function resize(){
   // AR: обычная плотность экрана. VR: ограничиваем внутренний рендер высотой 480 px.
   const dpr=outputMode==='vr'
     ? Math.min(480/Math.max(1,innerHeight),1)
-    : Math.min(devicePixelRatio||1,2);
+    : 1;
   canvas.width=Math.max(1,Math.round(innerWidth*dpr));
   canvas.height=Math.max(1,Math.round(innerHeight*dpr));
   canvas.style.width=innerWidth+'px';
@@ -122,7 +122,7 @@ async function startCamera(){
   try{
     const stream=await navigator.mediaDevices.getUserMedia({
       audio:false,
-      video:{facingMode:{ideal:'environment'},width:{ideal:920},height:{ideal:520},frameRate:{ideal:30}}
+      video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:360},frameRate:{ideal:90}}
     });
     video.srcObject=stream;
     await video.play();
