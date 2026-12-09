@@ -105,15 +105,16 @@ async function startSensors(){
 }
 
 /* ---------- Размер и камера ---------- */
+let dprCap=1.25;
 function resize(){
-  const dpr=Math.min(devicePixelRatio||1,2);
+  const dpr=Math.min(devicePixelRatio||1,dprCap);
   canvas.width=Math.round(innerWidth*dpr);
   canvas.height=Math.round(innerHeight*dpr);
   canvas.style.width=innerWidth+'px';
   canvas.style.height=innerHeight+'px';
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.imageSmoothingEnabled=true;
-  ctx.imageSmoothingQuality='high';
+  ctx.imageSmoothingQuality='low';
 }
 addEventListener('resize',resize);resize();
 
@@ -121,7 +122,7 @@ async function startCamera(){
   try{
     const stream=await navigator.mediaDevices.getUserMedia({
       audio:false,
-      video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}
+      video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}
     });
     video.srcObject=stream;
     await video.play();
@@ -142,7 +143,6 @@ function drawCamera(x,w,h){
   const sw=w/scale,sh=h/scale,sx=(vw-sw)/2,sy=(vh-sh)/2;
   ctx.save();
   ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();
-  ctx.filter=highQuality?'brightness(1.04) contrast(1.06) saturate(1.08)':'none';
   ctx.drawImage(video,sx,sy,sw,sh,x,0,w,h);
   ctx.restore();
 }
@@ -209,7 +209,7 @@ const OBJ=[
   {name:'pyramid',mesh:pyramid,col:[60,210,110],p0:[1.2,-.1,-2.7],R0:Ry(.3),rad:.6},
   {name:'gem',mesh:gem,col:[230,70,200],p0:[-.75,.85,-3.2],R0:Rz(.2),rad:.6},
   {name:'T',mesh:extrude([T_OUT],.1,1.0),col:[255,215,60],p0:[.75,.85,-3.2],R0:Ry(-.45),rad:.6},
-  {name:'ring',mesh:torus(.36,.16,12,6),col:[150,110,255],p0:[0,-.9,-2.5],R0:Rx(1.1),rad:.55}
+  {name:'ring',mesh:torus(.36,.16,10,5),col:[150,110,255],p0:[0,-.9,-2.5],R0:Rx(1.1),rad:.55}
 ];
 function resetObjects(){
   for(const o of OBJ){o.p=o.p0.slice();o.R=o.R0.slice();o.by=-1}
@@ -241,7 +241,6 @@ function drawObject(o,e,active){
   list.sort((a,b)=>b.d-a.d);
   ctx.save();
   ctx.lineJoin='round';
-  const glow=active&&highQuality&&M.faces.length<24;
   for(const it of list){
     const f=it.f,rings=[f.idx].concat(f.holes||[]).map(r=>r.map(i=>pr(cv[i])));
     if(rings.some(r=>r.some(p=>!p)))continue;
@@ -253,9 +252,7 @@ function drawObject(o,e,active){
     }
     const c=o.col,l=Math.min(1.1,it.l+(f.cap?0.15:0));
     ctx.fillStyle='rgb('+Math.min(255,c[0]*l|0)+','+Math.min(255,c[1]*l|0)+','+Math.min(255,c[2]*l|0)+')';
-    ctx.shadowColor='#ffe36b';ctx.shadowBlur=glow?22:0;
     ctx.fill('evenodd');
-    ctx.shadowBlur=0;
     ctx.lineWidth=active?2.2:1;
     ctx.strokeStyle=active?'#ffe36b':'rgba(255,255,255,.4)';
     ctx.stroke();
@@ -283,7 +280,7 @@ const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 const hand={on:true,loading:false};
 const HANDS=[0,1].map(id=>({id,lm:null,pts:null,ptr:null,size:1,pinch:false,last:0,hover:-1,btn:null,btnPrev:null,dwell:0,dwellDone:false,held:-1,g:null,Rh:null}));
-let handLandmarker=null,lastVT=-1,lastDet=0;
+let handLandmarker=null,lastVT=-1,lastDet=0,detGap=50,motGap=66,skipE2=false,heavyRan=false;
 let gloveOn=true,btnHover=null,dwell=0,dwellDone=false,lastT=0,lastPress=0;
 
 /* ---------- Шаги: положение головы по сравнению кадров ----------
@@ -322,19 +319,19 @@ function estimate(A,B){
     const sx=Math.round(ex),sy=Math.round(ey);
     if(bx+sx-SR<0||by+sy-SR<0||bx+sx+BS+SR>VW||by+sy+BS+SR>VH)continue;
     let m=0;
-    for(let y=0;y<BS;y++)for(let x=0;x<BS;x++)m+=ga[(by+y)*VW+bx+x];
-    m/=BS*BS;
+    for(let y=0;y<BS;y+=2)for(let x=0;x<BS;x+=2)m+=ga[(by+y)*VW+bx+x];
+    m/=36;
     let v=0;
-    for(let y=0;y<BS;y++)for(let x=0;x<BS;x++)v+=Math.abs(ga[(by+y)*VW+bx+x]-m);
-    if(v/(BS*BS)<4)continue;                       // мало текстуры
+    for(let y=0;y<BS;y+=2)for(let x=0;x<BS;x+=2)v+=Math.abs(ga[(by+y)*VW+bx+x]-m);
+    if(v/36<4)continue;                       // мало текстуры
     const cost=[];let best=1e9,bi=0,bj=0,sum=0;
     for(let j=-SR;j<=SR;j++){
       cost[j+SR]=[];
       for(let i=-SR;i<=SR;i++){
         let sad=0;
-        for(let y=0;y<BS;y++){
+        for(let y=0;y<BS;y+=2){
           const ra=(by+y)*VW+bx,rb=(by+y+sy+j)*VW+bx+sx+i;
-          for(let x=0;x<BS;x++)sad+=Math.abs(ga[ra+x]-gb[rb+x]);
+          for(let x=0;x<BS;x+=2)sad+=Math.abs(ga[ra+x]-gb[rb+x]);
         }
         cost[j+SR][i+SR]=sad;sum+=sad;
         if(sad<best){best=sad;bi=i;bj=j}
@@ -369,9 +366,9 @@ function estimate(A,B){
 
 const soft=(v,dz)=>Math.sign(v)*Math.max(0,Math.abs(v)-dz);
 function trackMotion(){
-  if(!stepsOn||!cameraReady||video.readyState<2||!video.videoWidth)return;
+  if(heavyRan||!stepsOn||!cameraReady||video.readyState<2||!video.videoWidth)return;
   const now=performance.now();
-  if(video.currentTime===lastMV||now-lastMT<33)return;
+  if(video.currentTime===lastMV||now-lastMT<motGap)return;
   lastMV=video.currentTime;lastMT=now;
   const cur=grabFrame();
   frames3.unshift(cur);if(frames3.length>3)frames3.pop();
@@ -381,10 +378,12 @@ function trackMotion(){
   const Mr=m3(tr(p2.R),cur.R);
   const ang=Math.acos(clamp((Mr[0]+Mr[4]+Mr[8]-1)/2,-1,1));
   if(ang/Math.max(0.001,(cur.t-p2.t)/1000)>0.5)return;
-  const e1=estimate(p1,cur),e2=estimate(p2,cur);
-  if(!e1||!e2)return;
+  const e1=estimate(p1,cur);
+  if(!e1)return;
+  const e2=skipE2?{tx:e1.tx*2,ty:e1.ty*2,s:e1.s*2}:estimate(p2,cur);
+  if(!e2)return;
   // усредняем «прошлый→сейчас» и «позапрошлый→сейчас» (последнее делим на 2 шага)
-  const tx=soft((e1.tx+e2.tx/2)/2,0.05),ty=soft((e1.ty+e2.ty/2)/2,0.05),sc=soft((e1.s+e2.s/2)/2,0.0004);
+  const tx=soft((e1.tx+e2.tx/2)/2,0.1),ty=soft((e1.ty+e2.ty/2)/2,0.1),sc=soft((e1.s+e2.s/2)/2,0.0008);
   if(!tx&&!ty&&!sc)return;
   const dc=[-tx*SCENE_DEPTH/FPX,ty*SCENE_DEPTH/FPX,-sc*SCENE_DEPTH];
   const dw=mv(Rc,dc);
@@ -475,9 +474,9 @@ function vidToView(nx,ny,w,h){
 
 
 function detectHands(){
-  if(!handLandmarker||!cameraReady||video.readyState<2)return;
+  if(!handLandmarker||!cameraReady||video.readyState<2)return false;
   const now=performance.now();
-  if(video.currentTime===lastVT||now-lastDet<40)return;
+  if(video.currentTime===lastVT||now-lastDet<detGap)return false;
   lastVT=video.currentTime;lastDet=now;
   try{
     const r=handLandmarker.detectForVideo(video,now),seen=[null,null];
@@ -489,6 +488,7 @@ function detectHands(){
     });
     HANDS.forEach((hd,k)=>{hd.lm=seen[k];if(seen[k])hd.last=now});
   }catch(e){}
+  return true;
 }
 
 // Ориентация кисти (палец-вперёд, поперёк ладони, нормаль ладони) в системе камеры
@@ -583,7 +583,7 @@ function updHand(hd,t,w,h,dt){
 }
 
 function updateHands(t,w,h){
-  detectHands();
+  heavyRan=detectHands();
   const dt=Math.min(100,t-(lastT||t));lastT=t;
   HANDS.forEach(hd=>updHand(hd,t,w,h,dt));
   btnHover=null;dwell=0;dwellDone=false;
@@ -635,7 +635,6 @@ function drawGlove(P,hd){
     ch.forEach((i,k)=>k?ctx.lineTo(P[i][0],P[i][1]):ctx.moveTo(P[i][0],P[i][1]));
     ctx.strokeStyle=dark;ctx.lineWidth=wd+4;ctx.stroke();
     ctx.strokeStyle=mid;ctx.lineWidth=wd;ctx.stroke();
-    ctx.globalAlpha=0.4;ctx.strokeStyle=lite;ctx.lineWidth=wd*0.28;ctx.stroke();ctx.globalAlpha=1;
   }
   // костяшки
   ctx.fillStyle=lite;ctx.globalAlpha=0.45;
@@ -748,6 +747,19 @@ function drawVR(e,w,h,t){
 
 /* ---------- Рендер ---------- */
 let mode='ar',tp=null,lastFrame=0;
+let perfN=0,perfT=0,perfLvl=0;
+function checkPerf(t){
+  perfN++;
+  if(!perfT){perfT=t;return}
+  if(t-perfT<1500)return;
+  const fps=perfN*1000/(t-perfT);
+  perfN=0;perfT=t;
+  if(fps<22&&perfLvl<2){
+    perfLvl++;
+    if(perfLvl===1){detGap=80;motGap=100;dprCap=1;resize()}
+    else{detGap=120;motGap=150;skipE2=true}
+  }
+}
 
 function renderEye(x,w,h,e,t){
   ctx.save();
@@ -766,13 +778,14 @@ function renderEye(x,w,h,e,t){
 function render(t){
   const w=innerWidth,h=innerHeight,half=w/2;
   const dt=Math.min(0.1,(t-(lastFrame||t))/1000);lastFrame=t;
+  checkPerf(t);
 
   updateCam();
-  trackMotion();
   // свободные предметы медленно вращаются на месте
   for(const o of OBJ)if(o.by===-1)o.R=m3(Ry(dt*0.35),o.R);
 
   updateHands(t,half,h);
+  trackMotion();
   for(const o of OBJ)if(o.by==='g')o.p=fromHead(holdLocal);
 
   // предмет под точкой взгляда
