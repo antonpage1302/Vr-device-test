@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>'ARSHony' OS (or Ar Os)</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:white;font-family:Arial,sans-serif;touch-action:none}
+#screen{position:fixed;inset:0;width:100%;height:100%;display:block}
+#video{display:none}
+button{border:1px solid #ffffff40;background:#16161699;color:white;border-radius:22px;padding:11px 17px;font-size:13px;backdrop-filter:blur(6px)}
+#message{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px;background:#080808;z-index:10;flex-direction:column;gap:15px}
+#message button{background:#1769ff;border:0}
+</style>
+</head>
+<body>
+
+<video id="video" autoplay muted playsinline></video>
+<canvas id="screen"></canvas>
+
+
+
+<div id="message">
+  <h2>AR OS</h2>
+  <div>Меню приложений: Буквы, AR мир, Игра, Калькулятор.<br>Выбирайте и нажимайте щипком двух пальцев — хоть двумя руками сразу.</div>
+  <button id="start">Начать</button>
+  <small>Вставьте телефон в Cardboard и разрешите доступ к камере.</small>
+</div>
+
+<script>
+const video=document.getElementById('video');
+const canvas=document.getElementById('screen');
+const ctx=canvas.getContext('2d',{alpha:false});
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const DEG=Math.PI/180;
+
+let cameraReady=false,highQuality=false;
+function toast(){} // Верхние всплывающие подсказки отключены.
+
+/* ---------- Математика 3x3 (row-major) ---------- */
+const m3=(A,B)=>{const C=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)C.push(A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j]);return C};
+const mv=(M,v)=>[M[0]*v[0]+M[1]*v[1]+M[2]*v[2],M[3]*v[0]+M[4]*v[1]+M[5]*v[2],M[6]*v[0]+M[7]*v[1]+M[8]*v[2]];
+const mtv=(M,v)=>[M[0]*v[0]+M[3]*v[1]+M[6]*v[2],M[1]*v[0]+M[4]*v[1]+M[7]*v[2],M[2]*v[0]+M[5]*v[1]+M[8]*v[2]];
+const Rx=a=>{const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,c,-s,0,s,c]};
+const Ry=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,s,0,1,0,-s,0,c]};
+const Rz=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,-s,0,s,c,0,0,0,1]};
+
+/* ---------- Ориентация телефона ---------- */
+let sensor=false,oa=0,ob=0,og=0;
+let yawFix=0,manYaw=0,manPitch=0;
+let Rc=[1,0,0,0,1,0,0,0,1],rawR=Rc;
+
+function updateCam(){
+  let R;
+  if(sensor){
+    const ang=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*DEG;
+    R=m3(m3(m3(m3(Ry(oa),Rx(ob)),Rz(-og)),Rx(-Math.PI/2)),Rz(-ang));
+  }else{
+    R=m3(Ry(manYaw),Rx(manPitch));
+  }
+  rawR=R;
+  Rc=m3(Ry(yawFix),R);
+}
+
+function recenter(){
+  updateCam();
+  if(sensor){
+    const f=mv(rawR,[0,0,-1]);
+    yawFix=Math.atan2(f[0],-f[2]);
+  }else{
+    manYaw=0;manPitch=0;yawFix=0;
+  }
+  head=[0,0,0];headT=[0,0,0];
+  updateCam();resetObjects();buildUI();
+}
+
+async function startSensors(){
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&
+       typeof DeviceOrientationEvent.requestPermission==='function'){
+      const p=await DeviceOrientationEvent.requestPermission();
+      if(p!=='granted')return;
+    }
+    addEventListener('deviceorientation',e=>{
+      if(e.alpha===null||e.beta===null)return;
+      oa=e.alpha*DEG;ob=e.beta*DEG;og=(e.gamma||0)*DEG;
+      if(!sensor){sensor=true;recenter();}
+    });
+  }catch(e){console.log('Sensors unavailable',e)}
+  setTimeout(()=>{
+    if(!sensor)toast('Датчики недоступны: тяните пальцем, чтобы осмотреться',5000);
+  },1500);
+}
+
+/* ---------- Размер и камера ---------- */
+let outputMode='ar',renderK=1;
+function resize(){
+  // AR: обычная плотность экрана. VR: ограничиваем внутренний рендер высотой 480 px.
+  const dpr=outputMode==='vr'
+    ? Math.min(480/Math.max(1,innerHeight),1)
+    : Math.min(devicePixelRatio||1,1.25)*renderK;
+  canvas.width=Math.max(1,Math.round(innerWidth*dpr));
+  canvas.height=Math.max(1,Math.round(innerHeight*dpr));
+  canvas.style.width=innerWidth+'px';
+  canvas.style.height=innerHeight+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='medium';
+}
+addEventListener('resize',resize);resize();
+
+async function startCamera(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({
+      audio:false,
+      video:{facingMode:{ideal:'environment'},width:{ideal:920},height:{ideal:520},frameRate:{ideal:30}}
+    });
+    video.srcObject=stream;
+    await video.play();
+    cameraReady=true;
+  }catch(e){
+    toast('Нет доступа к камере — разрешите её в настройках браузера',6000);
+    console.log('Camera error',e);
+  }
+}
+
+function drawCamera(x,w,h){
+  ctx.fillStyle='#080808';
+  ctx.fillRect(x,0,w,h);
+  if(!cameraReady||video.readyState<2)return;
+  const vw=video.videoWidth,vh=video.videoHeight;
+  if(!vw||!vh)return;
+  const scale=Math.max(w/vw,h/vh);
+  const sw=w/scale,sh=h/scale,sx=(vw-sw)/2,sy=(vh-sh)/2;
+  ctx.save();
+  ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();
+  ctx.filter=highQuality?'brightness(1.04) contrast(1.06) saturate(1.08)':'none';
+  ctx.drawImage(video,sx,sy,sw,sh,x,0,w,h);
+  ctx.restore();
+}
+
+
+/* ---------- Векторы и 3D-объекты ---------- */
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const nrm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const tr=M=>[M[0],M[3],M[6],M[1],M[4],M[7],M[2],M[5],M[8]];
+const LD=nrm([-0.4,0.7,0.6]);
+
+const area=r=>r.reduce((s,p,i)=>{const q=r[(i+1)%r.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2;
+function extrude(rings,zD,sc){
+  const verts=[],faces=[],ids=[];
+  rings.forEach((r0,ri)=>{
+    const r=r0.slice(),a=area(r);
+    if(ri===0?a>0:a<0)r.reverse();
+    ids.push(r.map(p=>{verts.push([p[0]*sc,p[1]*sc,-zD],[p[0]*sc,p[1]*sc,zD]);return verts.length-2}));
+  });
+  ids.forEach(ring=>ring.forEach((a,k)=>{
+    const b=ring[(k+1)%ring.length],pa=verts[a],pb=verts[b];
+    const dx=pb[0]-pa[0],dy=pb[1]-pa[1],l=Math.hypot(dx,dy);
+    faces.push({idx:[a,b,b+1,a+1],n:[-dy/l,dx/l,0]});
+  }));
+  faces.push({idx:ids[0].map(i=>i+1),holes:ids.slice(1).map(r=>r.map(i=>i+1)),n:[0,0,1],cap:true});
+  faces.push({idx:ids[0],holes:ids.slice(1),n:[0,0,-1],cap:true});
+  return{verts,faces};
+}
+function poly(verts,faces){
+  const cen=[0,1,2].map(k=>verts.reduce((s,v)=>s+v[k],0)/verts.length);
+  return{verts,faces:faces.map(idx=>{
+    let n=nrm(cr(sub(verts[idx[1]],verts[idx[0]]),sub(verts[idx[2]],verts[idx[0]])));
+    const fc=[0,1,2].map(k=>idx.reduce((s,i)=>s+verts[i][k],0)/idx.length-cen[k]);
+    if(dot(n,fc)<0)n=[-n[0],-n[1],-n[2]];
+    return{idx,n};
+  })};
+}
+function torus(R,r,nu,nv){
+  const verts=[],N=[],faces=[];
+  for(let u=0;u<nu;u++)for(let v=0;v<nv;v++){
+    const a=u/nu*Math.PI*2,b=v/nv*Math.PI*2;
+    verts.push([(R+r*Math.cos(b))*Math.cos(a),r*Math.sin(b),(R+r*Math.cos(b))*Math.sin(a)]);
+    N.push([Math.cos(b)*Math.cos(a),Math.sin(b),Math.cos(b)*Math.sin(a)]);
+  }
+  for(let u=0;u<nu;u++)for(let v=0;v<nv;v++){
+    const u1=(u+1)%nu,v1=(v+1)%nv,idx=[u*nv+v,u1*nv+v,u1*nv+v1,u*nv+v1];
+    faces.push({idx,n:nrm(idx.reduce((s,i)=>[s[0]+N[i][0],s[1]+N[i][1],s[2]+N[i][2]],[0,0,0]))});
+  }
+  return{verts,faces};
+}
+
+const A_OUT=[[-.4,-.5],[-.1,.5],[.1,.5],[.4,-.5],[.2,-.5],[.128,-.26],[-.128,-.26],[-.2,-.5]];
+const A_HOLE=[[0,.1667],[-.086,-.12],[.086,-.12]];
+const T_OUT=[[-.4,.5],[.4,.5],[.4,.3],[.1,.3],[.1,-.5],[-.1,-.5],[-.1,.3],[-.4,.3]];
+const cube=poly(Array.from({length:8},(_,i)=>[i&1?.4:-.4,i&2?.4:-.4,i&4?.4:-.4]),[[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6],[0,1,3,2],[4,5,7,6]]);
+const pyramid=poly([[-.45,-.4,-.45],[.45,-.4,-.45],[.45,-.4,.45],[-.45,-.4,.45],[0,.55,0]],[[0,1,2,3],[0,1,4],[1,2,4],[2,3,4],[3,0,4]]);
+const gem=poly([[.55,0,0],[-.55,0,0],[0,.65,0],[0,-.65,0],[0,0,.55],[0,0,-.55]],[[0,2,4],[0,2,5],[0,3,4],[0,3,5],[1,2,4],[1,2,5],[1,3,4],[1,3,5]]);
+
+const WORLD=[
+  {name:'A',mesh:extrude([A_OUT,A_HOLE],.1,1.1),col:[30,185,230],p0:[0,.15,-3],R0:Ry(.45),rad:.62},
+  {name:'cube',mesh:cube,col:[255,140,40],p0:[-1.2,-.1,-2.7],R0:m3(Ry(.6),Rx(.4)),rad:.6},
+  {name:'pyramid',mesh:pyramid,col:[60,210,110],p0:[1.2,-.1,-2.7],R0:Ry(.3),rad:.6},
+  {name:'gem',mesh:gem,col:[230,70,200],p0:[-.75,.85,-3.2],R0:Rz(.2),rad:.6},
+  {name:'T',mesh:extrude([T_OUT],.1,1.0),col:[255,215,60],p0:[.75,.85,-3.2],R0:Ry(-.45),rad:.6},
+  {name:'ring',mesh:torus(.36,.16,12,6),col:[150,110,255],p0:[0,-.9,-2.5],R0:Rx(1.1),rad:.55}
+];
+let OBJ=[];            // предметы текущего приложения
+const LETTERS=[];      // буквы из приложения «Буквы»
+function resetObjects(){
+  for(const o of OBJ){if(!o.p0)continue;o.p=o.p0.slice();o.R=o.R0.slice();if(o.by!==-2)o.by=-1}
+  for(const hd of HANDS){hd.held=-1;hd.g=null;hd.pinch=false}
+}
+for(const o of WORLD){o.p=o.p0.slice();o.R=o.R0.slice();o.by=-1}
+let gazedIdx=-1,holdLocal=[0,0,-3];
+
+/* ---------- Проекция и рисование объектов ---------- */
+let F=500,W=0,H=0;
+let head=[0,0,0];   // положение головы в мире (из сравнения кадров)
+const toHead=p=>mtv(Rc,[p[0]-head[0],p[1]-head[1],p[2]-head[2]]);
+const fromHead=v=>{const w=mv(Rc,v);return[w[0]+head[0],w[1]+head[1],w[2]+head[2]]};
+const toCam=(p,e)=>{const c=toHead(p);c[0]-=e;return c};
+const pr=c=>{const d=-c[2];if(d<0.1)return null;return[W/2+c[0]/d*F,H/2-c[1]/d*F]};
+
+function drawObject(o,e,active){
+  const M=o.mesh,s=(o.sc||1)*(o.hoverScale||1);
+  const cv=M.verts.map(v=>{const w=mv(o.R,v);return toCam([w[0]*s+o.p[0],w[1]*s+o.p[1],w[2]*s+o.p[2]],e)});
+  const pv=cv.map(pr);
+  const list=[];
+  for(const f of M.faces){
+    const nw=mv(o.R,f.n),nc=mtv(Rc,nw),ix=f.idx,k=ix.length;
+    let cx=0,cy=0,cz=0;
+    for(let i=0;i<k;i++){const c=cv[ix[i]];cx+=c[0];cy+=c[1];cz+=c[2]}
+    if(nc[0]*cx+nc[1]*cy+nc[2]*cz>=0)continue;
+    list.push({f,d:f.cap?-1e9:-cz/k,l:0.3+0.7*Math.max(0,dot(nw,LD))});
+  }
+  list.sort((a,b)=>b.d-a.d);
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.lineWidth=active?2.2:1;
+  ctx.strokeStyle=active?'#ffe36b':'rgba(255,255,255,.4)';
+  const c=o.col;
+  for(const it of list){
+    const f=it.f,ix=f.idx;
+    let ok=true;
+    for(let i=0;i<ix.length;i++)if(!pv[ix[i]]){ok=false;break}
+    if(!ok)continue;
+    ctx.beginPath();
+    ctx.moveTo(pv[ix[0]][0],pv[ix[0]][1]);
+    for(let i=1;i<ix.length;i++)ctx.lineTo(pv[ix[i]][0],pv[ix[i]][1]);
+    ctx.closePath();
+    if(f.holes)for(const hr of f.holes){
+      if(hr.some(i=>!pv[i]))continue;
+      ctx.moveTo(pv[hr[0]][0],pv[hr[0]][1]);
+      for(let i=1;i<hr.length;i++)ctx.lineTo(pv[hr[i]][0],pv[hr[i]][1]);
+      ctx.closePath();
+    }
+    const l=Math.min(1.1,it.l+(f.cap?0.15:0));
+    ctx.fillStyle='rgb('+Math.min(255,c[0]*l|0)+','+Math.min(255,c[1]*l|0)+','+Math.min(255,c[2]*l|0)+')';
+    ctx.fill('evenodd');
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawObjects(e){
+  const order=OBJ.map((o,i)=>({o,i,d:-toCam(o.p,0)[2]})).filter(x=>x.d>0.35).sort((a,b)=>b.d-a.d);
+  for(const x of order){
+    const act=x.o.by!==-1||gazedIdx===x.i||HANDS.some(hd=>hd.hover===x.i);
+    drawObject(x.o,e,act);
+  }
+}
+function drawReticle(w,h){
+  const act=gazedIdx>=0,holding=OBJ.some(o=>o.by==='g');
+  ctx.save();
+  ctx.beginPath();ctx.arc(w/2,h/2,holding?9:5,0,Math.PI*2);
+  ctx.lineWidth=2;ctx.strokeStyle=act||holding?'#7dff8a':'#ffffff99';
+  if(holding){ctx.fillStyle='#7dff8a88';ctx.fill()}
+  ctx.stroke();ctx.restore();
+}
+
+/* ---------- Две руки, 6DoF (MediaPipe Hand Landmarker) ---------- */
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const hand={on:true,loading:false};
+const HANDS=[0,1].map(id=>({id,lm:null,pts:null,ptr:null,size:1,pinch:false,last:0,hover:-1,btn:null,btnPrev:null,dwell:0,dwellDone:false,held:-1,g:null,Rh:null}));
+let handLandmarker=null,lastVT=-1,lastDet=0;
+let gloveOn=true,btnHover=null,dwell=0,dwellDone=false,lastT=0,lastPress=0;
+
+/* ---------- Шаги: положение головы по сравнению кадров ----------
+   Сравниваем текущий кадр с прошлым и с позапрошлым (блочное сопоставление),
+   вычитаем поворот по гироскопу, остаток = сдвиг головы. Руки из расчёта исключаются. */
+const VW=128,VH=72,BS=12,SR=3;
+const SCENE_DEPTH=2.0,CAM_HFOV=65*DEG;
+const FPX=(VW/2)/Math.tan(CAM_HFOV/2);
+const mc=document.createElement('canvas');mc.width=VW;mc.height=VH;
+const mx=mc.getContext('2d',{willReadFrequently:true});
+let stepsOn=true,frames3=[],lastMT=0,lastMV=-1,heavyRan=false;
+let headT=[0,0,0];   // целевое положение; head плавно догоняет его
+
+function grabFrame(){
+  mx.drawImage(video,0,0,VW,VH);
+  const d=mx.getImageData(0,0,VW,VH).data,g=new Uint8Array(VW*VH);
+  for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+  const hands=HANDS.filter(h=>h.lm).map(h=>{
+    let a=1,b=1,c=0,e=0;
+    for(const p of h.lm){a=Math.min(a,p.x);b=Math.min(b,p.y);c=Math.max(c,p.x);e=Math.max(e,p.y)}
+    const mxm=(c-a)*0.25,mym=(e-b)*0.25;
+    return[a-mxm,b-mym,c+mxm,e+mym];
+  });
+  return{g,R:Rc.slice(),hands,t:performance.now()};
+}
+
+function estimate(A,B){
+  const M=m3(tr(B.R),A.R),ga=A.g,gb=B.g,P=[];
+  const inHand=(nx,ny)=>[A,B].some(f=>f.hands.some(b=>nx>b[0]&&nx<b[2]&&ny>b[1]&&ny<b[3]));
+  for(let by=6;by+BS<=VH-6;by+=BS)for(let bx=6;bx+BS<=VW-6;bx+=BS){
+    const cx=bx+BS/2,cy=by+BS/2;
+    if(inHand(cx/VW,cy/VH))continue;
+    // ожидаемый сдвиг из-за одного только поворота (по гироскопу)
+    const d=mv(M,[(cx-VW/2)/FPX,-(cy-VH/2)/FPX,-1]);
+    if(d[2]>-0.05)continue;
+    const ex=VW/2+FPX*d[0]/-d[2]-cx,ey=VH/2-FPX*d[1]/-d[2]-cy;
+    const sx=Math.round(ex),sy=Math.round(ey);
+    if(bx+sx-SR<0||by+sy-SR<0||bx+sx+BS+SR>VW||by+sy+BS+SR>VH)continue;
+    let m=0;
+    for(let y=0;y<BS;y+=2)for(let x=0;x<BS;x+=2)m+=ga[(by+y)*VW+bx+x];
+    m/=36;
+    let v=0;
+    for(let y=0;y<BS;y+=2)for(let x=0;x<BS;x+=2)v+=Math.abs(ga[(by+y)*VW+bx+x]-m);
+    if(v/36<4)continue;                       // мало текстуры
+    const cost=[];let best=1e9,bi=0,bj=0,sum=0;
+    for(let j=-SR;j<=SR;j++){
+      cost[j+SR]=[];
+      for(let i=-SR;i<=SR;i++){
+        let sad=0;
+        for(let y=0;y<BS;y+=2){
+          const ra=(by+y)*VW+bx,rb=(by+y+sy+j)*VW+bx+sx+i;
+          for(let x=0;x<BS;x+=2)sad+=Math.abs(ga[ra+x]-gb[rb+x]);
+        }
+        cost[j+SR][i+SR]=sad;sum+=sad;
+        if(sad<best){best=sad;bi=i;bj=j}
+      }
+    }
+    if(best>0.7*sum/((2*SR+1)*(2*SR+1)))continue;  // неоднозначное совпадение
+    let fx=0,fy=0;
+    if(Math.abs(bi)<SR){
+      const a=cost[bj+SR][bi+SR-1],c=cost[bj+SR][bi+SR+1],den=a-2*best+c;
+      if(den>0)fx=0.5*(a-c)/den;
+    }
+    if(Math.abs(bj)<SR){
+      const a=cost[bj+SR-1][bi+SR],c=cost[bj+SR+1][bi+SR],den=a-2*best+c;
+      if(den>0)fy=0.5*(a-c)/den;
+    }
+    P.push({x:cx-VW/2,y:cy-VH/2,rx:sx+bi+fx-ex,ry:sy+bj+fy-ey});
+  }
+  if(P.length<8)return null;
+  // сдвиг (tx,ty) и «расширение» s (движение вперёд/назад), с отбрасыванием выбросов
+  let use=P,tx=0,ty=0,s=0;
+  for(let pass=0;pass<2;pass++){
+    tx=use.reduce((a,p)=>a+p.rx,0)/use.length;
+    ty=use.reduce((a,p)=>a+p.ry,0)/use.length;
+    let num=0,den=0;
+    for(const p of use){num+=(p.rx-tx)*p.x+(p.ry-ty)*p.y;den+=p.x*p.x+p.y*p.y}
+    s=den?num/den:0;
+    if(pass===0)use=P.filter(p=>Math.hypot(p.rx-tx-s*p.x,p.ry-ty-s*p.y)<1.5);
+    if(use.length<8)return null;
+  }
+  return{tx,ty,s,n:use.length};
+}
+
+const soft=(v,dz)=>Math.sign(v)*Math.max(0,Math.abs(v)-dz);
+function trackMotion(){
+  if(heavyRan||!stepsOn||!cameraReady||video.readyState<2||!video.videoWidth)return;
+  const now=performance.now();
+  if(video.currentTime===lastMV||now-lastMT<50)return;
+  const gap=now-lastMT;
+  lastMV=video.currentTime;
+  lastMT=now;
+  const cur=grabFrame();
+  // После большой паузы не сравниваем несоседние кадры.
+  if(gap>220){frames3=[cur];return;}
+  frames3.unshift(cur);
+  if(frames3.length>3)frames3.pop();
+  if(frames3.length<2)return;
+  const p1=frames3[1],p2=frames3[2];
+  if(!p2)return;
+  const Mr=m3(tr(p2.R),cur.R);
+  const ang=Math.acos(clamp((Mr[0]+Mr[4]+Mr[8]-1)/2,-1,1));
+  // При резком повороте сбрасываем базу, чтобы старый кадр не давал скачок.
+  if(ang/Math.max(0.001,(cur.t-p2.t)/1000)>1.25){frames3=[cur];return;}
+  const e1=estimate(p1,cur);
+  if(!e1)return;
+  const e2=estimate(p2,cur);
+  // Второе сопоставление помогает сгладить шум, но не блокирует шаги,
+  // если дальний кадр не удалось надёжно сопоставить.
+  const tx=soft(e2?(e1.tx+e2.tx/2)/2:e1.tx,0.045);
+  const ty=soft(e2?(e1.ty+e2.ty/2)/2:e1.ty,0.045);
+  const sc=soft(e2?(e1.s+e2.s/2)/2:e1.s,0.00035);
+  if(!tx&&!ty&&!sc)return;
+  const dc=[-tx*SCENE_DEPTH/FPX,ty*SCENE_DEPTH/FPX,-sc*SCENE_DEPTH];
+  const dw=mv(Rc,dc);
+  headT=headT.map((v,i)=>clamp(v+dw[i],-5,5));
+}
+
+/* ---------- Меню приложений ---------- */
+let app='home',UI=[],appTick=null,calc=null,game=null,letterIdx=0;
+let appTransition=null;
+const rectMesh=(w,h,d)=>extrude([[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]],d,1);
+const M_DOCK=rectMesh(.6,.21,.065),M_TILE=rectMesh(.56,.56,.08),M_KEY=rectMesh(.17,.17,.05),M_WIDE=rectMesh(.42,.17,.05),M_PANEL=rectMesh(.84,.18,.04);
+function mkItem(id,label,mesh,col,p,o){
+  return Object.assign({id,label,mesh,col,p0:p,p:p,R:Ry(0),by:-1,hr:.3,fs:.07,w:.5,zf:.075,phase:Math.random()*6,gap:600,flash:-1e9,hoverScale:1},o||{});
+}
+const DOCK_ACT={
+  home:()=>setApp('home',true),
+  teleport:()=>{if(!tp)tp={t0:performance.now(),sw:false}},
+  glove:()=>{gloveOn=!gloveOn},
+  steps:()=>{stepsOn=!stepsOn;frames3=[];lastMT=0;lastMV=-1},
+  reset:()=>recenter()
+};
+const DOCK=['home','teleport','glove','steps','reset'].map((id,i)=>mkItem(id,'',M_DOCK,
+  [[90,100,125],[165,105,245],[35,185,235],[45,195,115],[35,125,255]][i],
+  [(i-2)*.67,-.72,-2.55-Math.abs(i-2)*.06],{dock:true,hr:.3,fs:.065,w:.6,gap:700,act:DOCK_ACT[id]}));
+let ALL=DOCK.slice();
+
+function itemLabel(b){
+  if(b.dock){
+    switch(b.id){
+      case 'home':return 'Домой';
+      case 'teleport':return mode==='ar'?'В VR-мир':'Назад в AR';
+      case 'glove':return gloveOn?'Перчатка':'Свои руки';
+      case 'steps':return stepsOn?'Шаги: вкл':'Шаги: выкл';
+      default:return 'Центр';
+    }
+  }
+  return typeof b.label==='function'?b.label():b.label;
+}
+function press(id){
+  if(appTransition)return;
+  const it=ALL.find(b=>b.id===id);
+  if(!it||!it.act)return;
+  const now=performance.now();
+  if(now-lastPress<it.gap)return;
+  lastPress=now;it.flash=now;it.act();
+}
+function hitButton(ray){
+  let found=null,nearest=Infinity;
+  for(const b of ALL){
+    const pc=toHead(b.p),tt=dot(pc,ray);
+    if(tt<=0)continue;
+    const perp=Math.hypot(pc[0]-tt*ray[0],pc[1]-tt*ray[1],pc[2]-tt*ray[2]);
+    if(perp<b.hr*(b.hoverScale||1)&&tt<nearest){nearest=tt;found=b.id}
+  }
+  return found;
+}
+function frontPose(){const f=mv(Rc,[0,0,-1]);return Math.atan2(f[0],-f[2])}
+
+function buildUI(){
+  const psi=frontPose(),ry=-psi;
+  const at=(d,r,u)=>[head[0]+Math.sin(psi)*d+Math.cos(psi)*r,head[1]+u,head[2]-Math.cos(psi)*d+Math.sin(psi)*r];
+  const mk=(id,label,mesh,col,d,r,u,o)=>mkItem(id,label,mesh,col,at(d,r,u),Object.assign({ry,R:Ry(ry)},o||{}));
+  UI=[];
+  if(app==='home'){
+    [['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]]]
+      .forEach((a,i)=>UI.push(mk('app_'+a[0],a[1],M_TILE,a[3],2.4,(i-1.5)*.68,.12,{hr:.32,fs:.07,w:.56,zf:.09,iconType:a[2],gap:900,act:()=>setApp(a[0],true)})));
+  }else if(app==='letters'){
+    UI.push(mk('add',()=>'+ Буква '+ALPHA[letterIdx%26],M_WIDE,[35,125,255],2.3,-.3,.62,{hr:.2,w:.42,gap:350,act:addLetter}));
+    UI.push(mk('clear','Очистить',M_WIDE,[120,125,140],2.3,.3,.62,{hr:.2,w:.42,act:()=>{HANDS.forEach(release);LETTERS.length=0}}));
+  }else if(app==='game'){
+    UI.push(mk('score',()=>game.st==='play'?('Счёт: '+game.score+'   '+Math.ceil(game.left)+' c'):game.st==='over'?('Итог: '+game.score):'Лопай кристаллы щипком',M_PANEL,[60,70,95],2.3,0,.66,{hr:0,w:.84,still:true}));
+    if(game.st!=='play')UI.push(mk('start',game.st==='over'?'Ещё раз':'Старт',M_WIDE,[255,150,40],2.3,0,.2,{hr:.22,w:.42,fs:.08,act:()=>{game.st='play';game.score=0;game.t0=performance.now();game.next=0;OBJ=[];buildUI()}}));
+  }else if(app==='calc'){
+    UI.push(mk('disp',()=>calc.cur,M_PANEL,[30,36,52],2.2,0,.62,{hr:0,w:.84,fs:.11,still:true}));
+    [['C','±','%','÷'],['7','8','9','×'],['4','5','6','−'],['1','2','3','+'],['0','.','⌫','=']].forEach((row,ri)=>row.forEach((k,ci)=>{
+      const col='÷×−+'.includes(k)?[255,150,40]:k==='='?[45,195,115]:'C±%⌫'.includes(k)?[120,125,140]:[60,70,95];
+      UI.push(mk('k'+ri+ci,k,M_KEY,col,2.2,(ci-1.5)*.2,.36-ri*.2,{hr:.1,w:.17,fs:.085,gap:280,still:true,act:()=>calcPress(k)}));
+    }));
+  }
+  ALL=DOCK.concat(UI);
+}
+function applyApp(id){
+  HANDS.forEach(release);
+  HANDS.forEach(h=>{h.hover=-1;h.btn=null;h.btnPrev=null;h.dwell=0;h.dwellDone=false});
+  WORLD.concat(LETTERS).forEach(o=>{o.by=-1});
+  gazedIdx=-1;btnHover=null;app=id;appTick=null;
+  OBJ=id==='world'?WORLD:id==='letters'?LETTERS:[];
+  if(id==='game'){game={st:'idle',score:0,t0:0,next:0,left:30};appTick=gameTick}
+  if(id==='calc')calc={cur:'0',acc:null,op:null,fresh:true};
+  buildUI();
+}
+
+function captureAppOrigin(id){
+  const half=innerWidth/2,oldW=W,oldH=H,oldF=F;
+  W=half;H=innerHeight;F=H*.9;
+  const b=ALL.find(item=>item.id==='app_'+id);
+  const points=[];
+  for(const eye of [-.032,.032]){
+    if(!b){points.push({x:points.length*half+half/2,y:H/2});continue}
+    const front=mv(b.R,[0,0,b.zf||0]);
+    const c=toCam([b.p[0]+front[0],b.p[1]+front[1],b.p[2]+front[2]],eye);
+    const p=pr(c);
+    const offset=points.length*half;
+    points.push(p?{x:offset+p[0],y:p[1]}:{x:offset+half/2,y:H/2});
+  }
+  W=oldW;H=oldH;F=oldF;
+  return points;
+}
+
+function setApp(id,animated=false){
+  if(appTransition)return;
+  if(id===app&&UI.length)return;
+  if(!animated){applyApp(id);return;}
+  const meta={
+    letters:{type:'letters',color:[35,125,255]},
+    world:{type:'world',color:[45,195,115]},
+    game:{type:'game',color:[255,150,40]},
+    calc:{type:'calc',color:[165,105,245]},
+    home:{type:'home',color:[100,130,180]}
+  }[id]||{type:'home',color:[100,130,180]};
+  appTransition={
+    target:id,from:app,phase:'zoom',start:performance.now(),duration:360,
+    origins:captureAppOrigin(id),type:meta.type,color:meta.color
+  };
+}
+function updateApp(t,dt){
+  for(const b of ALL){
+    if(b.still){b.p=b.p0;continue}
+    b.p=[b.p0[0],b.p0[1]+Math.sin(t*.0017+b.phase)*.075,b.p0[2]+Math.sin(t*.0011+b.phase)*.045];
+    b.R=Ry((b.ry||0)+Math.sin(t*.0008+b.phase)*.045);
+  }
+  if(appTick)appTick(t,dt);
+}
+
+/* --- Буквы --- */
+const ALPHA='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const FONT={"A": "0 0 2 6 4 0|.8 2.4 3.2 2.4", "B": "0 0 0 6 2.6 6 3.6 5.2 3.6 4.2 2.6 3.2 0 3.2|2.6 3.2 3.8 2.4 3.8 1 2.8 0 0 0", "C": "4 5 3 6 1 6 0 5 0 1 1 0 3 0 4 1", "D": "0 0 0 6 2 6 4 4 4 2 2 0 0 0", "E": "4 6 0 6 0 0 4 0|0 3 3 3", "F": "4 6 0 6 0 0|0 3 3 3", "G": "4 5 3 6 1 6 0 5 0 1 1 0 3 0 4 1 4 3 2 3", "H": "0 0 0 6|4 0 4 6|0 3 4 3", "I": "1 6 3 6|2 6 2 0|1 0 3 0", "J": "4 6 4 1 3 0 1 0 0 1", "K": "0 0 0 6|4 6 0 2.5|1.2 3.6 4 0", "L": "0 6 0 0 4 0", "M": "0 0 0 6 2 3.5 4 6 4 0", "N": "0 0 0 6 4 0 4 6", "O": "1 0 0 1 0 5 1 6 3 6 4 5 4 1 3 0 1 0", "P": "0 0 0 6 3 6 4 5 4 4 3 3 0 3", "Q": "1 0 0 1 0 5 1 6 3 6 4 5 4 1 3 0 1 0|2.5 1.5 4 0", "R": "0 0 0 6 3 6 4 5 4 4 3 3 0 3|2 3 4 0", "S": "4 5 3 6 1 6 0 5 0 4 1 3 3 3 4 2 4 1 3 0 1 0 0 1", "T": "0 6 4 6|2 6 2 0", "U": "0 6 0 1 1 0 3 0 4 1 4 6", "V": "0 6 2 0 4 6", "W": "0 6 1 0 2 3 3 0 4 6", "X": "0 6 4 0|4 6 0 0", "Y": "0 6 2 3 4 6|2 3 2 0", "Z": "0 6 4 6 0 0 4 0"};
+const LM={};
+function letterMesh(ch){
+  if(LM[ch])return LM[ch];
+  const U=.085,th=.055,zD=.04,verts=[],faces=[];
+  for(const st of FONT[ch].split('|')){
+    const q=st.trim().split(/\s+/).map(Number);
+    for(let k=0;k+3<q.length;k+=2){
+      let ax=(q[k]-2)*U,ay=(q[k+1]-3)*U,bx=(q[k+2]-2)*U,by=(q[k+3]-3)*U;
+      const dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+      ax-=ux*th/2;ay-=uy*th/2;bx+=ux*th/2;by+=uy*th/2;
+      const nx=-uy*th/2,ny=ux*th/2,v=[];
+      for(const z of[-zD,zD])v.push([ax+nx,ay+ny,z],[bx+nx,by+ny,z],[bx-nx,by-ny,z],[ax-nx,ay-ny,z]);
+      const m=poly(v,[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]]),o=verts.length;
+      m.verts.forEach(p=>verts.push(p));
+      m.faces.forEach(f=>faces.push({idx:f.idx.map(i=>i+o),n:f.n}));
+    }
+  }
+  return LM[ch]={verts,faces};
+}
+function addLetter(){
+  HANDS.forEach(release);
+  const ch=ALPHA[letterIdx%26],psi=frontPose();
+  const d=1.9+Math.random()*.5,r=(Math.random()-.5)*1.3,u=(Math.random()-.5)*.5-.05;
+  const p=[head[0]+Math.sin(psi)*d+Math.cos(psi)*r,head[1]+u,head[2]-Math.cos(psi)*d+Math.sin(psi)*r];
+  const col=[[30,185,230],[255,140,40],[60,210,110],[230,70,200],[255,215,60],[150,110,255]][letterIdx%6];
+  letterIdx++;
+  LETTERS.push({name:ch,mesh:letterMesh(ch),col,p0:p,p:p.slice(),R0:Ry(-psi),R:Ry(-psi),by:-1,rad:.36});
+  if(LETTERS.length>10)LETTERS.shift();
+}
+
+/* --- Калькулятор --- */
+const cfmt=x=>{if(!isFinite(x))return 'Ошибка';let s=String(+x.toPrecision(10));if(s.length>12)s=x.toExponential(5);return s};
+function calcApply(a,b,op){return op==='+'?a+b:op==='−'?a-b:op==='×'?a*b:b===0?NaN:a/b}
+function calcPress(k){
+  const c=calc,num=()=>{const v=parseFloat(c.cur);return isNaN(v)?0:v};
+  if(/^[0-9]$/.test(k)){
+    if(c.fresh||c.cur==='0'){c.cur=k;c.fresh=false}else if(c.cur.length<12)c.cur+=k;
+  }else if(k==='.'){
+    if(c.fresh){c.cur='0.';c.fresh=false}else if(!c.cur.includes('.'))c.cur+='.';
+  }else if(k==='C'){c.cur='0';c.acc=null;c.op=null;c.fresh=true}
+  else if(k==='⌫'){if(!c.fresh){c.cur=c.cur.length>1?c.cur.slice(0,-1):'0';if(c.cur==='-')c.cur='0'}}
+  else if(k==='±'){if(c.cur!=='0'&&c.cur!=='Ошибка')c.cur=c.cur[0]==='-'?c.cur.slice(1):'-'+c.cur}
+  else if(k==='%'){c.cur=cfmt(num()/100);c.fresh=true}
+  else if('÷×−+'.includes(k)){
+    if(c.op&&!c.fresh){c.acc=calcApply(c.acc,num(),c.op);c.cur=cfmt(c.acc)}
+    else if(!c.op)c.acc=num();
+    c.op=k;c.fresh=true;
+  }else if(k==='='){
+    if(c.op){c.cur=cfmt(calcApply(c.acc,num(),c.op));c.acc=null;c.op=null;c.fresh=true}
+  }
+}
+
+/* --- Игра: лопай кристаллы щипком --- */
+function spawnTarget(t){
+  const psi=frontPose()+(Math.random()-.5)*1.0,d=1.8+Math.random()*1.4;
+  const p=[head[0]+Math.sin(psi)*d,head[1]+(Math.random()-.5)*.9,head[2]-Math.cos(psi)*d];
+  const R=Rz(Math.random()*3);
+  OBJ.push({name:'t',mesh:gem,col:[[255,90,90],[255,215,60],[60,210,110],[230,70,200]][Math.random()*4|0],
+    p0:p,p,R0:R,R,by:-1,rad:.38,sc:.02,born:t,life:3,
+    pop(){game.score++;this.by=-2;this.dead=true}});
+}
+function gameTick(t){
+  OBJ=OBJ.filter(o=>!o.dead);
+  const g=game;
+  if(g.st!=='play')return;
+  g.left=30-(t-g.t0)/1000;
+  if(g.left<=0){g.st='over';OBJ=[];buildUI();return}
+  if(t>=g.next){g.next=t+Math.max(450,900-g.score*12);spawnTarget(t)}
+  for(const o of OBJ){
+    const age=(t-o.born)/1000;
+    if(age>o.life){o.dead=true;o.by=-2;continue}
+    o.sc=.5*(age>o.life-.8?Math.max(.05,(o.life-age)/.8):Math.min(1,age*4));
+  }
+}
+
+function roundedPath(c,x,y,w,h,r){
+  const rr=Math.min(r,w/2,h/2);
+  c.beginPath();
+  c.moveTo(x+rr,y);
+  c.arcTo(x+w,y,x+w,y+h,rr);
+  c.arcTo(x+w,y+h,x,y+h,rr);
+  c.arcTo(x,y+h,x,y,rr);
+  c.arcTo(x,y,x+w,y,rr);
+  c.closePath();
+}
+
+// Original Liquid Glass-inspired app icons: layered glass, highlights and crisp glyphs.
+function drawLiquidIcon(cx,cy,size,type,color,hover=false,alpha=1){
+  const [r,g,b]=color||[100,140,220];
+  const x=cx-size/2,y=cy-size/2;
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  ctx.shadowColor='rgba(0,0,0,.45)';
+  ctx.shadowBlur=size*(hover?.28:.18);
+  ctx.shadowOffsetY=size*.06;
+  roundedPath(ctx,x,y,size,size,size*.25);
+  const base=ctx.createLinearGradient(x,y,x+size*.85,y+size);
+  base.addColorStop(0,`rgba(${Math.min(255,r+70)},${Math.min(255,g+70)},${Math.min(255,b+70)},.98)`);
+  base.addColorStop(.48,`rgba(${r},${g},${b},.92)`);
+  base.addColorStop(1,`rgba(${Math.max(0,r-35)},${Math.max(0,g-35)},${Math.max(0,b-35)},.98)`);
+  ctx.fillStyle=base;ctx.fill();
+  ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+
+  // Inner translucent plate and thin glass rim.
+  roundedPath(ctx,x+size*.055,y+size*.055,size*.89,size*.89,size*.21);
+  ctx.fillStyle='rgba(255,255,255,.10)';ctx.fill();
+  ctx.lineWidth=Math.max(1,size*.018);
+  ctx.strokeStyle='rgba(255,255,255,.48)';ctx.stroke();
+
+  // Reflected light across the upper glass layer.
+  ctx.save();
+  roundedPath(ctx,x+size*.07,y+size*.06,size*.86,size*.43,size*.18);
+  ctx.clip();
+  const shine=ctx.createLinearGradient(x,y,x+size,y+size*.48);
+  shine.addColorStop(0,'rgba(255,255,255,.50)');
+  shine.addColorStop(.42,'rgba(255,255,255,.14)');
+  shine.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=shine;ctx.fillRect(x,y,size,size*.55);
+  ctx.restore();
+
+  // Glyph layer.
+  ctx.save();
+  ctx.translate(cx,cy+size*.025);
+  ctx.strokeStyle='rgba(255,255,255,.96)';
+  ctx.fillStyle='rgba(255,255,255,.96)';
+  ctx.lineWidth=size*.075;
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.shadowColor='rgba(255,255,255,.55)';ctx.shadowBlur=size*.045;
+  if(type==='letters'){
+    ctx.beginPath();ctx.moveTo(-size*.23,size*.19);ctx.lineTo(0,-size*.24);ctx.lineTo(size*.23,size*.19);
+    ctx.moveTo(-size*.13,size*.045);ctx.lineTo(size*.13,size*.045);ctx.stroke();
+  }else if(type==='world'){
+    ctx.beginPath();ctx.arc(0,0,size*.26,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(0,0,size*.115,size*.26,0,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(0,0,size*.25,size*.105,0,0,Math.PI*2);ctx.stroke();
+  }else if(type==='game'){
+    ctx.beginPath();ctx.arc(0,0,size*.25,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,size*.15,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,size*.045,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.moveTo(size*.12,-size*.16);ctx.lineTo(size*.28,-size*.29);ctx.lineTo(size*.22,-size*.08);ctx.closePath();ctx.fill();
+  }else if(type==='calc'){
+    const cell=size*.105,gap=size*.065;
+    for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+      roundedPath(ctx,-size*.22+col*(cell+gap),-size*.20+row*(cell+gap),cell,cell,size*.025);
+      ctx.fill();
+    }
+    ctx.lineWidth=size*.055;ctx.beginPath();ctx.moveTo(size*.14,-size*.13);ctx.lineTo(size*.27,-size*.13);ctx.moveTo(size*.205,-size*.195);ctx.lineTo(size*.205,-size*.065);ctx.stroke();
+  }else if(type==='home'){
+    ctx.beginPath();ctx.moveTo(-size*.24,0);ctx.lineTo(0,-size*.22);ctx.lineTo(size*.24,0);ctx.lineTo(size*.18,0);ctx.lineTo(size*.18,size*.21);ctx.lineTo(-size*.18,size*.21);ctx.lineTo(-size*.18,0);ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawButtonObjects(e,t){
+  for(const b of ALL){
+    const hovered=btnHover===b.id;
+    drawObject(b,e,hovered||t-b.flash<200);
+    const lab=itemLabel(b);
+    if(!lab&&!b.iconType)continue;
+    const zf=mv(b.R,[0,0,b.zf]);
+    const c=toCam([b.p[0]+zf[0],b.p[1]+zf[1],b.p[2]+zf[2]],e);
+    const nc=mtv(Rc,mv(b.R,[0,0,1]));
+    if(nc[0]*c[0]+nc[1]*c[1]+nc[2]*c[2]>=0)continue;
+    const p=pr(c);
+    if(!p)continue;
+    const depth=-c[2],text=String(lab||''),len=Math.max(2,text.length);
+    const hoverScale=b.hoverScale||1;
+    const fs=clamp(Math.min(F*b.fs*hoverScale/depth,F*b.w*0.92/depth/(len*0.58)),6,60);
+    if(b.iconType){
+      const iconSize=F*.32*hoverScale/depth;
+      drawLiquidIcon(p[0],p[1]-F*.055/depth,iconSize,b.iconType,b.col,hovered,1);
+    }
+    if(text){
+      ctx.save();
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='bold '+fs+'px Arial,sans-serif';
+      ctx.fillStyle='#fff';ctx.shadowColor='#000';ctx.shadowBlur=4;
+      ctx.fillText(text,p[0],p[1]+(b.iconType?F*.19*hoverScale/depth:0));
+      ctx.restore();
+    }
+  }
+}
+
+async function initHands(){
+  if(handLandmarker||hand.loading)return;
+  hand.loading=true;
+  try{
+    const mod=await import(MP+'/vision_bundle.mjs');
+    const fs=await mod.FilesetResolver.forVisionTasks(MP+'/wasm');
+    const make=d=>mod.HandLandmarker.createFromOptions(fs,{
+      baseOptions:{modelAssetPath:MODEL,delegate:d},
+      runningMode:'VIDEO',numHands:2
+    });
+    try{handLandmarker=await make('GPU')}catch(e){handLandmarker=await make('CPU')}
+    toast('Сведите пальцы на предмете, чтобы взять его. Можно двумя руками',7000);
+  }catch(e){
+    console.log('Hands error',e);
+    toast('Руки недоступны. Наведите точку на букву и тапните по экрану',6000);
+  }
+  hand.loading=false;
+}
+
+// Нормализованные координаты видео -> координаты в окне одного глаза (с учётом обрезки cover)
+function vidToView(nx,ny,w,h){
+  const vw=video.videoWidth,vh=video.videoHeight;
+  const sc=Math.max(w/vw,h/vh);
+  return[(nx*vw-(vw-w/sc)/2)*sc,(ny*vh-(vh-h/sc)/2)*sc];
+}
+
+
+function detectHands(){
+  if(!handLandmarker||!cameraReady||video.readyState<2)return false;
+  const now=performance.now();
+  if(video.currentTime===lastVT||now-lastDet<50)return false;
+  lastVT=video.currentTime;lastDet=now;
+  try{
+    const r=handLandmarker.detectForVideo(video,now),seen=[null,null];
+    (r.landmarks||[]).forEach((lm,i)=>{
+      const c=r.handedness&&r.handedness[i]&&r.handedness[i][0];
+      let k=c&&c.categoryName==='Left'?0:1;
+      if(seen[k])k=1-k;
+      seen[k]=lm;
+    });
+    HANDS.forEach((hd,k)=>{hd.lm=seen[k];if(seen[k])hd.last=now});
+  }catch(e){}
+  return true;
+}
+
+// Ориентация кисти (палец-вперёд, поперёк ладони, нормаль ладони) в системе камеры
+function handFrame(lm,vw,vh){
+  const P=i=>[lm[i].x*vw,-lm[i].y*vh,-lm[i].z*vw];
+  const u=nrm(sub(P(9),P(0)));
+  const n=nrm(cr(u,sub(P(5),P(17))));
+  const v=nrm(cr(n,u));
+  return[u[0],v[0],n[0],u[1],v[1],n[1],u[2],v[2],n[2]];
+}
+function ortho(M){
+  const c0=nrm([M[0],M[3],M[6]]);
+  let c1=[M[1],M[4],M[7]];const d=dot(c0,c1);
+  c1=nrm([c1[0]-d*c0[0],c1[1]-d*c0[1],c1[2]-d*c0[2]]);
+  const c2=cr(c0,c1);
+  return[c0[0],c1[0],c2[0],c0[1],c1[1],c2[1],c0[2],c1[2],c2[2]];
+}
+function release(hd){
+  if(hd.held>=0){OBJ[hd.held].by=-1;hd.held=-1;hd.g=null}
+}
+
+function updHand(hd,t,w,h,dt){
+  const lm=hd.lm;
+  if(!hand.on||!lm||!video.videoWidth){
+    hd.pts=null;hd.ptr=null;hd.btn=null;hd.btnPrev=null;hd.dwell=0;hd.dwellDone=false;hd.hover=-1;
+    if(hd.held>=0&&performance.now()-hd.last>500){release(hd);hd.pinch=false}
+    return;
+  }
+  const vw=video.videoWidth,vh=video.videoHeight;
+  const d=(a,b)=>Math.hypot((a.x-b.x)*vw,(a.y-b.y)*vh);
+  const size=Math.max(1,d(lm[0],lm[9]));
+  const ratio=d(lm[4],lm[8])/size;
+  const pt=vidToView((lm[4].x+lm[8].x)/2,(lm[4].y+lm[8].y)/2,w,h);
+  hd.pts=lm.map(l=>vidToView(l.x,l.y,w,h));
+  const Rn=handFrame(lm,vw,vh);
+  if(!hd.ptr){hd.ptr=pt;hd.size=size;hd.Rh=Rn}
+  else{
+    hd.ptr=[hd.ptr[0]+(pt[0]-hd.ptr[0])*0.5,hd.ptr[1]+(pt[1]-hd.ptr[1])*0.5];
+    hd.size+=(size-hd.size)*0.3;
+    hd.Rh=ortho(hd.Rh.map((v,i)=>v+(Rn[i]-v)*0.3));
+  }
+
+  // луч из головы через точку щипка
+  const f=h*0.9;
+  const r=nrm([(hd.ptr[0]-w/2)/f,-(hd.ptr[1]-h/2)/f,-1]);
+
+  // какой предмет под рукой
+  let best=-1,bt=1e9;
+  OBJ.forEach((o,i)=>{
+    if(o.by!==-1)return;
+    const pc=toHead(o.p),tt=dot(pc,r);
+    if(tt<0.2)return;
+    const perp=Math.hypot(pc[0]-tt*r[0],pc[1]-tt*r[1],pc[2]-tt*r[2]);
+    if(perp<o.rad*1.15&&tt<bt){bt=tt;best=i}
+  });
+  hd.hover=hd.held>=0?-1:best;
+
+  const was=hd.pinch;
+  if(!was&&ratio<0.3)hd.pinch=true;
+  else if(was&&ratio>0.45)hd.pinch=false;
+
+  // Наведение на объёмную кнопку лучом руки. Нажатие — только щипком.
+  const ov=hd.held<0&&best<0?hitButton(r):null;
+  if(ov!==hd.btnPrev){hd.dwell=0;hd.dwellDone=false;hd.btnPrev=ov}
+  hd.btn=ov;
+  if(ov&&!tp&&hd.pinch&&!was){press(ov);hd.dwellDone=true}
+
+  // взять предмет
+  if(hd.pinch&&!was&&hd.held<0&&best>=0){
+    const o=OBJ[best];
+    if(o.pop){o.pop();hd.hover=-1}
+    else{
+      const pc=toHead(o.p),dist=Math.hypot(pc[0],pc[1],pc[2]);
+      hd.held=best;o.by=hd.id;
+      hd.g={dist,size:hd.size,off:[pc[0]/dist-r[0],pc[1]/dist-r[1],pc[2]/dist-r[2]],Rh0:hd.Rh.slice(),Ro0:m3(tr(Rc),o.R)};
+    }
+  }
+  if(!hd.pinch&&was)release(hd);
+
+  // 6DoF: положение (луч + расстояние по размеру ладони) и поворот (по ориентации кисти)
+  if(hd.held>=0&&hd.pinch&&hd.g){
+    const o=OBJ[hd.held],g=hd.g;
+    const dist=clamp(g.dist*g.size/hd.size,0.8,10);
+    const dir=nrm([r[0]+g.off[0],r[1]+g.off[1],r[2]+g.off[2]]);
+    o.p=fromHead([dir[0]*dist,dir[1]*dist,dir[2]*dist]);
+    o.R=m3(Rc,m3(m3(hd.Rh,tr(g.Rh0)),g.Ro0));
+  }
+}
+
+function updateHands(t,w,h){
+  heavyRan=detectHands();   // руки и шаги не считаем в одном кадре
+  const dt=Math.min(100,t-(lastT||t));lastT=t;
+  HANDS.forEach(hd=>updHand(hd,t,w,h,dt));
+  btnHover=null;dwell=0;dwellDone=false;
+  for(const hd of HANDS)if(hd.btn){btnHover=hd.btn;dwell=hd.dwell;dwellDone=hd.dwellDone;break}
+}
+
+function drawHand(w,h){
+  for(const hd of HANDS){
+    if(!hd.pts)continue;
+    if(gloveOn||mode==='vr'){drawGlove(hd.pts,hd);continue}
+    if(hd.ptr&&(hd.pinch||hd.hover>=0||hd.btn||hd.held>=0)){
+      ctx.save();
+      ctx.beginPath();ctx.arc(hd.ptr[0],hd.ptr[1],hd.pinch?12:9,0,Math.PI*2);
+      ctx.lineWidth=2;ctx.strokeStyle='#ffe36b';
+      if(hd.pinch){ctx.fillStyle='#ffe36b66';ctx.fill()}
+      ctx.stroke();ctx.restore();
+    }
+  }
+}
+
+
+function drawGlove(P,hd){
+  const sz=Math.hypot(P[0][0]-P[9][0],P[0][1]-P[9][1]);
+  if(sz<8)return;
+  const act=hd.pinch||hd.hover>=0||hd.btn||hd.held>=0;
+  const dark=act?'#9a6200':'#0a3a8c',mid=act?'#ffc933':'#1e88f0',lite=act?'#fff1b3':'#9fe0ff';
+  const fw=sz*0.21;
+  ctx.save();
+  ctx.lineCap='round';ctx.lineJoin='round';
+  // манжета
+  const dx=P[0][0]-P[9][0],dy=P[0][1]-P[9][1],l=Math.hypot(dx,dy)||1;
+  const ux=dx/l,uy=dy/l,nx=-uy,ny=ux;
+  const cx=P[0][0]+ux*sz*0.18,cy=P[0][1]+uy*sz*0.18,hw=sz*0.42;
+  ctx.strokeStyle='#e9f3ff';ctx.lineWidth=sz*0.3;
+  ctx.beginPath();ctx.moveTo(cx+nx*hw,cy+ny*hw);ctx.lineTo(cx-nx*hw,cy-ny*hw);ctx.stroke();
+  ctx.strokeStyle=mid;ctx.lineWidth=sz*0.06;
+  ctx.beginPath();ctx.moveTo(cx+nx*hw*0.9,cy+ny*hw*0.9);ctx.lineTo(cx-nx*hw*0.9,cy-ny*hw*0.9);ctx.stroke();
+  // ладонь
+  ctx.beginPath();
+  [0,1,5,9,13,17].forEach((i,k)=>k?ctx.lineTo(P[i][0],P[i][1]):ctx.moveTo(P[i][0],P[i][1]));
+  ctx.closePath();
+  ctx.strokeStyle=dark;ctx.lineWidth=fw*0.9+4;ctx.stroke();
+  ctx.strokeStyle=mid;ctx.lineWidth=fw*0.9;ctx.stroke();
+  ctx.fillStyle=mid;ctx.fill();
+  // пальцы
+  for(const ch of [[17,18,19,20],[13,14,15,16],[9,10,11,12],[5,6,7,8],[1,2,3,4]]){
+    const wd=ch[0]===1?fw*1.12:fw;
+    ctx.beginPath();
+    ch.forEach((i,k)=>k?ctx.lineTo(P[i][0],P[i][1]):ctx.moveTo(P[i][0],P[i][1]));
+    ctx.strokeStyle=dark;ctx.lineWidth=wd+4;ctx.stroke();
+    ctx.strokeStyle=mid;ctx.lineWidth=wd;ctx.stroke();
+    ctx.globalAlpha=0.4;ctx.strokeStyle=lite;ctx.lineWidth=wd*0.28;ctx.stroke();ctx.globalAlpha=1;
+  }
+  // костяшки
+  ctx.fillStyle=lite;ctx.globalAlpha=0.45;
+  for(const i of [5,9,13,17]){ctx.beginPath();ctx.arc(P[i][0],P[i][1],fw*0.32,0,Math.PI*2);ctx.fill()}
+  ctx.restore();
+}
+
+
+/* ---------- VR-мир ---------- */
+const STARS=Array.from({length:140},()=>{
+  const a=Math.random()*Math.PI*2,y=Math.random()*0.95-0.05,r=Math.sqrt(1-y*y);
+  return[Math.cos(a)*r,y,Math.sin(a)*r];
+});
+const BOXES=[[-6,-9,1.2,3],[7,-12,2,6],[-10,-18,2,9],[11,-22,1.5,4],[-4,-30,3,12],[5,6,1.5,5],[-8,8,2,7],[9,12,2,3],[0,16,2,8],[-13,-3,1.5,5],[13,-2,1.5,6]];
+const FLOOR=-1.6;
+
+function seg(a,b,e){
+  let A=toCam(a,e),B=toCam(b,e);const n=-0.1;
+  if(A[2]>n&&B[2]>n)return;
+  if(A[2]>n){const t=(n-A[2])/(B[2]-A[2]);A=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,n]}
+  else if(B[2]>n){const t=(n-B[2])/(A[2]-B[2]);B=[B[0]+(A[0]-B[0])*t,B[1]+(A[1]-B[1])*t,n]}
+  const p=pr(A),q=pr(B);
+  if(p&&q){ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1])}
+}
+function clipNear(pts){
+  const out=[],n=-0.1;
+  for(let i=0;i<pts.length;i++){
+    const a=pts[i],b=pts[(i+1)%pts.length],ia=a[2]<=n,ib=b[2]<=n;
+    if(ia)out.push(a);
+    if(ia!==ib){const t=(n-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,n])}
+  }
+  return out;
+}
+
+function drawVR(e,w,h,t){
+  const fw=mv(Rc,[0,0,-1]);
+  const hy=h/2+F*Math.tan(Math.asin(clamp(fw[1],-0.99,0.99)));
+  let g=ctx.createLinearGradient(0,hy-h*1.2,0,hy);
+  g.addColorStop(0,'#02010c');g.addColorStop(.75,'#1a0840');g.addColorStop(1,'#6a1b7a');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+
+  ctx.fillStyle='#fff';
+  for(const s of STARS){
+    const c=mtv(Rc,s);if(c[2]>-0.1)continue;
+    const x=w/2+c[0]/-c[2]*F,y=h/2-c[1]/-c[2]*F;
+    if(x>=0&&x<=w&&y>=0&&y<=h)ctx.fillRect(x,y,1.6,1.6);
+  }
+
+  // Пол
+  const big=400;
+  const poly=clipNear([[-big,FLOOR,-big],[big,FLOOR,-big],[big,FLOOR,big],[-big,FLOOR,big]].map(p=>toCam(p,e)));
+  if(poly.length>2){
+    const pp=poly.map(pr).filter(Boolean);
+    g=ctx.createLinearGradient(0,hy,0,hy+h*0.7);
+    g.addColorStop(0,'#4a1566');g.addColorStop(1,'#0b0420');
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    pp.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+    ctx.fill();
+  }
+
+  ctx.lineWidth=1;
+  ctx.strokeStyle='rgba(0,230,255,.55)';
+  ctx.beginPath();
+  for(let i=-20;i<=20;i++){
+    seg([i*2,FLOOR,-60],[i*2,FLOOR,60],e);
+    seg([-60,FLOOR,i*2],[60,FLOOR,i*2],e);
+  }
+  ctx.stroke();
+
+  // Башни
+  ctx.strokeStyle='rgba(255,70,210,.8)';ctx.lineWidth=1.5;
+  ctx.beginPath();
+  for(const [bx,bz,s,hh] of BOXES){
+    const y0=FLOOR,y1=FLOOR+hh,x0=bx-s/2,x1=bx+s/2,z0=bz-s/2,z1=bz+s/2;
+    const C=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+    for(let i=0;i<4;i++){
+      const a=C[i],b=C[(i+1)%4];
+      seg([a[0],y0,a[1]],[b[0],y0,b[1]],e);
+      seg([a[0],y1,a[1]],[b[0],y1,b[1]],e);
+      seg([a[0],y0,a[1]],[a[0],y1,a[1]],e);
+    }
+  }
+  ctx.stroke();
+
+  // Портал
+  ctx.strokeStyle='rgba(120,255,255,'+(0.6+0.3*Math.sin(t*0.003))+')';ctx.lineWidth=3;
+  ctx.beginPath();
+  for(let i=0;i<48;i++){
+    const a=i/48*Math.PI*2,b=(i+1)/48*Math.PI*2;
+    seg([Math.cos(a)*2.6,0.4+Math.sin(a)*2.6,-9],[Math.cos(b)*2.6,0.4+Math.sin(b)*2.6,-9],e);
+  }
+  ctx.stroke();
+
+  // Тень и «нить» под предметами — показывают, что они висят в воздухе
+  OBJ.forEach((o,i)=>{
+    const lp=o.p,act=o.by!==-1||gazedIdx===i||HANDS.some(hd=>hd.hover===i);
+    ctx.strokeStyle=act?'rgba(255,227,107,.9)':'rgba(0,230,255,.6)';
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    for(let k=0;k<24;k++){
+      const a=k/24*Math.PI*2,b=(k+1)/24*Math.PI*2;
+      seg([lp[0]+Math.cos(a)*.4,FLOOR,lp[2]+Math.sin(a)*.4],[lp[0]+Math.cos(b)*.4,FLOOR,lp[2]+Math.sin(b)*.4],e);
+    }
+    seg(lp,[lp[0],FLOOR,lp[2]],e);
+    ctx.stroke();
+  });
+}
+
+
+/* ---------- Рендер ---------- */
+let mode='ar',tp=null,lastFrame=0;
+let perfN=0,perfT=0;
+function checkPerf(t){   // если FPS низкий — понижаем разрешение картинки
+  perfN++;
+  if(!perfT){perfT=t;return}
+  if(t-perfT<2000)return;
+  const fps=perfN*1000/(t-perfT);
+  perfN=0;perfT=t;
+  if(fps<26&&renderK>0.6&&outputMode==='ar'){renderK=Math.max(0.6,renderK-0.15);resize()}
+}
+
+function renderEye(x,w,h,e,t){
+  ctx.save();
+  ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();
+  if(mode==='ar')drawCamera(x,w,h);
+  ctx.translate(x,0);
+  W=w;H=h;F=h*0.9;
+  if(mode==='vr')drawVR(e,w,h,t);
+  drawObjects(e);
+  drawHand(w,h);
+  drawButtonObjects(e,t);
+  drawReticle(w,h);
+  ctx.restore();
+}
+
+function easeOutCubic(v){return 1-Math.pow(1-v,3)}
+function drawAppTransition(t,w,h){
+  if(!appTransition)return;
+  const tr=appTransition;
+  const p=clamp((t-tr.start)/tr.duration,0,1);
+  const e=easeOutCubic(p);
+  const half=w/2,base=Math.min(half,h);
+  const reveal=tr.phase==='reveal';
+
+  for(let eye=0;eye<2;eye++){
+    const left=eye*half;
+    const centerX=left+half/2,centerY=h/2;
+    const origin=tr.origins[eye]||{x:centerX,y:centerY};
+    const alpha=reveal?.78*(1-e):(.08+.68*e);
+    ctx.save();
+    ctx.fillStyle='rgba(3,7,16,'+alpha+')';
+    ctx.fillRect(left,0,half,h);
+
+    let cx,cy,size,iconAlpha;
+    if(!reveal){
+      cx=origin.x+(centerX-origin.x)*e;
+      cy=origin.y+(centerY-origin.y)*e;
+      size=base*(.19+1.30*e);
+      iconAlpha=.96;
+    }else{
+      cx=centerX;cy=centerY;
+      size=base*(1.49-1.30*e);
+      iconAlpha=1-.25*e;
+    }
+    // Floating glass panel behind the app glyph.
+    const panel=size*1.20;
+    ctx.shadowColor='rgba(90,160,255,.42)';
+    ctx.shadowBlur=panel*.16;
+    roundedPath(ctx,cx-panel/2,cy-panel/2,panel,panel,panel*.22);
+    const glass=ctx.createLinearGradient(cx-panel/2,cy-panel/2,cx+panel/2,cy+panel/2);
+    glass.addColorStop(0,'rgba(255,255,255,.34)');
+    glass.addColorStop(.45,'rgba(130,170,225,.20)');
+    glass.addColorStop(1,'rgba(15,35,70,.52)');
+    ctx.fillStyle=glass;ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.lineWidth=Math.max(1,panel*.012);
+    ctx.strokeStyle='rgba(255,255,255,.42)';ctx.stroke();
+    drawLiquidIcon(cx,cy,size*.70,tr.type,tr.color,true,iconAlpha);
+    ctx.restore();
+  }
+
+  if(p>=1){
+    if(!reveal){
+      applyApp(tr.target);
+      tr.phase='reveal';
+      tr.start=t;
+      tr.duration=390;
+    }else{
+      appTransition=null;
+    }
+  }
+}
+
+function render(t){
+  if(outputMode!==mode){outputMode=mode;resize();}
+  const w=innerWidth,h=innerHeight,half=w/2;
+  const dt=Math.min(0.1,(t-(lastFrame||t))/1000);lastFrame=t;
+  checkPerf(t);
+
+  updateCam();
+  trackMotion();
+  head=head.map((v,i)=>v+(headT[i]-v)*0.3);   // плавная ходьба без рывков
+  // свободные предметы медленно вращаются на месте
+  for(const o of OBJ)if(o.by===-1)o.R=m3(Ry(dt*0.35),o.R);
+  updateApp(t,dt);   // кнопки, меню и логика текущего приложения
+
+  updateHands(t,half,h);
+  for(const o of OBJ)if(o.by==='g')o.p=fromHead(holdLocal);
+
+  // предмет под точкой взгляда
+  gazedIdx=-1;let bd=1e9;
+  OBJ.forEach((o,i)=>{
+    if(o.by!==-1&&o.by!=='g')return;
+    const pc=toHead(o.p),d=-pc[2];
+    if(d>0.2&&Math.hypot(pc[0],pc[1])<o.rad*0.9&&d<bd){bd=d;gazedIdx=i}
+  });
+  if(!btnHover&&gazedIdx<0&&!OBJ.some(o=>o.by==='g'))btnHover=hitButton([0,0,-1]);
+
+  // Smooth Quest-like hover enlargement for gaze- or hand-targeted UI.
+  const hoverMix=1-Math.exp(-dt*15);
+  for(const b of ALL){
+    const target=b.id===btnHover?1.20:1;
+    b.hoverScale=(b.hoverScale||1)+(target-(b.hoverScale||1))*hoverMix;
+  }
+
+  ctx.clearRect(0,0,w,h);
+  renderEye(0,half,h,-0.032,t);
+  renderEye(half,half,h,0.032,t);
+  ctx.fillStyle='#000';
+  ctx.fillRect(half-1,0,2,h);
+
+  drawAppTransition(t,w,h);
+
+  // Телепорт: вспышка, смена мира на середине
+  if(tp){
+    const k=(t-tp.t0)/800;
+    if(k>=0.5&&!tp.sw){tp.sw=true;mode=mode==='ar'?'vr':'ar'}
+    if(k>=1)tp=null;
+    else{
+      const a=k<0.5?k*2:(1-k)*2;
+      ctx.fillStyle='rgba(190,245,255,'+a+')';
+      ctx.fillRect(0,0,w,h);
+    }
+  }
+  requestAnimationFrame(render);
+}
+
+/* ---------- Взять / отпустить (взгляд + тап) ---------- */
+function tap(){
+  const gi=OBJ.findIndex(o=>o.by==='g');
+  if(gi>=0){OBJ[gi].by=-1;return}
+  if(gazedIdx<0){const gb=hitButton([0,0,-1]);if(gb){press(gb);return}}
+  if(gazedIdx>=0&&OBJ[gazedIdx].by===-1){
+    if(OBJ[gazedIdx].pop){OBJ[gazedIdx].pop();return}
+    OBJ[gazedIdx].by='g';holdLocal=toHead(OBJ[gazedIdx].p);
+  }
+}
+
+let down=null;
+canvas.addEventListener('pointerdown',e=>{
+  down={x:e.clientX,y:e.clientY,t:performance.now(),moved:0,lx:e.clientX,ly:e.clientY};
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!down)return;
+  const dx=e.clientX-down.lx,dy=e.clientY-down.ly;
+  down.lx=e.clientX;down.ly=e.clientY;
+  down.moved+=Math.abs(dx)+Math.abs(dy);
+  if(OBJ.some(o=>o.by==='g')){
+    // свайп вверх — дальше, вниз — ближе
+    const d=Math.hypot(holdLocal[0],holdLocal[1],holdLocal[2]);
+    const nd=clamp(d*(1-dy*0.004),1,10);
+    holdLocal=holdLocal.map(v=>v*nd/d);
+  }else if(!sensor){
+    manYaw+=dx*0.005;
+    manPitch=clamp(manPitch+dy*0.005,-1.5,1.5);
+  }
+});
+addEventListener('pointerup',e=>{
+  if(down&&down.moved<12&&performance.now()-down.t<500){
+    const half=innerWidth/2,vx=e.clientX>=half?e.clientX-half:e.clientX;
+    // Экранный тап больше не нажимает кнопки: они активируются щипком в 3D.
+    tap();
+  }
+  down=null;
+});
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();tap()}});
+
+setApp('home');
+
+/* ---------- Старт ---------- */
+$('start').addEventListener('click',async()=>{
+  $('start').disabled=true;
+  try{const fp=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fp&&fp.catch)fp.catch(()=>{})}catch(e){}
+  await startSensors();   // сначала датчики: iOS требует жест пользователя
+  await startCamera();
+  if(cameraReady)initHands();
+  $('message').style.display='none';
+  requestAnimationFrame(render);
+});
+</script>
+</body>
+</html>
