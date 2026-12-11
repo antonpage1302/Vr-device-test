@@ -778,7 +778,7 @@ function drawGlassItem(b,e,act,t){
 }
 
 function roundedPath(c,x,y,w,h,r){
-  const rr=Math.min(r,w/2,h/2);
+  const rr=Math.max(0,Math.min(r,Math.abs(w)/2,Math.abs(h)/2));
   c.beginPath();
   c.moveTo(x+rr,y);
   c.arcTo(x+w,y,x+w,y+h,rr);
@@ -790,6 +790,7 @@ function roundedPath(c,x,y,w,h,r){
 
 // Original Liquid Glass-inspired app icons: layered glass, highlights and crisp glyphs.
 function drawLiquidIcon(cx,cy,size,type,color,hover=false,alpha=1){
+  if(!(size>0.5))return;
   const [r,g,b]=color||[100,140,220];
   const x=cx-size/2,y=cy-size/2;
   ctx.save();
@@ -1447,8 +1448,10 @@ function render(t){
       if(d<.75)target=1+.14*Math.cos(d/.75*Math.PI/2)**2;
     }
     const hs=b.hoverScale||1;
-    b.hvel=(b.hvel||0)+((target-hs)*230-(b.hvel||0)*13)*dt;   // недодемпфированная пружина = отскок
-    b.hoverScale=hs+b.hvel*dt;
+    const sdt=Math.min(dt,.03);   // маленький шаг, чтобы пружина не «взрывалась»
+    b.hvel=(b.hvel||0)+((target-hs)*230-(b.hvel||0)*13)*sdt;   // недодемпфированная пружина = отскок
+    b.hoverScale=clamp(hs+b.hvel*sdt,.6,1.6);
+    if(!isFinite(b.hoverScale)){b.hoverScale=1;b.hvel=0}
   }
 
   ctx.clearRect(0,0,w,h);
