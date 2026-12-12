@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>'ARSHony' OS (or Ar Os)</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:white;font-family:Arial,sans-serif;touch-action:none}
+#screen{position:fixed;inset:0;width:100%;height:100%;display:block}
+#video{display:none}
+button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a8c9ff12 45%,#101a3299);color:white;border-radius:22px;padding:11px 17px;font-size:13px;backdrop-filter:blur(18px) saturate(1.5);box-shadow:inset 0 1px 0 #ffffff66,0 8px 28px #0008}
+#message{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px;background:radial-gradient(ellipse at 50% 20%,#20395f 0%,#0b1426 48%,#03060d 100%);z-index:10;flex-direction:column;gap:15px;backdrop-filter:blur(28px)}
+#message button{background:linear-gradient(145deg,#8fbaffdd,#1769ffcc 55%,#0a3fb5dd);border:1px solid #ffffff99;padding:13px 38px;font-size:15px}
+.card{display:flex;flex-direction:column;gap:15px;align-items:center;padding:34px 30px;max-width:520px;border-radius:38px;background:linear-gradient(145deg,#ffffff3d,#8fb4ff14 50%,#0a143055);border:1px solid #ffffff66;box-shadow:inset 0 1px 0 #ffffffaa,inset 0 -1px 0 #ffffff22,0 30px 80px #000a;backdrop-filter:blur(30px) saturate(1.8)}
+</style>
+</head>
+<body>
+
+<video id="video" autoplay muted playsinline></video>
+<canvas id="screen"></canvas>
+
+<div id="message"><div class="card">
+  <h2>AR OS</h2>
+  <div>Пространственные приложения · жесты рук · стерео Cardboard<br>MediaPipe загружается отдельно после запуска.</div>
+  <button id="start">Начать</button>
+  <small>Нужны HTTPS, разрешение камеры и интернет для загрузки MediaPipe. 6DoF по камере экспериментальный и может дрейфовать.</small>
+</div></div>
+
+<script>
+// ===== VR НАСТРОЙКИ =====
+// IPD — расстояние между центрами глаз в метрах.
+// Стандартное стартовое значение: 0.064 (64 мм).
+// Подстрой под свою VR-гарнитуру: например 0.058–0.070.
+const IPD = 0.0808;
+
+const video=document.getElementById('video');
+const canvas=document.getElementById('screen');
+// Обычный синхронизированный Canvas 2D: избегаем проблемных путей вывода на Android GPU.
+const ctx=canvas.getContext('2d',{alpha:false,desynchronized:false});
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const DEG=Math.PI/180;
+
+let cameraReady=false,highQuality=false;
+function toast(){} // Верхние всплывающие подсказки отключены.
+
+/* ---------- Математика 3x3 (row-major) ---------- */
+const m3=(A,B)=>{const C=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)C.push(A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j]);return C};
+const mv=(M,v)=>[M[0]*v[0]+M[1]*v[1]+M[2]*v[2],M[3]*v[0]+M[4]*v[1]+M[5]*v[2],M[6]*v[0]+M[7]*v[1]+M[8]*v[2]];
+const mtv=(M,v)=>[M[0]*v[0]+M[3]*v[1]+M[6]*v[2],M[1]*v[0]+M[4]*v[1]+M[7]*v[2],M[2]*v[0]+M[5]*v[1]+M[8]*v[2]];
+const Rx=a=>{const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,c,-s,0,s,c]};
+const Ry=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,s,0,1,0,-s,0,c]};
+const Rz=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,-s,0,s,c,0,0,0,1]};
+
+/* ---------- Ориентация телефона ---------- */
+let sensor=false,oa=0,ob=0,og=0;
+let yawFix=0,manYaw=0,manPitch=0;
+let Rc=[1,0,0,0,1,0,0,0,1],rawR=Rc;
+
+function updateCam(){
+  let R;
+  if(sensor){
+    const ang=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*DEG;
+    R=m3(m3(m3(m3(Ry(oa),Rx(ob)),Rz(-og)),Rx(-Math.PI/2)),Rz(-ang));
+  }else{
+    R=m3(Ry(manYaw),Rx(manPitch));
+  }
+  rawR=R;
+  Rc=m3(Ry(yawFix),R);
+}
+
+function recenter(){
+  updateCam();
+  if(sensor){
+    const f=mv(rawR,[0,0,-1]);
+    yawFix=Math.atan2(f[0],-f[2]);
+  }else{
+    manYaw=0;manPitch=0;yawFix=0;
+  }
+  head=[0,0,0];headT=[0,0,0];
+  updateCam();resetObjects();buildUI();
+}
+
+async function startSensors(){
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&
+       typeof DeviceOrientationEvent.requestPermission==='function'){
+      const p=await DeviceOrientationEvent.requestPermission();
+      if(p!=='granted')return;
+    }
+    addEventListener('deviceorientation',e=>{
+      if(e.alpha===null||e.beta===null)return;
+      oa=e.alpha*DEG;ob=e.beta*DEG;og=(e.gamma||0)*DEG;
+      if(!sensor){sensor=true;recenter();}
+    });
+  }catch(e){console.log('Sensors unavailable',e)}
+  setTimeout(()=>{
+    if(!sensor)toast('Датчики недоступны: тяните пальцем, чтобы осмотреться',5000);
+  },1500);
+}
+
+/* ---------- Размер и камера ---------- */
+let outputMode='ar',renderK=1;
+function resize(){
+  // AR: обычная плотность экрана. VR: ограничиваем внутренний рендер высотой 480 px.
+  const dpr=outputMode==='vr'
+    ? Math.min(420/Math.max(1,innerHeight),1)
+    : Math.min(devicePixelRatio||1,1.0)*renderK;
+  canvas.width=Math.max(1,Math.round(innerWidth*dpr));
+  canvas.height=Math.max(1,Math.round(innerHeight*dpr));
+  canvas.style.width=innerWidth+'px';
+  canvas.style.height=innerHeight+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='medium';
+}
+addEventListener('resize',resize);resize();
+
+async function startCamera(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({
+      audio:false,
+      video:{facingMode:{ideal:'environment'},width:{ideal:640,max:640},height:{ideal:360,max:360},frameRate:{ideal:30,max:30}}
+    });
+    video.srcObject=stream;
+    await video.play();
+    cameraReady=true;
+  }catch(e){
+    toast('Нет доступа к камере — разрешите её в настройках браузера',6000);
+    console.log('Camera error',e);
+  }
+}
+
+function drawCamera(x,w,h){
+  ctx.fillStyle='#080808';
+  ctx.fillRect(x,0,w,h);
+  if(!cameraReady||video.readyState<2)return;
+  const vw=video.videoWidth,vh=video.videoHeight;
+  if(!vw||!vh)return;
+  const scale=Math.max(w/vw,h/vh);
+  const sw=w/scale,sh=h/scale,sx=(vw-sw)/2,sy=(vh-sh)/2;
+  ctx.save();
+  ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();
+  ctx.filter=highQuality?'brightness(1.04) contrast(1.06) saturate(1.08)':'none';
+  ctx.drawImage(video,sx,sy,sw,sh,x,0,w,h);
+  ctx.restore();
+}
+
+
+/* ---------- Векторы и 3D-объекты ---------- */
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const nrm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const tr=M=>[M[0],M[3],M[6],M[1],M[4],M[7],M[2],M[5],M[8]];
+const LD=nrm([-0.4,0.7,0.6]);
+
+const area=r=>r.reduce((s,p,i)=>{const q=r[(i+1)%r.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2;
+function extrude(rings,zD,sc){
+  const verts=[],faces=[],ids=[];
+  rings.forEach((r0,ri)=>{
+    const r=r0.slice(),a=area(r);
+    if(ri===0?a>0:a<0)r.reverse();
+    ids.push(r.map(p=>{verts.push([p[0]*sc,p[1]*sc,-zD],[p[0]*sc,p[1]*sc,zD]);return verts.length-2}));
+  });
+  ids.forEach(ring=>ring.forEach((a,k)=>{
+    const b=ring[(k+1)%ring.length],pa=verts[a],pb=verts[b];
+    const dx=pb[0]-pa[0],dy=pb[1]-pa[1],l=Math.hypot(dx,dy);
+    faces.push({idx:[a,b,b+1,a+1],n:[-dy/l,dx/l,0]});
+  }));
+  faces.push({idx:ids[0].map(i=>i+1),holes:ids.slice(1).map(r=>r.map(i=>i+1)),n:[0,0,1],cap:true});
+  faces.push({idx:ids[0],holes:ids.slice(1),n:[0,0,-1],cap:true});
+  return{verts,faces};
+}
+function poly(verts,faces){
+  const cen=[0,1,2].map(k=>verts.reduce((s,v)=>s+v[k],0)/verts.length);
+  return{verts,faces:faces.map(idx=>{
+    let n=nrm(cr(sub(verts[idx[1]],verts[idx[0]]),sub(verts[idx[2]],verts[idx[0]])));
+    const fc=[0,1,2].map(k=>idx.reduce((s,i)=>s+verts[i][k],0)/idx.length-cen[k]);
+    if(dot(n,fc)<0)n=[-n[0],-n[1],-n[2]];
+    return{idx,n};
+  })};
+}
+function torus(R,r,nu,nv){
+  const verts=[],N=[],faces=[];
+  for(let u=0;u<nu;u++)for(let v=0;v<nv;v++){
+    const a=u/nu*Math.PI*2,b=v/nv*Math.PI*2;
+    verts.push([(R+r*Math.cos(b))*Math.cos(a),r*Math.sin(b),(R+r*Math.cos(b))*Math.sin(a)]);
+    N.push([Math.cos(b)*Math.cos(a),Math.sin(b),Math.cos(b)*Math.sin(a)]);
+  }
+  for(let u=0;u<nu;u++)for(let v=0;v<nv;v++){
+    const u1=(u+1)%nu,v1=(v+1)%nv,idx=[u*nv+v,u1*nv+v,u1*nv+v1,u*nv+v1];
+    faces.push({idx,n:nrm(idx.reduce((s,i)=>[s[0]+N[i][0],s[1]+N[i][1],s[2]+N[i][2]],[0,0,0]))});
+  }
+  return{verts,faces};
+}
+
+const A_OUT=[[-.4,-.5],[-.1,.5],[.1,.5],[.4,-.5],[.2,-.5],[.128,-.26],[-.128,-.26],[-.2,-.5]];
+const A_HOLE=[[0,.1667],[-.086,-.12],[.086,-.12]];
+const T_OUT=[[-.4,.5],[.4,.5],[.4,.3],[.1,.3],[.1,-.5],[-.1,-.5],[-.1,.3],[-.4,.3]];
+const cube=poly(Array.from({length:8},(_,i)=>[i&1?.4:-.4,i&2?.4:-.4,i&4?.4:-.4]),[[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6],[0,1,3,2],[4,5,7,6]]);
+const pyramid=poly([[-.45,-.4,-.45],[.45,-.4,-.45],[.45,-.4,.45],[-.45,-.4,.45],[0,.55,0]],[[0,1,2,3],[0,1,4],[1,2,4],[2,3,4],[3,0,4]]);
+const gem=poly([[.55,0,0],[-.55,0,0],[0,.65,0],[0,-.65,0],[0,0,.55],[0,0,-.55]],[[0,2,4],[0,2,5],[0,3,4],[0,3,5],[1,2,4],[1,2,5],[1,3,4],[1,3,5]]);
+
+const WORLD=[
+  {name:'A',mesh:extrude([A_OUT,A_HOLE],.1,1.1),col:[30,185,230],p0:[0,.15,-3],R0:Ry(.45),rad:.62},
+  {name:'cube',mesh:cube,col:[255,140,40],p0:[-1.2,-.1,-2.7],R0:m3(Ry(.6),Rx(.4)),rad:.6},
+  {name:'pyramid',mesh:pyramid,col:[60,210,110],p0:[1.2,-.1,-2.7],R0:Ry(.3),rad:.6},
+  {name:'gem',mesh:gem,col:[230,70,200],p0:[-.75,.85,-3.2],R0:Rz(.2),rad:.6},
+  {name:'T',mesh:extrude([T_OUT],.1,1.0),col:[255,215,60],p0:[.75,.85,-3.2],R0:Ry(-.45),rad:.6},
+  {name:'ring',mesh:torus(.36,.16,12,6),col:[150,110,255],p0:[0,-.9,-2.5],R0:Rx(1.1),rad:.55}
+];
+let OBJ=[];            // предметы текущего приложения
+const LETTERS=[];      // буквы из приложения «Буквы»
+function resetObjects(){
+  for(const o of OBJ){if(!o.p0)continue;o.p=o.p0.slice();o.R=o.R0.slice();if(o.by!==-2)o.by=-1}
+  for(const hd of HANDS){hd.held=-1;hd.g=null;hd.pinch=false}
+}
+for(const o of WORLD){o.p=o.p0.slice();o.R=o.R0.slice();o.by=-1}
+let gazedIdx=-1,holdLocal=[0,0,-3];
+
+/* ---------- Проекция и рисование объектов ---------- */
+let F=500,W=0,H=0;
+let head=[0,0,0];   // положение головы в мире (из сравнения кадров)
+const toHead=p=>mtv(Rc,[p[0]-head[0],p[1]-head[1],p[2]-head[2]]);
+const fromHead=v=>{const w=mv(Rc,v);return[w[0]+head[0],w[1]+head[1],w[2]+head[2]]};
+const toCam=(p,e)=>{const c=toHead(p);c[0]-=e;return c};
+const pr=c=>{const d=-c[2];if(d<0.1)return null;return[W/2+c[0]/d*F,H/2-c[1]/d*F]};
+
+function drawObject(o,e,active){
+  const M=o.mesh,s=(o.sc||1)*(o.hoverScale||1);
+  // Преобразуем вершины один раз на глаз и отсекаем ближнюю плоскость.
+  const cv=M.verts.map(v=>{
+    const w=mv(o.R,[v[0]*s,v[1]*s,v[2]*s]);
+    return toCam([w[0]+o.p[0],w[1]+o.p[1],w[2]+o.p[2]],e);
+  });
+  const near=.08;
+  const projectPoly=ids=>{
+    const out=[];
+    for(let i=0;i<ids.length;i++){
+      const a=cv[ids[i]],b=cv[ids[(i+1)%ids.length]];
+      const ina=a[2]<=-near,inb=b[2]<=-near;
+      if(ina)out.push([W/2+a[0]/-a[2]*F,H/2-a[1]/-a[2]*F]);
+      if(ina!==inb){
+        const t=(-near-a[2])/(b[2]-a[2]);
+        const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
+        out.push([W/2+x/near*F,H/2-y/near*F]);
+      }
+    }
+    return out;
+  };
+  const list=[];
+  for(const f of M.faces){
+    const nw=mv(o.R,f.n),ix=f.idx;
+    let cx=0,cy=0,cz=0;
+    for(let i=0;i<ix.length;i++){const c=cv[ix[i]];cx+=c[0];cy+=c[1];cz+=c[2]}
+    cx/=ix.length;cy/=ix.length;cz/=ix.length;
+    const nc=mtv(Rc,nw);
+    if(nc[0]*cx+nc[1]*cy+nc[2]*cz>=0)continue;
+    if(ix.every(i=>cv[i][2]>-near))continue;
+    list.push({f,d:-cz,l:.3+.7*Math.max(0,dot(nw,LD))});
+  }
+  // Painter's order: far surfaces first, near surfaces last.
+  list.sort((a,b)=>b.d-a.d);
+  ctx.save();ctx.lineJoin='round';ctx.lineWidth=active?2.0:0.8;
+  ctx.strokeStyle=active?'#ffe36b':'rgba(255,255,255,.32)';
+  const c=o.col;
+  for(const it of list){
+    const f=it.f,poly=projectPoly(f.idx);
+    if(poly.length<3)continue;
+    ctx.beginPath();ctx.moveTo(poly[0][0],poly[0][1]);
+    for(let i=1;i<poly.length;i++)ctx.lineTo(poly[i][0],poly[i][1]);
+    ctx.closePath();
+    if(f.holes)for(const hr of f.holes){
+      const hp=projectPoly(hr);if(hp.length<3)continue;
+      ctx.moveTo(hp[0][0],hp[0][1]);
+      for(let i=1;i<hp.length;i++)ctx.lineTo(hp[i][0],hp[i][1]);
+      ctx.closePath();
+    }
+    const l=Math.min(1.1,it.l+(f.cap?.15:0));
+    ctx.fillStyle=`rgb(${Math.min(255,c[0]*l|0)},${Math.min(255,c[1]*l|0)},${Math.min(255,c[2]*l|0)})`;
+    ctx.fill('evenodd');ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawObjects(e){
+  const order=OBJ.map((o,i)=>({o,i,d:-toCam(o.p,0)[2]})).filter(x=>x.d>0.35).sort((a,b)=>b.d-a.d);
+  for(const x of order){
+    if(x.o.uiWindow)continue;
+    const act=x.o.by!==-1||gazedIdx===x.i||HANDS.some(hd=>hd.hover===x.i);
+    drawObject(x.o,e,act);
+  }
+}
+function drawReticle(w,h){
+  const act=gazedIdx>=0,holding=OBJ.some(o=>o.by==='g');
+  ctx.save();
+  ctx.beginPath();ctx.arc(w/2,h/2,holding?9:5,0,Math.PI*2);
+  ctx.lineWidth=2;ctx.strokeStyle=act||holding?'#7dff8a':'#ffffff99';
+  if(holding){ctx.fillStyle='#7dff8a88';ctx.fill()}
+  ctx.stroke();ctx.restore();
+}
+
+/* ---------- Две руки, 6DoF (MediaPipe Hand Landmarker) ---------- */
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const hand={on:true,loading:false};
+const HANDS=[0,1].map(id=>({id,lm:null,pts:null,ptr:null,size:1,pinch:false,last:0,hover:-1,btn:null,btnPrev:null,dwell:0,dwellDone:false,held:-1,g:null,Rh:null}));
+let handLandmarker=null,lastVT=-1,lastDet=0;
+let gloveOn=true,btnHover=null,dwell=0,dwellDone=false,lastT=0,lastPress=0;
+
+/* ---------- Шаги: положение головы по сравнению кадров ----------
+   Сравниваем текущий кадр с прошлым и с позапрошлым (блочное сопоставление),
+   вычитаем поворот по гироскопу, остаток = сдвиг головы. Руки из расчёта исключаются. */
+const VW=128,VH=72,BS=12,SR=3;
+const SCENE_DEPTH=2.0,CAM_HFOV=65*DEG;
+const FPX=(VW/2)/Math.tan(CAM_HFOV/2);
+const mc=document.createElement('canvas');mc.width=VW;mc.height=VH;
+const mx=mc.getContext('2d',{willReadFrequently:true});
+let stepsOn=true,frames3=[],lastMT=0,lastMV=-1,heavyRan=false;
+let headT=[0,0,0];   // целевое положение; head плавно догоняет его
+
+function grabFrame(){
+  mx.drawImage(video,0,0,VW,VH);
+  const d=mx.getImageData(0,0,VW,VH).data,g=new Uint8Array(VW*VH);
+  for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+  const hands=HANDS.filter(h=>h.lm).map(h=>{
+    let a=1,b=1,c=0,e=0;
+    for(const p of h.lm){a=Math.min(a,p.x);b=Math.min(b,p.y);c=Math.max(c,p.x);e=Math.max(e,p.y)}
+    const mxm=(c-a)*0.25,mym=(e-b)*0.25;
+    return[a-mxm,b-mym,c+mxm,e+mym];
+  });
+  return{g,R:Rc.slice(),hands,t:performance.now()};
+}
+
+function estimate(A,B){
+  const M=m3(tr(B.R),A.R),ga=A.g,gb=B.g,P=[];
+  const inHand=(nx,ny)=>[A,B].some(f=>f.hands.some(b=>nx>b[0]&&nx<b[2]&&ny>b[1]&&ny<b[3]));
+  for(let by=6;by+BS<=VH-6;by+=BS)for(let bx=6;bx+BS<=VW-6;bx+=BS){
+    const cx=bx+BS/2,cy=by+BS/2;
+    if(inHand(cx/VW,cy/VH))continue;
+    // ожидаемый сдвиг из-за одного только поворота (по гироскопу)
+    const d=mv(M,[(cx-VW/2)/FPX,-(cy-VH/2)/FPX,-1]);
+    if(d[2]>-0.05)continue;
+    const ex=VW/2+FPX*d[0]/-d[2]-cx,ey=VH/2-FPX*d[1]/-d[2]-cy;
+    const sx=Math.round(ex),sy=Math.round(ey);
+    if(bx+sx-SR<0||by+sy-SR<0||bx+sx+BS+SR>VW||by+sy+BS+SR>VH)continue;
+    let m=0;
+    for(let y=0;y<BS;y+=2)for(let x=0;x<BS;x+=2)m+=ga[(by+y)*VW+bx+x];
+    m/=36;
+    let v=0;
+    for(let y=0;y<BS;y+=2)for(let x=0;x<BS;x+=2)v+=Math.abs(ga[(by+y)*VW+bx+x]-m);
+    if(v/36<4)continue;                       // мало текстуры
+    const cost=[];let best=1e9,bi=0,bj=0,sum=0;
+    for(let j=-SR;j<=SR;j++){
+      cost[j+SR]=[];
+      for(let i=-SR;i<=SR;i++){
+        let sad=0;
+        for(let y=0;y<BS;y+=2){
+          const ra=(by+y)*VW+bx,rb=(by+y+sy+j)*VW+bx+sx+i;
+          for(let x=0;x<BS;x+=2)sad+=Math.abs(ga[ra+x]-gb[rb+x]);
+        }
+        cost[j+SR][i+SR]=sad;sum+=sad;
+        if(sad<best){best=sad;bi=i;bj=j}
+      }
+    }
+    if(best>0.7*sum/((2*SR+1)*(2*SR+1)))continue;  // неоднозначное совпадение
+    let fx=0,fy=0;
+    if(Math.abs(bi)<SR){
+      const a=cost[bj+SR][bi+SR-1],c=cost[bj+SR][bi+SR+1],den=a-2*best+c;
+      if(den>0)fx=0.5*(a-c)/den;
+    }
+    if(Math.abs(bj)<SR){
+      const a=cost[bj+SR-1][bi+SR],c=cost[bj+SR+1][bi+SR],den=a-2*best+c;
+      if(den>0)fy=0.5*(a-c)/den;
+    }
+    P.push({x:cx-VW/2,y:cy-VH/2,rx:sx+bi+fx-ex,ry:sy+bj+fy-ey});
+  }
+  if(P.length<8)return null;
+  // сдвиг (tx,ty) и «расширение» s (движение вперёд/назад), с отбрасыванием выбросов
+  let use=P,tx=0,ty=0,s=0;
+  for(let pass=0;pass<2;pass++){
+    tx=use.reduce((a,p)=>a+p.rx,0)/use.length;
+    ty=use.reduce((a,p)=>a+p.ry,0)/use.length;
+    let num=0,den=0;
+    for(const p of use){num+=(p.rx-tx)*p.x+(p.ry-ty)*p.y;den+=p.x*p.x+p.y*p.y}
+    s=den?num/den:0;
+    if(pass===0)use=P.filter(p=>Math.hypot(p.rx-tx-s*p.x,p.ry-ty-s*p.y)<1.5);
+    if(use.length<8)return null;
+  }
+  return{tx,ty,s,n:use.length};
+}
+
+const soft=(v,dz)=>Math.sign(v)*Math.max(0,Math.abs(v)-dz);
+function trackMotion(){
+  if(heavyRan||!stepsOn||!cameraReady||video.readyState<2||!video.videoWidth)return;
+  const now=performance.now();
+  if(video.currentTime===lastMV||now-lastMT<90)return;
+  const gap=now-lastMT;
+  lastMV=video.currentTime;
+  lastMT=now;
+  const cur=grabFrame();
+  // После большой паузы не сравниваем несоседние кадры.
+  if(gap>220){frames3=[cur];return;}
+  frames3.unshift(cur);
+  if(frames3.length>3)frames3.pop();
+  if(frames3.length<2)return;
+  const p1=frames3[1],p2=frames3[2];
+  if(!p2)return;
+  const Mr=m3(tr(p2.R),cur.R);
+  const ang=Math.acos(clamp((Mr[0]+Mr[4]+Mr[8]-1)/2,-1,1));
+  // При резком повороте сбрасываем базу, чтобы старый кадр не давал скачок.
+  if(ang/Math.max(0.001,(cur.t-p2.t)/1000)>1.25){frames3=[cur];return;}
+  const e1=estimate(p1,cur);
+  if(!e1)return;
+  const e2=estimate(p2,cur);
+  // Второе сопоставление помогает сгладить шум, но не блокирует шаги,
+  // если дальний кадр не удалось надёжно сопоставить.
+  const tx=soft(e2?(e1.tx+e2.tx/2)/2:e1.tx,0.045);
+  const ty=soft(e2?(e1.ty+e2.ty/2)/2:e1.ty,0.045);
+  const sc=soft(e2?(e1.s+e2.s/2)/2:e1.s,0.00035);
+  if(!tx&&!ty&&!sc)return;
+  const dc=[-tx*SCENE_DEPTH/FPX,ty*SCENE_DEPTH/FPX,-sc*SCENE_DEPTH];
+  const dw=mv(Rc,dc);
+  headT=headT.map((v,i)=>clamp(v+dw[i],-5,5));
+}
+
+/* ---------- Меню приложений ---------- */
+let app='home',UI=[],appTick=null,calc=null,game=null,letterIdx=0;
+let winT=0,appTransition=null,menuVisible=true,assistantWindowVisible=true;
+let assistantMessages=[{role:'system',text:'AR OS AI готов. Подключи совместимый AI endpoint, чтобы начать диалог.'}];
+let aiEndpoint='',aiModel='gpt-4o-mini',aiToken='',aiBusy=false;
+const rectMesh=(w,h,d)=>{const m=extrude([[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]],d,1);m.w=w;m.h=h;return m};
+const M_DOCK=rectMesh(.6,.21,.065),M_TILE=rectMesh(.56,.56,.08),M_KEY=rectMesh(.17,.17,.05),M_WIDE=rectMesh(.42,.17,.05),M_PANEL=rectMesh(.84,.18,.04),M_WINDOW=rectMesh(1.72,1.12,.055),M_KEYS=rectMesh(.108,.108,.03),M_KW=rectMesh(.17,.108,.03),M_KSP=rectMesh(.5,.108,.03),M_KENT=rectMesh(.2,.108,.03),M_KBASE=rectMesh(1.62,.6,.03),M_KTEXT=rectMesh(1.3,.15,.03),M_CARD=rectMesh(.9,.2,.04),M_GET=rectMesh(.28,.14,.04),M_BIG=rectMesh(1.0,.26,.04),M_NOTE=rectMesh(1.1,.15,.03);
+const assistantWindow={name:'AI window',mesh:M_WINDOW,col:[95,145,220],p:[0,.05,-2.15],p0:[0,.05,-2.15],R:Ry(0),R0:Ry(0),by:-1,rad:1.18,uiWindow:true};
+function mkItem(id,label,mesh,col,p,o){
+  return Object.assign({id,label,mesh,col,p0:p,p:p,R:Ry(0),by:-1,born:-1e9,gw:mesh.w||.3,gh:mesh.h||.2,gr:.4,hr:.3,fs:.07,w:.5,zf:.075,phase:Math.random()*6,gap:600,flash:-1e9,hoverScale:1},o||{});
+}
+const DOCK_ACT={
+  home:()=>{menuVisible=true;setApp('home',true)},
+  apps:()=>{menuVisible=!menuVisible;if(app==='home')buildUI()},
+  teleport:()=>{if(!tp)tp={t0:performance.now(),sw:false}},
+  glove:()=>{gloveOn=!gloveOn},
+  steps:()=>{stepsOn=!stepsOn;frames3=[];lastMT=0;last
