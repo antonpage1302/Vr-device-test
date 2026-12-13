@@ -1777,6 +1777,10 @@ function NetConn(id,pc,dc){
     netStorePose(pid,d);
     if(NET.role==='host')netBroadcast({type:'pose',playerId:pid,name:d.name||'Player',pose:d.pose},id);
    }
+   if(d.type==='objects'){
+    if(NET.role==='host'){netApplyObjects(d);netBroadcast(d,id)}
+    else if(id==='host')netApplyObjects(d);
+   }
    if(d.type==='bye'){NET.remote.delete(id);netPlayers()}
    c.emit('data',d);
   };
@@ -1818,9 +1822,21 @@ async function netSignalIncoming(from,payload){
   if(payload.kind==='reject')netStatus(payload.reason||'Host отклонил подключение');
  }
 }
+function netObjectSnapshot(){
+ return {type:'objects',app,items:OBJ.slice(0,100).map((o,i)=>({i,p:Array.isArray(o.p)?o.p.slice(0,3):null,R:Array.isArray(o.R)?o.R.slice(0,9):null})).filter(x=>x.p&&x.R)};
+}
+function netApplyObjects(d){
+ if(!d||d.app!==app||!Array.isArray(d.items))return;
+ for(const x of d.items){
+  if(!Number.isInteger(x.i)||x.i<0||x.i>=OBJ.length||!Array.isArray(x.p)||x.p.length!==3||!Array.isArray(x.R)||x.R.length!==9)continue;
+  const o=OBJ[x.i];if(!o||o.uiWindow)continue;
+  if(x.p.every(Number.isFinite)&&x.R.every(Number.isFinite)){o.p=x.p.slice();o.R=x.R.slice()}
+ }
+}
 function netStartLoop(){
  clearInterval(NET.timer);
- NET.timer=setInterval(()=>{if(NET.role)netSend({type:'pose',playerId:NET.clientId,name:NET.name,pose:netPose()});const now=Date.now();for(const [id,p] of NET.remote)if(now-p.last>12000){NET.remote.delete(id);netPlayers()}},50);
+ let objectTick=0;
+ NET.timer=setInterval(()=>{if(NET.role)netSend({type:'pose',playerId:NET.clientId,name:NET.name,pose:netPose()});const now=Date.now();if(NET.role&&now-objectTick>=200){objectTick=now;netSend(netObjectSnapshot())}for(const [id,p] of NET.remote)if(now-p.last>12000){NET.remote.delete(id);netPlayers()}},50);
 }
 function netConnect(role){
  netLeave(false);
