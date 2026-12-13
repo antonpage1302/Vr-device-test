@@ -1754,7 +1754,7 @@ function netHandle(conn){
  conn.on('open',()=>{NET.peers.set(conn.peer,conn);conn.send({type:'hello',name:NET.name,room:NET.room});netStatus('Подключено · '+NET.peers.size+' игроков');});
  conn.on('data',d=>{
   if(!d||typeof d!=='object')return;
-  if(d.type==='hello'){NET.remote.set(conn.peer,{name:String(d.name||'Player').slice(0,20),pose:null,last:Date.now()});conn.send({type:'hello',name:NET.name,room:NET.room});netPlayers()}
+  if(d.type==='hello'){NET.remote.set(conn.peer,{name:String(d.name||'Player').slice(0,20),pose:null,last:Date.now()});netPlayers()}
   if(d.type==='pose'){let p=NET.remote.get(conn.peer)||{name:'Player'};p.pose=d.pose;p.last=Date.now();NET.remote.set(conn.peer,p)}
   if(d.type==='bye'){NET.remote.delete(conn.peer);netPlayers()}
  });
