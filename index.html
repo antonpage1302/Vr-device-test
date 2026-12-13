@@ -45,6 +45,10 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DEG=Math.PI/180;
 
 let cameraReady=false,highQuality=false;
+const ARSET={eyeDwell:false,localSave:true,eyeDelay:1100};
+try{const q=JSON.parse(localStorage.getItem('aros_settings')||'{}');if(q&&typeof q==='object')Object.assign(ARSET,q)}catch(e){}
+function saveARSettings(){if(!ARSET.localSave)return;try{localStorage.setItem('aros_settings',JSON.stringify(ARSET))}catch(e){}}
+function storeRegionBlocked(){let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}const ruZone=/^(Europe\/(Moscow|Kaliningrad|Samara|Volgograd|Kirov)|Asia\/(Yekaterinburg|Omsk|Novosibirsk|Krasnoyarsk|Irkutsk|Yakutsk|Vladivostok|Magadan|Kamchatka|Sakhalin|Anadyr))$/i.test(tz);const ruLocale=/^ru-RU$/i.test(navigator.language||'');return ruZone||(ruLocale&&!/Kyiv|Kiev/i.test(tz))}
 function toast(){} // Верхние всплывающие подсказки отключены.
 
 /* ---------- Математика 3x3 (row-major) ---------- */
@@ -429,6 +433,8 @@ function trackMotion(){
 
 /* ---------- Меню приложений ---------- */
 let app='home',UI=[],appTick=null,calc=null,game=null,letterIdx=0;
+const RECENT_APPS=[];function rememberApp(id){if(!id||id==='multitask'||id==='home')return;const i=RECENT_APPS.indexOf(id);if(i>=0)RECENT_APPS.splice(i,1);RECENT_APPS.unshift(id);RECENT_APPS.length=Math.min(RECENT_APPS.length,8)}
+const APP_NAMES={therag:'The Rag',settings:'Настройки',multitask:'Многозадачность'};const appName=id=>APP_NAMES[id]||STORE.find(x=>x.id===id)?.name||({letters:'Буквы',world:'AR мир',game:'Игра',calc:'Калькулятор',assistant:'AI Assistant',store:'Магазин',tasks:'Диспетчер',sysmon:'Система',life:'Жизнь'}[id]||id);
 let winT=0,appTransition=null,menuVisible=true,assistantWindowVisible=true;
 let assistantMessages=[{role:'system',text:'AR OS AI готов. Подключи совместимый AI endpoint, чтобы начать диалог.'}];
 let aiEndpoint='',aiModel='gpt-4o-mini',aiToken='',aiBusy=false;
@@ -494,12 +500,33 @@ function buildUI(){
   UI=[];
   if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]]]
+      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]]]
         .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
       const rows=list.length>5?2:1,per=Math.ceil(list.length/rows);
       list.forEach((a,i)=>{const row=i/per|0,n=Math.min(per,list.length-row*per),ci=i-row*per;
         UI.push(mk('app_'+a[0],a[1],M_TILE,a[3],2.45,(ci-(n-1)/2)*.6,rows>1?.3-row*.62:.12,{hr:.3,fs:.065,w:.55,iconType:a[2],gap:800,act:()=>setApp(a[0],true)}))});
     }
+  }else if(app==='settings'){
+    UI.push(mk('set_title','Настройки AR OS',M_KTEXT,[140,165,220],2.2,0,.82,{hr:0,still:true,w:1.3,fs:.08}));
+    UI.push(mk('set_eye',()=> 'Управление глазами: '+(ARSET.eyeDwell?'ВКЛ':'ВЫКЛ'),M_CARD,[100,145,220],2.2,0,.52,{hr:0,still:true,w:.9,fs:.06}));
+    UI.push(mk('set_eye_btn',()=>ARSET.eyeDwell?'Выключить':'Включить',M_GET,[80,160,240],2.2,.62,.52,{hr:.12,w:.26,fs:.055,act:()=>{ARSET.eyeDwell=!ARSET.eyeDwell;gazeDwellId=null;gazeDwellStart=0;saveARSettings();buildUI()}}));
+    UI.push(mk('set_save',()=> 'Локальное сохранение: '+(ARSET.localSave?'ВКЛ':'ВЫКЛ'),M_CARD,[60,175,135],2.2,0,.22,{hr:0,still:true,w:.9,fs:.06}));
+    UI.push(mk('set_save_btn',()=>ARSET.localSave?'Выключить':'Включить',M_GET,[60,175,135],2.2,.62,.22,{hr:.12,w:.26,fs:.055,act:()=>{ARSET.localSave=!ARSET.localSave;if(ARSET.localSave)saveARSettings();else{try{localStorage.removeItem('aros_settings')}catch(e){}}buildUI()}}));
+    UI.push(mk('set_cache','MediaPipe: модель хранится в IndexedDB при наличии места',M_NOTE,[80,100,145],2.2,0,-.08,{hr:0,still:true,w:1.2,fs:.047}));
+    UI.push(mk('set_delay',()=> 'Задержка взгляда: '+(ARSET.eyeDelay/1000).toFixed(1)+' с',M_NOTE,[80,100,145],2.2,0,-.28,{hr:0,still:true,w:1.2,fs:.05}));
+    UI.push(mk('set_delay_btn','Изменить задержку',M_WIDE,[140,120,220],2.2,0,-.5,{hr:.18,w:.42,act:()=>{ARSET.eyeDelay=ARSET.eyeDelay===800?1100:ARSET.eyeDelay===1100?1500:800;saveARSettings();buildUI()}}));
+    UI.push(mk('set_info','Экспериментальные функции',M_PANEL,[60,75,110],2.2,0,-.72,{hr:0,still:true,w:.84,fs:.055}));
+  }else if(app==='multitask'){
+    UI.push(mk('mt_title','Открытые приложения',M_KTEXT,[80,190,220],2.2,0,.82,{hr:0,still:true,w:1.3,fs:.08}));
+    const list=RECENT_APPS.filter(id=>id!==app&&id!=='home').slice(0,5);
+    if(!list.length)UI.push(mk('mt_empty','Пока нет недавних приложений',M_NOTE,[120,140,170],2.2,0,.35,{hr:0,still:true,w:1.1,fs:.055}));
+    list.forEach((id,i)=>{const u=.52-i*.22;UI.push(mk('mt_'+i,appName(id),M_CARD,[70,130+i*12,190],2.2,-.12,u,{hr:0,still:true,w:.86,fs:.06}));UI.push(mk('mt_go'+i,'Открыть',M_GET,[60,190,210],2.2,.58,u,{hr:.12,w:.26,fs:.055,act:()=>setApp(id,true)}))});
+    UI.push(mk('mt_note','Переключение между недавними приложениями',M_NOTE,[100,115,145],2.2,0,-.68,{hr:0,still:true,w:1.2,fs:.047}));
+  }else if(app==='therag'){
+    UI.push(mk('rag_title',()=>ragState.started?'THE RAG · '+(ragState.mode==='infect'?'Заражение':'Обби')+' · '+ragState.score+' очков':ragState.won?'Раунд завершён · '+ragState.score+' очков':'THE RAG · Gorilla-перемещение + блочный obby',M_PANEL,[75,55,80],2.2,0,.78,{hr:0,still:true,w:.84,fs:.055}));
+    UI.push(mk('rag_start',()=>ragState.started?'Перезапуск':'Начать',M_WIDE,[255,105,115],2.2,-.3,.42,{hr:.18,w:.42,act:ragStart}));
+    UI.push(mk('rag_mode',()=>ragState.mode==='infect'?'Режим: заражение':'Режим: обби',M_WIDE,[155,95,230],2.2,.3,.42,{hr:.18,w:.42,act:()=>{ragState.mode=ragState.mode==='infect'?'obby':'infect';ragStart()}}));
+    UI.push(mk('rag_help','Сожми и отпусти руку, отводя её назад: толчок переместит игрока.',M_NOTE,[80,100,145],2.2,0,.08,{hr:0,still:true,w:1.1,fs:.05}));
   }else if(app==='assistant'){
     UI.push(mk('ai_send','Написать',M_WIDE,[45,135,245],2.25,-.48,-.67,{hr:.22,w:.42,act:()=>openKb('Сообщение для AI',t=>{closeKb();sendAssistantMessage(t)})}));
     UI.push(mk('ai_connect','Подключить AI',M_WIDE,[45,185,145],2.25,.48,-.67,{hr:.22,w:.42,fs:.065,act:()=>configureAssistant()}));
@@ -518,11 +545,14 @@ function buildUI(){
     }));
   }
   if(app==='store'){
+    if(storeRegionBlocked())UI.push(mk('st_block','Магазин недоступен в этом регионе',M_PANEL,[255,100,115],2.2,0,.35,{hr:0,still:true,w:.84,fs:.06}));
+    else{
     UI.push(mk('st_t','Магазин приложений',M_KTEXT,[255,95,125],2.2,0,.78,{hr:0,still:true,w:1.3,fs:.08}));
     STORE.forEach((x,i)=>{const u=.5-i*.27;
       UI.push(mk('st_c'+i,x.name+'  ·  '+x.desc,M_CARD,x.col,2.2,-.15,u,{hr:0,still:true,w:.86,fs:.055}));
-      UI.push(mk('st_g'+i,()=>installed.has(x.id)?'Открыть':'Получить',M_GET,x.col,2.2,.6,u,{hr:.1,w:.26,fs:.055,gap:500,act:()=>{if(installed.has(x.id))setApp(x.id,true);else{installed.add(x.id);saveApps();buildUI()}}}));
+      UI.push(mk('st_g'+i,()=>installed.has(x.id)?'Открыть':'Получить',M_GET,x.col,2.2,.6,u,{hr:.1,w:.26,fs:.055,gap:500,act:()=>{if(storeRegionBlocked())return;if(installed.has(x.id))setApp(x.id,true);else{installed.add(x.id);saveApps();buildUI()}}}));
     });
+    }
   }else if(app==='notes'){
     if(!notes.length)UI.push(mk('n_h','Пока пусто — напиши заметку и нажми ↵',M_NOTE,[255,205,60],2.1,0,.5,{hr:0,still:true,w:1.1,fs:.05}));
     notes.slice(-4).forEach((n,i)=>UI.push(mk('n'+i,n.slice(0,44),M_NOTE,[255,205,60],2.1,0,.82-i*.16,{hr:.08,w:1.1,fs:.05,gap:300,still:true,act:()=>{notes.splice(notes.lastIndexOf(n),1);saveNotes();buildUI()}})));
@@ -593,12 +623,14 @@ function applyApp(id){
   if(id!=='home')menuVisible=false;else menuVisible=true;
   HANDS.forEach(h=>{h.hover=-1;h.btn=null;h.btnPrev=null;h.dwell=0;h.dwellDone=false});
   WORLD.concat(LETTERS).forEach(o=>{o.by=-1});
+  rememberApp(id);
   gazedIdx=-1;btnHover=null;app=id;appTick=null;
   OBJ=id==='world'?WORLD:id==='letters'?LETTERS:id==='assistant'?[assistantWindow]:[];
   if(id==='assistant'){const psi=frontPose();assistantWindow.p=[head[0]+Math.sin(psi)*2.25,head[1],head[2]-Math.cos(psi)*2.25];assistantWindow.R=Ry(-psi);assistantWindow.p0=assistantWindow.p.slice();}
   assistantWindowVisible=true;
   if(id==='game'){game={st:'idle',score:0,t0:0,next:0,left:30};appTick=gameTick}
   if(id==='life'){lifeOpen();appTick=lifeTick}
+  if(id==='therag'){ragStart();appTick=ragTick}
   if(id==='calc')calc={cur:'0',acc:null,op:null,fresh:true};
   if(id==='notes')noteKb();
   buildUI();
@@ -637,7 +669,7 @@ function setApp(id,animated=false){
   ,store:{type:'store',color:[255,95,125]}
   ,tasks:{type:'tasks',color:[60,200,160]}
   ,sysmon:{type:'sysmon',color:[230,90,170]}
-  ,life:{type:'life',color:[90,220,120]}
+  ,life:{type:'life',color:[90,220,120]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]}
   }[id]||(STORE.find(x=>x.id===id)?{type:id,color:STORE.find(x=>x.id===id).col}:{type:'home',color:[100,130,180]});
   appTransition={
     target:id,from:app,phase:'zoom',start:performance.now(),duration:360,
@@ -1054,6 +1086,7 @@ function glassPoly(b,e,z,sc){
   return pts;
 }
 let goF=-1,goL=[];
+let gazeDwellId=null,gazeDwellStart=0,gazeDwellDone=false;
 function glassOrder(){
   if(goF===frameNo&&goL.length===ALL.length)return goL;
   goF=frameNo;
@@ -1186,6 +1219,12 @@ function drawLiquidIcon(cx,cy,size,type,color,hover=false,alpha=1){
     for(let i=0;i<3;i++){const yy=-size*.15+i*size*.15;
       ctx.beginPath();ctx.arc(-size*.2,yy,size*.026,0,Math.PI*2);ctx.fill();
       ctx.beginPath();ctx.moveTo(-size*.1,yy);ctx.lineTo(size*(.12+((i+1)%3)*.06),yy);ctx.stroke();}
+  }else if(type==='therag'){
+    ctx.beginPath();ctx.arc(0,0,size*.24,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(-size*.13,0);ctx.lineTo(size*.13,0);ctx.moveTo(0,-size*.13);ctx.lineTo(0,size*.13);ctx.stroke();
+  }else if(type==='multitask'){
+    for(let i=0;i<3;i++){roundedPath(ctx,-size*.22+i*size*.12,-size*.16+i*size*.08,size*.32,size*.3,size*.04);ctx.stroke()}
+  }else if(type==='settings'){
+    ctx.beginPath();ctx.arc(0,0,size*.17,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(0,0,size*.07,0,Math.PI*2);ctx.stroke();for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(a)*size*.2,Math.sin(a)*size*.2);ctx.lineTo(Math.cos(a)*size*.27,Math.sin(a)*size*.27);ctx.stroke()}
   }else if(type==='life'){
     const cell=size*.115,gp=size*.03;
     for(const [a,b] of [[1,0],[2,1],[0,2],[1,2],[2,2]]){roundedPath(ctx,-size*.19+a*(cell+gp),-size*.19+b*(cell+gp),cell,cell,size*.03);ctx.fill()}
@@ -1331,6 +1370,13 @@ function drawButtonObjects(e,t){
   }
 }
 
+let mpModelUrl=null,mpModelBlob=null;
+function idbOpen(){return new Promise((resolve,reject)=>{if(!('indexedDB'in window))return reject(Error('IndexedDB недоступен'));const q=indexedDB.open('aros_local',1);q.onupgradeneeded=()=>q.result.createObjectStore('assets');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
+async function modelFromLocal(){
+  if(!ARSET.localSave)return MODEL;
+  try{const db=await idbOpen();const blob=await new Promise((res,rej)=>{const tx=db.transaction('assets','readonly'),q=tx.objectStore('assets').get('hand_model_v1');q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error)});db.close();if(blob instanceof Blob){mpModelBlob=blob;mpModelUrl=URL.createObjectURL(blob);return mpModelUrl}}catch(e){}
+  try{const response=await fetch(MODEL,{mode:'cors'});if(!response.ok)throw Error('HTTP '+response.status);const blob=await response.blob();if(blob.size>25*1024*1024)throw Error('model too large');const db=await idbOpen();await new Promise((res,rej)=>{const tx=db.transaction('assets','readwrite');tx.objectStore('assets').put(blob,'hand_model_v1');tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close();mpModelBlob=blob;mpModelUrl=URL.createObjectURL(blob);return mpModelUrl}catch(e){console.log('Local model cache unavailable',e);return MODEL}
+}
 async function initHands(){
   if(handLandmarker||hand.loading)return;
   hand.loading=true;
@@ -1338,7 +1384,7 @@ async function initHands(){
     const mod=await import(MP+'/vision_bundle.mjs');
     const fs=await mod.FilesetResolver.forVisionTasks(MP+'/wasm');
     const make=d=>mod.HandLandmarker.createFromOptions(fs,{
-      baseOptions:{modelAssetPath:MODEL,delegate:d},
+      baseOptions:{modelAssetPath:await modelFromLocal(),delegate:d},
       runningMode:'VIDEO',numHands:2,
       minHandDetectionConfidence:.62,
       minHandPresenceConfidence:.62,
@@ -1439,7 +1485,7 @@ function updHand(hd,t,w,h,dt){
   hd.hover=hd.held>=0?-1:best;
 
   const was=hd.pinch;
-  if(!was&&ratio<0.3)hd.pinch=true;
+  if(!was&&ratio<0.3){hd.ragStart=hd.ptr?hd.ptr.slice():null;hd.pinch=true;}
   else if(was&&ratio>0.45)hd.pinch=false;
 
   // Наведение на объёмную кнопку лучом руки. Нажатие — только щипком.
@@ -1459,7 +1505,7 @@ function updHand(hd,t,w,h,dt){
       hd.g={dist,size:hd.size,off:[pc[0]/dist-r[0],pc[1]/dist-r[1],pc[2]/dist-r[2]],Rh0:hd.Rh.slice(),Ro0:m3(tr(Rc),o.R)};
     }
   }
-  if(!hd.pinch&&was)release(hd);
+  if(!hd.pinch&&was){if(app==='therag')ragHandPush(hd);release(hd)}
 
   // 6DoF: положение (луч + расстояние по размеру ладони) и поворот (по ориентации кисти)
   if(hd.held>=0&&hd.pinch&&hd.g){
@@ -1635,6 +1681,35 @@ function drawVR(e,w,h,t){
 }
 
 
+/* ---------- The Rag: блочный obby + режим заражения ---------- */
+const ragState={started:false,mode:'obby',score:0,bots:[],last:0,won:false};
+function ragStart(){
+  ragState.started=true;ragState.score=0;ragState.won=false;ragState.last=performance.now();ragState.bots=[];
+  headT=head.slice();OBJ=[];
+  const add=(p,col,sc=1)=>OBJ.push({name:'rag_block',mesh:cube,col,p0:p.slice(),p:p.slice(),R0:Ry(0),R:Ry(0),by:-1,rad:.55,sc});
+  for(let i=0;i<9;i++)add([(i%3-1)*1.35,-1.05,-3.2-i*2.1],[70+(i*23)%130,125+(i*17)%100,210],1.15);
+  add([0,-.55,-7],[255,205,60],.35);
+  if(ragState.mode==='infect')for(let i=0;i<3;i++){const bot={p:[(i-1)*2,-.75,-10-i*3],speed:.45+i*.08};ragState.bots.push(bot);add(bot.p,[255,70,80],.65)}
+  buildUI();
+}
+function ragHandPush(hd){
+  if(!ragState.started||!hd.ragStart||!hd.ptr)return;
+  const dx=hd.ptr[0]-hd.ragStart[0],dy=hd.ptr[1]-hd.ragStart[1],power=clamp(Math.hypot(dx,dy)/150,0,1.25);
+  if(power<.12)return;
+  const psi=frontPose(),right=[Math.cos(psi),Math.sin(psi)],forward=[Math.sin(psi),-Math.cos(psi)];
+  const side=clamp(-dx/Math.max(1,innerWidth*.22),-1,1),back=clamp(dy/Math.max(1,innerHeight*.2),-1,1);
+  headT[0]+=(-right[0]*side+forward[0]*(.35+back*.65))*power*.85;
+  headT[2]+=(-right[1]*side+forward[1]*(.35+back*.65))*power*.85;
+  ragState.score+=Math.max(1,Math.round(power*4));
+}
+function ragTick(t,dt){
+  if(!ragState.started)return;
+  if(ragState.mode==='infect'){
+    for(const b of ragState.bots){const dx=head[0]-b.p[0],dz=head[2]-b.p[2],d=Math.hypot(dx,dz)||1;b.p[0]+=dx/d*b.speed*dt;b.p[2]+=dz/d*b.speed*dt;if(d<.75){ragState.won=true;ragState.started=false;buildUI();break}}
+  }else if(head[2]<-20){ragState.won=true;ragState.started=false;ragState.score+=25;buildUI()}
+  if(t-ragState.last>1200){ragState.last=t;buildUI()}
+}
+
 /* ---------- Рендер ---------- */
 let mode='ar',tp=null,lastFrame=0;
 let perfN=0,perfT=0;
@@ -1785,6 +1860,8 @@ function render(t){
     if(d>0.2&&Math.hypot(pc[0],pc[1])<o.rad*0.9&&d<bd){bd=d;gazedIdx=i}
   });
   if(!btnHover&&gazedIdx<0&&!OBJ.some(o=>o.by==='g'))btnHover=hitButton([0,0,-1]);
+  const eyeTarget=hitButton([0,0,-1]);
+  if(ARSET.eyeDwell&&eyeTarget&&!tp){if(gazeDwellId!==eyeTarget){gazeDwellId=eyeTarget;gazeDwellStart=t;gazeDwellDone=false}else if(!gazeDwellDone&&t-gazeDwellStart>=ARSET.eyeDelay){press(eyeTarget);gazeDwellDone=true}}else{gazeDwellId=null;gazeDwellStart=0;gazeDwellDone=false}
 
   // Smooth Quest-like hover enlargement for gaze- or hand-targeted UI.
   const hv=btnHover&&ALL.find(x=>x.id===btnHover);
