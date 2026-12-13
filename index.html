@@ -1454,7 +1454,7 @@ function ortho(M){
   return[c0[0],c1[0],c2[0],c0[1],c1[1],c2[1],c0[2],c1[2],c2[2]];
 }
 function release(hd){
-  if(hd.held>=0){const index=hd.held,o=OBJ[index];if(o){if(o.netOwner===NET.clientId||!NET.role){o.by=-1;o.netOwner=''}else netRequestRelease(index)}hd.held=-1;hd.g=null}
+  if(hd.held>=0){const index=hd.held,o=OBJ[index];if(o){if(NET.role==='client'&&o.netOwner===NET.clientId){netRequestRelease(index);o.by=-1;o.netOwner=''}else if(o.netOwner===NET.clientId||!NET.role){o.by=-1;o.netOwner=''}else netRequestRelease(index)}hd.held=-1;hd.g=null}
 }
 
 function updHand(hd,t,w,h,dt){
@@ -1844,8 +1844,18 @@ async function netSignalIncoming(from,payload){
   if(payload.kind==='reject')netStatus(payload.reason||'Host отклонил подключение');
  }
 }
+function netToSharedPoint(p){
+ if(!NET.origin)NET.origin={p:head.slice(),yaw:Math.atan2(Rc[2],Rc[0])};
+ const a=NET.origin.yaw,dx=p[0]-NET.origin.p[0],dy=p[1]-NET.origin.p[1],dz=p[2]-NET.origin.p[2];
+ return [dx*Math.cos(a)-dz*Math.sin(a),dy,dx*Math.sin(a)+dz*Math.cos(a)];
+}
+function netFromSharedPoint(p){
+ if(!NET.origin)NET.origin={p:head.slice(),yaw:Math.atan2(Rc[2],Rc[0])};
+ const a=NET.origin.yaw;
+ return [NET.origin.p[0]+p[0]*Math.cos(a)+p[2]*Math.sin(a),NET.origin.p[1]+p[1],NET.origin.p[2]-p[0]*Math.sin(a)+p[2]*Math.cos(a)];
+}
 function netObjectSnapshot(){
- return {type:'objects',app,items:OBJ.slice(0,100).map((o,i)=>({i,p:Array.isArray(o.p)?o.p.slice(0,3):null,R:Array.isArray(o.R)?o.R.slice(0,9):null,held:o.by!==-1,owner:o.netOwner||''})).filter(x=>x.p&&x.R)};
+ return {type:'objects',app,items:OBJ.slice(0,100).map((o,i)=>({i,p:Array.isArray(o.p)?netToSharedPoint(o.p):null,R:Array.isArray(o.R)?m3(Ry(-NET.origin.yaw),o.R):null,held:o.by!==-1,owner:o.netOwner||''})).filter(x=>x.p&&x.R)};
 }
 function netApplyObjects(d,sender='host'){
  if(!d||d.app!==app||!Array.isArray(d.items))return;
@@ -1859,6 +1869,7 @@ function netApplyObjects(d,sender='host'){
   if(x.p.every(Number.isFinite)&&x.R.every(Number.isFinite)){
    if(!(owner===NET.clientId&&o.by!==-1)){o.p=x.p.slice();o.R=x.R.slice()}
    o.netOwner=owner;
+   o.p=netFromSharedPoint(x.p);o.R=m3(Ry(NET.origin.yaw),x.R);
    if(x.held&&owner!==NET.clientId){
     if(o.by!==-1&&o.by!=='remote')for(const h of HANDS)if(h.held===x.i){h.held=-1;h.g=null}
     o.by='remote';
