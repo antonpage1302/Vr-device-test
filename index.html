@@ -1738,7 +1738,7 @@ function checkPerf(t){   // держим ~60 FPS: при просадке сни
 
 
 /* ARSHONY_LIVE_MULTIPLAYER_V1 — PeerJS signaling + WebRTC P2P mesh */
-const NET={peer:null,room:"",name:"Player",slot:-1,peers:new Map(),remote:new Map(),timer:0,seq:0};
+const NET={peer:null,room:"",name:"Player",slot:-1,peers:new Map(),pending:new Map(),remote:new Map(),timer:0,scanAt:0,seq:0};
 const netEl=id=>document.getElementById(id);
 function netStatus(s){const e=netEl('onlineStatus');if(e)e.textContent=s;netPlayers()}
 function netPlayers(){const e=netEl('onlinePlayers');if(e)e.textContent='Игроков в комнате: '+(NET.peers.size+1)+' / 6'}
@@ -1750,15 +1750,20 @@ function netPose(){
 }
 function netSend(packet){const raw=JSON.stringify(packet);for(const [id,c] of NET.peers){if(c.open&&c.dataChannel?.readyState!=='closing'){try{c.send(packet)}catch(e){}}}}
 function netHandle(conn){
- if(NET.peers.has(conn.peer))return;
- conn.on('open',()=>{NET.peers.set(conn.peer,conn);conn.send({type:'hello',name:NET.name,room:NET.room});netStatus('Подключено · '+NET.peers.size+' игроков');});
+ if(NET.peers.has(conn.peer)||NET.pending.has(conn.peer)){try{conn.close()}catch(e){}return}
+ NET.pending.set(conn.peer,conn);
+ conn.on('open',()=>{
+  NET.pending.delete(conn.peer);NET.peers.set(conn.peer,conn);
+  conn.send({type:'hello',name:NET.name,room:NET.room});
+  netStatus('Подключено · '+NET.peers.size+' игроков');
+ });
  conn.on('data',d=>{
   if(!d||typeof d!=='object')return;
   if(d.type==='hello'){NET.remote.set(conn.peer,{name:String(d.name||'Player').slice(0,20),pose:null,last:Date.now()});netPlayers()}
   if(d.type==='pose'){let p=NET.remote.get(conn.peer)||{name:'Player'};p.pose=d.pose;p.last=Date.now();NET.remote.set(conn.peer,p)}
   if(d.type==='bye'){NET.remote.delete(conn.peer);netPlayers()}
  });
- const drop=()=>{NET.peers.delete(conn.peer);NET.remote.delete(conn.peer);netPlayers()};
+ const drop=()=>{NET.pending.delete(conn.peer);NET.peers.delete(conn.peer);NET.remote.delete(conn.peer);netPlayers()};
  conn.on('close',drop);conn.on('error',drop);
 }
 async function netJoin(){
@@ -1767,7 +1772,6 @@ async function netJoin(){
  NET.room=(netEl('onlineRoom').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24)||'lobby');
  NET.name=(netEl('onlineName').value.trim().slice(0,20)||'Player');
  netStatus('Ищу свободный слот комнаты…');
- const base=roomHash(NET.room);
  let chosen=null;
  for(let slot=0;slot<6&&!chosen;slot++){
   await new Promise(resolve=>{
@@ -1782,23 +1786,32 @@ async function netJoin(){
  NET.peer=chosen.peer;NET.slot=chosen.slot;
  NET.peer.on('connection',netHandle);
  NET.peer.on('disconnected',()=>{if(NET.peer&&!NET.peer.destroyed){try{NET.peer.reconnect()}catch(e){}}});
- // Connect to every occupied slot. PeerJS cloud is used only for signaling;
- // pose/game packets travel over direct WebRTC DataChannels.
- for(let i=0;i<6;i++)if(i!==NET.slot){
-  try{const c=NET.peer.connect(netId(NET.room,i),{reliable:false,serialization:'json'});netHandle(c)}catch(e){}
- }
+ // Re-scan the room: peers may appear after this client joins.
+ // Retrying fixes one-shot "Peer unavailable" errors.
+ NET.scanAt=0;
  clearInterval(NET.timer);
  NET.timer=setInterval(()=>{
-  const pose=netPose();netSend({type:'pose',pose});
-  for(const [id,p] of NET.remote)if(Date.now()-p.last>12000){NET.remote.delete(id);const c=NET.peers.get(id);if(c){try{c.close()}catch(e){}}NET.peers.delete(id)}
+  const now=Date.now();
+  if(NET.peer&&!NET.peer.destroyed&&now>=NET.scanAt){
+   NET.scanAt=now+1800;
+   for(let i=0;i<6;i++)if(i!==NET.slot){
+    const id=netId(NET.room,i);
+    if(!NET.peers.has(id)&&!NET.pending.has(id)){
+     try{netHandle(NET.peer.connect(id,{serialization:'json',reliable:false}))}catch(e){}
+    }
+   }
+  }
+  netSend({type:'pose',pose:netPose()});
+  for(const [id,p] of NET.remote)if(now-p.last>12000){NET.remote.delete(id);const c=NET.peers.get(id);if(c){try{c.close()}catch(e){}}NET.peers.delete(id)}
   netPlayers();
- },50);
+ },100);
  netStatus('В комнате "'+NET.room+'" · подключение P2P…');
 }
 function netLeave(show=true){
  clearInterval(NET.timer);NET.timer=0;
  for(const c of NET.peers.values()){try{c.send({type:'bye'});c.close()}catch(e){}}
- NET.peers.clear();NET.remote.clear();
+ for(const c of NET.pending.values()){try{c.close()}catch(e){}}
+ NET.pending.clear();NET.peers.clear();NET.remote.clear();
  if(NET.peer){try{NET.peer.destroy()}catch(e){}NET.peer=null}
  NET.slot=-1;if(show)netStatus('Отключено');
 }
