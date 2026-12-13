@@ -1762,7 +1762,7 @@ function netStorePose(id,d){
  p.name=String(d.name||p.name||'Player').slice(0,20);p.pose=d.pose;p.last=Date.now();NET.remote.set(id,p);
 }
 function NetConn(id,pc,dc){
- const c={peer:id,pc,dc:null,events:{},get open(){return !!this.dc&&this.dc.readyState==='open'},on(type,fn){(this.events[type]||(this.events[type]=[])).push(fn)},emit(type,value){for(const fn of this.events[type]||[])try{fn(value)}catch(e){}},send(data){if(this.open)this.dc.send(JSON.stringify(data))},close(){try{this.pc.close()}catch(e){}this.emit('close')}};
+ const c={peer:id,pc,dc:null,events:{},pendingIce:[],get open(){return !!this.dc&&this.dc.readyState==='open'},on(type,fn){(this.events[type]||(this.events[type]=[])).push(fn)},emit(type,value){for(const fn of this.events[type]||[])try{fn(value)}catch(e){}},send(data){if(this.open)this.dc.send(JSON.stringify(data))},close(){try{this.pc.close()}catch(e){}this.emit('close')}};
  const attach=channel=>{
   c.dc=channel;channel.onopen=()=>{c.emit('open');c.send({type:'hello',name:NET.name,playerId:NET.clientId})};
   channel.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}if(!d||typeof d!=='object')return;
@@ -1795,19 +1795,21 @@ async function netClientPeer(hostId){
  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
  const c=NetConn('host',pc,null);NET.peers.set('host',c);NET.hostId=hostId;
 }
+async async function netAddIce(c,candidate){try{if(c.pc.remoteDescription)await c.pc.addIceCandidate(candidate);else c.pendingIce.push(candidate)}catch(e){}}
+async function netDrainIce(c){for(const candidate of c.pendingIce.splice(0))try{await c.pc.addIceCandidate(candidate)}catch(e){}}
 async function netSignalIncoming(from,payload){
  if(!payload)return;
  if(NET.role==='host'){
   let c=NET.peers.get(from);if(!c)return;
-  if(payload.kind==='answer'){try{await c.pc.setRemoteDescription(payload.sdp)}catch(e){netStatus('Ошибка ответа WebRTC: '+e.message)}}
-  if(payload.kind==='ice'&&payload.candidate){try{await c.pc.addIceCandidate(payload.candidate)}catch(e){}}
+  if(payload.kind==='answer'){try{await c.pc.setRemoteDescription(payload.sdp);await netDrainIce(c)}catch(e){netStatus('Ошибка ответа WebRTC: '+e.message)}}
+  if(payload.kind==='ice'&&payload.candidate)await netAddIce(c,payload.candidate);
  }else if(NET.role==='client'){
   let c=NET.peers.get('host');if(!c)return;
   if(payload.kind==='offer'){
-   try{await c.pc.setRemoteDescription(payload.sdp);const answer=await c.pc.createAnswer();await c.pc.setLocalDescription(answer);netSignal(NET.hostId,{kind:'answer',sdp:c.pc.localDescription})}
+   try{await c.pc.setRemoteDescription(payload.sdp);await netDrainIce(c);const answer=await c.pc.createAnswer();await c.pc.setLocalDescription(answer);netSignal(NET.hostId,{kind:'answer',sdp:c.pc.localDescription})}
    catch(e){netStatus('Ошибка WebRTC: '+e.message)}
   }
-  if(payload.kind==='ice'&&payload.candidate){try{await c.pc.addIceCandidate(payload.candidate)}catch(e){}}
+  if(payload.kind==='ice'&&payload.candidate)await netAddIce(c,payload.candidate);
   if(payload.kind==='reject')netStatus(payload.reason||'Host отклонил подключение');
  }
 }
