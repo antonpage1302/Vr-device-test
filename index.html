@@ -1795,7 +1795,7 @@ async function netClientPeer(hostId){
  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
  const c=NetConn('host',pc,null);NET.peers.set('host',c);NET.hostId=hostId;
 }
-async async function netAddIce(c,candidate){try{if(c.pc.remoteDescription)await c.pc.addIceCandidate(candidate);else c.pendingIce.push(candidate)}catch(e){}}
+async function netAddIce(c,candidate){try{if(c.pc.remoteDescription)await c.pc.addIceCandidate(candidate);else c.pendingIce.push(candidate)}catch(e){}}
 async function netDrainIce(c){for(const candidate of c.pendingIce.splice(0))try{await c.pc.addIceCandidate(candidate)}catch(e){}}
 async function netSignalIncoming(from,payload){
  if(!payload)return;
