@@ -1454,7 +1454,7 @@ function ortho(M){
   return[c0[0],c1[0],c2[0],c0[1],c1[1],c2[1],c0[2],c1[2],c2[2]];
 }
 function release(hd){
-  if(hd.held>=0){OBJ[hd.held].by=-1;hd.held=-1;hd.g=null}
+  if(hd.held>=0){const o=OBJ[hd.held];o.by=-1;o.netOwner='';hd.held=-1;hd.g=null}
 }
 
 function updHand(hd,t,w,h,dt){
@@ -1512,7 +1512,7 @@ function updHand(hd,t,w,h,dt){
     if(o.pop){o.pop();hd.hover=-1}
     else{
       const pc=toHead(o.p),dist=Math.hypot(pc[0],pc[1],pc[2]);
-      hd.held=best;o.by=hd.id;
+      hd.held=best;o.by=hd.id;o.netOwner=NET.clientId||'local';
       hd.g={dist,size:hd.size,off:[pc[0]/dist-r[0],pc[1]/dist-r[1],pc[2]/dist-r[2]],Rh0:hd.Rh.slice(),Ro0:m3(tr(Rc),o.R)};
     }
   }
@@ -1738,19 +1738,22 @@ function checkPerf(t){   // держим ~60 FPS: при просадке сни
 
 
 /* ARSHONY_WEBRTC_HOST_V1 — Host-authoritative WebRTC, custom WebSocket signaling */
-const NET={ws:null,room:"",name:"Player",role:"",clientId:"",hostId:"",peers:new Map(),remote:new Map(),timer:0,relay:"wss://arshony-relay.onrender.com"};
+const NET={ws:null,room:"",name:"Player",role:"",clientId:"",hostId:"",peers:new Map(),remote:new Map(),timer:0,relay:"wss://arshony-relay.onrender.com",origin:null};
 const netEl=id=>document.getElementById(id);
 function netStatus(s){const e=netEl('onlineStatus');if(e)e.textContent=s;netPlayers()}
 function netPlayers(){const e=netEl('onlinePlayers');if(e)e.textContent='Игроков в комнате: '+(NET.peers.size+1)+' / 6'}
 function roomHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}
 function netPose(){
+ if(!NET.origin)NET.origin={p:head.slice(),yaw:Math.atan2(Rc[2],Rc[0])};
+ const dx=head[0]-NET.origin.p[0],dy=head[1]-NET.origin.p[1],dz=head[2]-NET.origin.p[2],a=NET.origin.yaw;
+ const pos={x:dx*Math.cos(a)-dz*Math.sin(a),y:dy,z:dx*Math.sin(a)+dz*Math.cos(a)};
  const handPose=HANDS.map(h=>{
   if(!h.pts||h.pts.length<21)return null;
   return {active:true,pinch:!!h.pinch,points:h.pts.slice(0,21).map(p=>[
    clamp(p[0]/Math.max(1,W),0,1),clamp(p[1]/Math.max(1,H),0,1)
   ])};
  });
- return {t:Date.now(),yaw:Math.atan2(Rc[2],Rc[0]),pitch:Math.asin(clamp(-Rc[5],-1,1)),hands:handPose,app:app};
+ return {t:Date.now(),pos,yaw:Math.atan2(Rc[2],Rc[0])-NET.origin.yaw,pitch:Math.asin(clamp(-Rc[5],-1,1)),hands:handPose,app:app};
 }
 function netSignal(target,payload){
  if(NET.ws&&NET.ws.readyState===WebSocket.OPEN)NET.ws.send(JSON.stringify({type:'signal',target,payload}));
@@ -1823,14 +1826,14 @@ async function netSignalIncoming(from,payload){
  }
 }
 function netObjectSnapshot(){
- return {type:'objects',app,items:OBJ.slice(0,100).map((o,i)=>({i,p:Array.isArray(o.p)?o.p.slice(0,3):null,R:Array.isArray(o.R)?o.R.slice(0,9):null})).filter(x=>x.p&&x.R)};
+ return {type:'objects',app,items:OBJ.slice(0,100).map((o,i)=>({i,p:Array.isArray(o.p)?o.p.slice(0,3):null,R:Array.isArray(o.R)?o.R.slice(0,9):null,held:o.by!==-1,owner:o.netOwner||''})).filter(x=>x.p&&x.R)};
 }
 function netApplyObjects(d){
  if(!d||d.app!==app||!Array.isArray(d.items))return;
  for(const x of d.items){
   if(!Number.isInteger(x.i)||x.i<0||x.i>=OBJ.length||!Array.isArray(x.p)||x.p.length!==3||!Array.isArray(x.R)||x.R.length!==9)continue;
   const o=OBJ[x.i];if(!o||o.uiWindow)continue;
-  if(x.p.every(Number.isFinite)&&x.R.every(Number.isFinite)){o.p=x.p.slice();o.R=x.R.slice()}
+  if(x.p.every(Number.isFinite)&&x.R.every(Number.isFinite)){o.p=x.p.slice();o.R=x.R.slice();o.netOwner=String(x.owner||'');if(x.held&&o.by===-1)o.by='remote';else if(!x.held&&o.by==='remote')o.by=-1}
  }
 }
 function netStartLoop(){
@@ -1864,7 +1867,7 @@ function netLeave(show=true){
  for(const c of NET.peers.values()){try{c.send({type:'bye'});c.close()}catch(e){}}
  NET.peers.clear();NET.remote.clear();
  if(NET.ws){try{NET.ws.send(JSON.stringify({type:'leave'}));NET.ws.close()}catch(e){}NET.ws=null}
- NET.role='';NET.clientId='';NET.hostId='';
+ NET.role='';NET.clientId='';NET.hostId='';NET.origin=null;
  if(show)netStatus('Отключено');
 }
 netEl('onlineOpen').addEventListener('click',()=>{netEl('onlinePanel').style.display='flex'});
@@ -1878,21 +1881,25 @@ function drawNetAvatars(w,h){
  let index=0;
  for(const [id,p] of NET.remote){
   if(!p.pose)continue;
-  const q=p.pose,side=index++%5,x=w*(.18+side*.16),cy=h*.43;
-  const yaw=Number(q.yaw)||0,headX=x+Math.sin(yaw)*10,headY=cy-72;
+  const q=p.pose,side=index++%5,cy=h*.43;
+  const rp=q.pos&&Number.isFinite(q.pos.x)&&Number.isFinite(q.pos.z)?q.pos:{x:(side-2)*.7,z:-2.6};
+  const ca=Math.cos(Number(q.yaw)||0),sa=Math.sin(Number(q.yaw)||0);
+  const rx=rp.x*ca-rp.z*sa,rz=rp.x*sa+rp.z*ca;
+  const x=clamp(w/2+rx*95,45,w-45),scale=clamp(2.8/Math.max(1,Math.abs(rz)),.55,1.25);
+  const yaw=Number(q.yaw)||0,headX=x+Math.sin(yaw)*10*scale,headY=cy-72*scale;
   const hands=Array.isArray(q.hands)?q.hands:[];
   const col=['#6cc8ff','#ffb86b','#a8e6a1','#d4a5ff','#ff91aa'][side];
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   ctx.shadowColor=col;ctx.shadowBlur=12;ctx.fillStyle=col;
-  ctx.beginPath();ctx.ellipse(headX,headY,15,18,yaw*.2,0,Math.PI*2);ctx.fill();
-  ctx.shadowBlur=0;ctx.strokeStyle=col;ctx.lineWidth=13;
-  ctx.beginPath();ctx.moveTo(x,cy-49);ctx.lineTo(x,cy+8);ctx.stroke();
-  const walk=Math.sin(performance.now()*.006+side)*9;
-  ctx.lineWidth=11;ctx.beginPath();ctx.moveTo(x,cy+8);ctx.lineTo(x-13+walk,cy+52);ctx.moveTo(x,cy+8);ctx.lineTo(x+13-walk,cy+52);ctx.stroke();
+  ctx.beginPath();ctx.ellipse(headX,cy-72*scale,15*scale,18*scale,yaw*.2,0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=0;ctx.strokeStyle=col;ctx.lineWidth=13*scale;
+  ctx.beginPath();ctx.moveTo(x,cy-49*scale);ctx.lineTo(x,cy+8*scale);ctx.stroke();
+  const walk=Math.sin(performance.now()*.006+side)*9*scale;
+  ctx.lineWidth=11*scale;ctx.beginPath();ctx.moveTo(x,cy+8*scale);ctx.lineTo(x-13*scale+walk,cy+52*scale);ctx.moveTo(x,cy+8*scale);ctx.lineTo(x+13*scale-walk,cy+52*scale);ctx.stroke();
   // Передаём и рисуем все 21 точки MediaPipe: видно положение каждого пальца и жест щипка.
   for(let hi=0;hi<2;hi++){
    const hand=hands[hi],active=!!(hand&&hand.active&&Array.isArray(hand.points)&&hand.points.length>=21);
-   const shoulderX=x+(hi===0?-25:25),shoulderY=cy-42;
+   const shoulderX=x+(hi===0?-25:25)*scale,shoulderY=cy-42*scale;
    let wristX=shoulderX+(hi===0?-17:17),wristY=cy-14;
    if(active){
     const wrist=hand.points[0];wristX=x+(clamp(Number(wrist[0])||.5,0,1)-.5)*78;wristY=cy-42+(clamp(Number(wrist[1])||.5,0,1)-.5)*54;
@@ -1908,7 +1915,7 @@ function drawNetAvatars(w,h){
     ctx.fillStyle='#f4f7ff';ctx.beginPath();ctx.arc(wristX,wristY,6,0,Math.PI*2);ctx.fill();
    }
   }
-  ctx.fillStyle='white';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText(p.name||'Player',x,cy+72);
+  ctx.fillStyle='white';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText((p.name||'Player')+(OBJ.some(o=>o.netOwner===id)?' · держит предмет':''),x,cy+72*scale);
   ctx.restore();
  }
 }
