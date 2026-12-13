@@ -1383,7 +1383,7 @@ async function initHands(){
   try{
     const mod=await import(MP+'/vision_bundle.mjs');
     const fs=await mod.FilesetResolver.forVisionTasks(MP+'/wasm');
-    const make=d=>mod.HandLandmarker.createFromOptions(fs,{
+    const make=async d=>mod.HandLandmarker.createFromOptions(fs,{
       baseOptions:{modelAssetPath:await modelFromLocal(),delegate:d},
       runningMode:'VIDEO',numHands:2,
       minHandDetectionConfidence:.62,
