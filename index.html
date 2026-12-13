@@ -14,7 +14,7 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #message button{background:linear-gradient(145deg,#8fbaffdd,#1769ffcc 55%,#0a3fb5dd);border:1px solid #ffffff99;padding:13px 38px;font-size:15px}
 .card{display:flex;flex-direction:column;gap:15px;align-items:center;padding:34px 30px;max-width:520px;border-radius:38px;background:linear-gradient(145deg,#ffffff3d,#8fb4ff14 50%,#0a143055);border:1px solid #ffffff66;box-shadow:inset 0 1px 0 #ffffffaa,inset 0 -1px 0 #ffffff22,0 30px 80px #000a;backdrop-filter:blur(30px) saturate(1.8)}
 </style>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
 </head>
 <body>
 
@@ -26,7 +26,7 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
   <h2 style="margin:0 0 8px">ARSHony Online</h2><p style="opacity:.75">Общие P2P-комнаты для ARSHony OS, The Rag и The Life Game.</p>
   <label style="display:block;margin:12px 0 5px">Имя игрока</label><input id="onlineName" maxlength="20" value="Player" style="width:100%;padding:12px;border-radius:10px;border:1px solid #789;background:#081323;color:white;font-size:16px">
   <label style="display:block;margin:12px 0 5px">Код комнаты</label><input id="onlineRoom" maxlength="24" value="the-rag" style="width:100%;padding:12px;border-radius:10px;border:1px solid #789;background:#081323;color:white;font-size:16px">
-  <div style="display:flex;gap:8px;margin-top:16px"><button id="onlineJoin">Создать / войти</button><button id="onlineLeave">Отключиться</button><button id="onlineClose">Закрыть</button></div>
+  <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button id="onlineCreate">Создать комнату</button><button id="onlineJoin">Войти по коду</button><button id="onlineLeave">Отключиться</button><button id="onlineClose">Закрыть</button></div>
   <p id="onlineStatus" aria-live="polite" style="margin:14px 0 0;opacity:.85">Не подключено</p><div id="onlinePlayers" style="margin-top:8px"></div>
  </div>
 </section>
@@ -1737,97 +1737,117 @@ function checkPerf(t){   // держим ~60 FPS: при просадке сни
 }
 
 
-/* ARSHONY_LIVE_MULTIPLAYER_V1 — PeerJS signaling + WebRTC P2P mesh */
-const NET={peer:null,room:"",name:"Player",slot:-1,peers:new Map(),pending:new Map(),remote:new Map(),timer:0,scanAt:0,seq:0};
+/* ARSHONY_WEBRTC_HOST_V1 — Host-authoritative WebRTC, custom WebSocket signaling */
+const NET={ws:null,room:"",name:"Player",role:"",clientId:"",hostId:"",peers:new Map(),remote:new Map(),timer:0,relay:"wss://arshony-relay.onrender.com"};
 const netEl=id=>document.getElementById(id);
 function netStatus(s){const e=netEl('onlineStatus');if(e)e.textContent=s;netPlayers()}
 function netPlayers(){const e=netEl('onlinePlayers');if(e)e.textContent='Игроков в комнате: '+(NET.peers.size+1)+' / 6'}
 function roomHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}
-function netId(room,slot){return 'arshony-'+roomHash(room)+'-'+slot}
 function netPose(){
  const handPose=HANDS.map(h=>{if(!h.pts)return null;const p=h.pts[9]||h.pts[0];return{x:clamp((p[0]/Math.max(1,W)-.5)*2,-1.5,1.5),y:clamp((.5-p[1]/Math.max(1,H))*2,-1.5,1.5),active:true}});
  return {t:Date.now(),yaw:Math.atan2(Rc[2],Rc[0]),pitch:Math.asin(clamp(-Rc[5],-1,1)),hands:handPose,app:app};
 }
-function netSend(packet){const raw=JSON.stringify(packet);for(const [id,c] of NET.peers){if(c.open&&c.dataChannel?.readyState!=='closing'){try{c.send(packet)}catch(e){}}}}
-function netHandle(conn){
- if(NET.peers.has(conn.peer)||NET.pending.has(conn.peer)){try{conn.close()}catch(e){}return}
- NET.pending.set(conn.peer,conn);
- let connectionTimeout=setTimeout(()=>{
-  if(NET.pending.get(conn.peer)===conn){
-   NET.pending.delete(conn.peer);
-   try{conn.close()}catch(e){}
-   netStatus('Не удалось соединиться с '+conn.peer+' · повторяю поиск');
-  }
- },12000);
- conn.on('open',()=>{
-  clearTimeout(connectionTimeout);
-  NET.pending.delete(conn.peer);NET.peers.set(conn.peer,conn);
-  conn.send({type:'hello',name:NET.name,room:NET.room});
-  netStatus('Подключено · '+NET.peers.size+' игроков');
- });
- conn.on('data',d=>{
-  if(!d||typeof d!=='object')return;
-  if(d.type==='hello'){NET.remote.set(conn.peer,{name:String(d.name||'Player').slice(0,20),pose:null,last:Date.now()});netPlayers()}
-  if(d.type==='pose'){let p=NET.remote.get(conn.peer)||{name:'Player'};p.pose=d.pose;p.last=Date.now();NET.remote.set(conn.peer,p)}
-  if(d.type==='bye'){NET.remote.delete(conn.peer);netPlayers()}
- });
- const drop=()=>{clearTimeout(connectionTimeout);NET.pending.delete(conn.peer);NET.peers.delete(conn.peer);NET.remote.delete(conn.peer);netPlayers()};
- conn.on('close',drop);conn.on('error',drop);
+function netSignal(target,payload){
+ if(NET.ws&&NET.ws.readyState===WebSocket.OPEN)NET.ws.send(JSON.stringify({type:'signal',target,payload}));
 }
-async function netJoin(){
- if(typeof Peer!=='function'){netStatus('PeerJS не загрузился. Проверь интернет и обнови страницу.');return}
+function netBroadcast(packet,except=null){
+ for(const [id,c] of NET.peers){if(id!==except&&c.open)c.send(packet)}
+}
+function netSend(packet){
+ if(NET.role==='host')netBroadcast(packet);
+ else {const c=NET.peers.get('host');if(c&&c.open)c.send(packet)}
+}
+function netStorePose(id,d){
+ const p=NET.remote.get(id)||{name:String(d.name||'Player').slice(0,20),pose:null,last:Date.now()};
+ p.name=String(d.name||p.name||'Player').slice(0,20);p.pose=d.pose;p.last=Date.now();NET.remote.set(id,p);
+}
+function NetConn(id,pc,dc){
+ const c={peer:id,pc,dc:null,events:{},get open(){return !!this.dc&&this.dc.readyState==='open'},on(type,fn){(this.events[type]||(this.events[type]=[])).push(fn)},emit(type,value){for(const fn of this.events[type]||[])try{fn(value)}catch(e){}},send(data){if(this.open)this.dc.send(JSON.stringify(data))},close(){try{this.pc.close()}catch(e){}this.emit('close')}};
+ const attach=channel=>{
+  c.dc=channel;channel.onopen=()=>{c.emit('open');c.send({type:'hello',name:NET.name,playerId:NET.clientId})};
+  channel.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}if(!d||typeof d!=='object')return;
+   if(d.type==='hello'){NET.remote.set(id,{name:String(d.name||'Player').slice(0,20),pose:null,last:Date.now()});netPlayers()}
+   if(d.type==='pose'){
+    const pid=String(d.playerId||id);
+    netStorePose(pid,d);
+    if(NET.role==='host')netBroadcast({type:'pose',playerId:pid,name:d.name||'Player',pose:d.pose},id);
+   }
+   if(d.type==='bye'){NET.remote.delete(id);netPlayers()}
+   c.emit('data',d);
+  };
+  channel.onclose=()=>c.emit('close');channel.onerror=()=>c.emit('error');
+ };
+ if(dc)attach(dc);else pc.ondatachannel=e=>attach(e.channel);
+ pc.onicecandidate=e=>{if(e.candidate)netSignal(id,{kind:'ice',candidate:e.candidate})};
+ pc.onconnectionstatechange=()=>{if(['failed','closed','disconnected'].includes(pc.connectionState)){NET.peers.delete(id);NET.remote.delete(id);c.emit('close');netPlayers()}};
+ return c;
+}
+async function netHostPeer(id,name){
+ if(NET.peers.has(id))return;
+ if(NET.peers.size>=5){netSignal(id,{kind:'reject',reason:'Room full'});return}
+ const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ const dc=pc.createDataChannel('arshony-state',{ordered:false,maxRetransmits:0});
+ const c=NetConn(id,pc,dc);NET.peers.set(id,c);
+ try{const offer=await pc.createOffer();await pc.setLocalDescription(offer);netSignal(id,{kind:'offer',sdp:pc.localDescription})}
+ catch(e){NET.peers.delete(id);try{pc.close()}catch{}netStatus('Не удалось создать P2P-подключение: '+e.message)}
+}
+async function netClientPeer(hostId){
+ const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ const c=NetConn('host',pc,null);NET.peers.set('host',c);NET.hostId=hostId;
+}
+async function netSignalIncoming(from,payload){
+ if(!payload)return;
+ if(NET.role==='host'){
+  let c=NET.peers.get(from);if(!c)return;
+  if(payload.kind==='answer'){try{await c.pc.setRemoteDescription(payload.sdp)}catch(e){netStatus('Ошибка ответа WebRTC: '+e.message)}}
+  if(payload.kind==='ice'&&payload.candidate){try{await c.pc.addIceCandidate(payload.candidate)}catch(e){}}
+ }else if(NET.role==='client'){
+  let c=NET.peers.get('host');if(!c)return;
+  if(payload.kind==='offer'){
+   try{await c.pc.setRemoteDescription(payload.sdp);const answer=await c.pc.createAnswer();await c.pc.setLocalDescription(answer);netSignal(NET.hostId,{kind:'answer',sdp:c.pc.localDescription})}
+   catch(e){netStatus('Ошибка WebRTC: '+e.message)}
+  }
+  if(payload.kind==='ice'&&payload.candidate){try{await c.pc.addIceCandidate(payload.candidate)}catch(e){}}
+  if(payload.kind==='reject')netStatus(payload.reason||'Host отклонил подключение');
+ }
+}
+function netStartLoop(){
+ clearInterval(NET.timer);
+ NET.timer=setInterval(()=>{if(NET.role)netSend({type:'pose',playerId:NET.clientId,name:NET.name,pose:netPose()});const now=Date.now();for(const [id,p] of NET.remote)if(now-p.last>12000){NET.remote.delete(id);netPlayers()}},50);
+}
+function netConnect(role){
  netLeave(false);
  NET.room=(netEl('onlineRoom').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24)||'lobby');
  NET.name=(netEl('onlineName').value.trim().slice(0,20)||'Player');
- netStatus('Ищу свободный слот комнаты…');
- let chosen=null;
- for(let slot=0;slot<6&&!chosen;slot++){
-  await new Promise(resolve=>{
-   const p=new Peer(netId(NET.room,slot),{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
-   let settled=false;const finish=v=>{if(settled)return;settled=true;resolve(v)};
-   p.on('open',()=>{chosen={peer:p,slot};finish(true)});
-   p.on('error',err=>{if(err.type==='unavailable-id'){p.destroy();finish(false)}else{netStatus('Ошибка сети: '+(err.type||err.message||'PeerJS'));p.destroy();finish(false)}});
-   setTimeout(()=>{if(!settled){p.destroy();finish(false)}},9000);
-  });
- }
- if(!chosen){netStatus('Не удалось занять слот. Попробуй другой код комнаты.');return}
- NET.peer=chosen.peer;NET.slot=chosen.slot;
- NET.peer.on('connection',netHandle);
- NET.peer.on('disconnected',()=>{if(NET.peer&&!NET.peer.destroyed){try{NET.peer.reconnect()}catch(e){}}});
- // Re-scan the room: peers may appear after this client joins.
- // Retrying fixes one-shot "Peer unavailable" errors.
- NET.scanAt=0;
- clearInterval(NET.timer);
- NET.timer=setInterval(()=>{
-  const now=Date.now();
-  if(NET.peer&&!NET.peer.destroyed&&now>=NET.scanAt){
-   NET.scanAt=now+1800;
-   // Only lower-numbered slots initiate connections. This prevents crossed
-   // outgoing/incoming channels from being rejected by both peers.
-   for(let i=NET.slot+1;i<6;i++){
-    const id=netId(NET.room,i);
-    if(!NET.peers.has(id)&&!NET.pending.has(id)){
-     try{netHandle(NET.peer.connect(id,{serialization:'json',reliable:false}))}catch(e){}
-    }
-   }
-  }
-  netSend({type:'pose',pose:netPose()});
-  for(const [id,p] of NET.remote)if(now-p.last>12000){NET.remote.delete(id);const c=NET.peers.get(id);if(c){try{c.close()}catch(e){}}NET.peers.delete(id)}
-  netPlayers();
- },100);
- netStatus('В комнате "'+NET.room+'" · подключение P2P…');
+ NET.role=role;netStatus('Подключаюсь к серверу сигнализации…');
+ let ws;try{ws=new WebSocket(NET.relay)}catch(e){netStatus('Ошибка WebSocket: '+e.message);return}
+ NET.ws=ws;
+ ws.onopen=()=>{ws.send(JSON.stringify({type:role==='host'?'create':'join',room:NET.room,name:NET.name}));netStatus('Сервер доступен · '+(role==='host'?'создаю комнату…':'ищу комнату…'))};
+ ws.onmessage=async ev=>{
+  let m;try{m=JSON.parse(ev.data)}catch{return}
+  if(m.type==='created'){NET.clientId=m.clientId;netStatus('Комната создана: '+NET.room+' · ожидаю игроков');netStartLoop()}
+  if(m.type==='joined'){NET.clientId=m.clientId;NET.hostId=m.hostId;await netClientPeer(m.hostId);netStatus('Найден Host · устанавливаю P2P…');netStartLoop()}
+  if(m.type==='peer-join'&&NET.role==='host')await netHostPeer(m.peerId,m.name);
+  if(m.type==='signal')await netSignalIncoming(m.from,m.payload);
+  if(m.type==='peer-left'){const c=NET.peers.get(m.peerId);if(c)c.close();NET.peers.delete(m.peerId);NET.remote.delete(m.peerId);netPlayers()}
+  if(m.type==='room-closed'){netStatus('Host закрыл комнату');netLeave(false)}
+  if(m.type==='error'){netStatus('Ошибка комнаты: '+m.message);netLeave(false)}
+ };
+ ws.onerror=()=>netStatus('Ошибка сети WebSocket. Проверь Relay-сервер.');
+ ws.onclose=()=>{if(NET.role)netStatus('Соединение с Relay потеряно')};
 }
 function netLeave(show=true){
  clearInterval(NET.timer);NET.timer=0;
  for(const c of NET.peers.values()){try{c.send({type:'bye'});c.close()}catch(e){}}
- for(const c of NET.pending.values()){try{c.close()}catch(e){}}
- NET.pending.clear();NET.peers.clear();NET.remote.clear();
- if(NET.peer){try{NET.peer.destroy()}catch(e){}NET.peer=null}
- NET.slot=-1;if(show)netStatus('Отключено');
+ NET.peers.clear();NET.remote.clear();
+ if(NET.ws){try{NET.ws.send(JSON.stringify({type:'leave'}));NET.ws.close()}catch(e){}NET.ws=null}
+ NET.role='';NET.clientId='';NET.hostId='';
+ if(show)netStatus('Отключено');
 }
 netEl('onlineOpen').addEventListener('click',()=>{netEl('onlinePanel').style.display='flex'});
 netEl('onlineClose').addEventListener('click',()=>{netEl('onlinePanel').style.display='none'});
-netEl('onlineJoin').addEventListener('click',netJoin);
+netEl('onlineCreate').addEventListener('click',()=>netConnect('host'));
+netEl('onlineJoin').addEventListener('click',()=>netConnect('client'));
 netEl('onlineLeave').addEventListener('click',()=>netLeave());
 addEventListener('beforeunload',()=>netLeave(false));
 function drawNetAvatars(w,h){
