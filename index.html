@@ -48,7 +48,7 @@ let cameraReady=false,highQuality=false;
 const ARSET={eyeDwell:false,localSave:true,eyeDelay:1100};
 try{const q=JSON.parse(localStorage.getItem('aros_settings')||'{}');if(q&&typeof q==='object')Object.assign(ARSET,q)}catch(e){}
 function saveARSettings(){if(!ARSET.localSave)return;try{localStorage.setItem('aros_settings',JSON.stringify(ARSET))}catch(e){}}
-function storeRegionBlocked(){let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}const ruZone=/^(Europe\/(Moscow|Kaliningrad|Samara|Volgograd|Kirov)|Asia\/(Yekaterinburg|Omsk|Novosibirsk|Krasnoyarsk|Irkutsk|Yakutsk|Vladivostok|Magadan|Kamchatka|Sakhalin|Anadyr))$/i.test(tz);const ruLocale=/^ru-RU$/i.test(navigator.language||'');return ruZone||(ruLocale&&!/Kyiv|Kiev/i.test(tz))}
+function storeRegionBlocked(){let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}const ruZone=/(Moscow|Kaliningrad|Samara|Volgograd|Kirov|Astrakhan|Saratov|Ulyanovsk|Yekaterinburg|Omsk|Novosibirsk|Barnaul|Tomsk|Krasnoyarsk|Irkutsk|Chita|Yakutsk|Vladivostok|Magadan|Sakhalin|Anadyr|Kamchatka|Ust-Nera|Srednekolymsk|Khandyga)/i.test(tz);const ruLocale=/^ru-RU$/i.test(navigator.language||'');return ruZone||(ruLocale&&!/Kyiv|Kiev/i.test(tz))}
 function toast(){} // Верхние всплывающие подсказки отключены.
 
 /* ---------- Математика 3x3 (row-major) ---------- */
@@ -1689,7 +1689,7 @@ function ragStart(){
   const add=(p,col,sc=1)=>OBJ.push({name:'rag_block',mesh:cube,col,p0:p.slice(),p:p.slice(),R0:Ry(0),R:Ry(0),by:-1,rad:.55,sc});
   for(let i=0;i<9;i++)add([(i%3-1)*1.35,-1.05,-3.2-i*2.1],[70+(i*23)%130,125+(i*17)%100,210],1.15);
   add([0,-.55,-7],[255,205,60],.35);
-  if(ragState.mode==='infect')for(let i=0;i<3;i++){const bot={p:[(i-1)*2,-.75,-10-i*3],speed:.45+i*.08};ragState.bots.push(bot);add(bot.p,[255,70,80],.65)}
+  if(ragState.mode==='infect')for(let i=0;i<3;i++){const p=[(i-1)*2,-.75,-10-i*3],obj={name:'rag_bot',mesh:cube,col:[255,70,80],p0:p.slice(),p:p.slice(),R0:Ry(0),R:Ry(0),by:-1,rad:.55,sc:.65};OBJ.push(obj);ragState.bots.push({p,speed:.45+i*.08,obj})}
   buildUI();
 }
 function ragHandPush(hd){
@@ -1705,7 +1705,7 @@ function ragHandPush(hd){
 function ragTick(t,dt){
   if(!ragState.started)return;
   if(ragState.mode==='infect'){
-    for(const b of ragState.bots){const dx=head[0]-b.p[0],dz=head[2]-b.p[2],d=Math.hypot(dx,dz)||1;b.p[0]+=dx/d*b.speed*dt;b.p[2]+=dz/d*b.speed*dt;if(d<.75){ragState.won=true;ragState.started=false;buildUI();break}}
+    for(const b of ragState.bots){const dx=head[0]-b.p[0],dz=head[2]-b.p[2],d=Math.hypot(dx,dz)||1;b.p[0]+=dx/d*b.speed*dt;b.p[2]+=dz/d*b.speed*dt;b.obj.p=b.p.slice();if(d<.75){ragState.won=true;ragState.started=false;buildUI();break}}
   }else if(head[2]<-20){ragState.won=true;ragState.started=false;ragState.score+=25;buildUI()}
   if(t-ragState.last>1200){ragState.last=t;buildUI()}
 }
