@@ -1454,7 +1454,7 @@ function ortho(M){
   return[c0[0],c1[0],c2[0],c0[1],c1[1],c2[1],c0[2],c1[2],c2[2]];
 }
 function release(hd){
-  if(hd.held>=0){const o=OBJ[hd.held];o.by=-1;o.netOwner='';hd.held=-1;hd.g=null}
+  if(hd.held>=0){const index=hd.held,o=OBJ[index];if(o){if(o.netOwner===NET.clientId||!NET.role){o.by=-1;o.netOwner=''}else netRequestRelease(index)}hd.held=-1;hd.g=null}
 }
 
 function updHand(hd,t,w,h,dt){
@@ -1512,7 +1512,7 @@ function updHand(hd,t,w,h,dt){
     if(o.pop){o.pop();hd.hover=-1}
     else{
       const pc=toHead(o.p),dist=Math.hypot(pc[0],pc[1],pc[2]);
-      hd.held=best;o.by=hd.id;o.netOwner=NET.clientId||'local';
+      hd.held=best;o.by=hd.id;o.netOwner=NET.clientId||'local';netRequestGrab(best);
       hd.g={dist,size:hd.size,off:[pc[0]/dist-r[0],pc[1]/dist-r[1],pc[2]/dist-r[2]],Rh0:hd.Rh.slice(),Ro0:m3(tr(Rc),o.R)};
     }
   }
@@ -1762,8 +1762,17 @@ function netBroadcast(packet,except=null){
  for(const [id,c] of NET.peers){if(id!==except&&c.open)c.send(packet)}
 }
 function netSend(packet){
- if(NET.role==='host')netBroadcast(packet);
- else {const c=NET.peers.get('host');if(c&&c.open)c.send(packet)}
+ const data={...packet,playerId:NET.clientId};
+ if(NET.role==='host')netBroadcast(data);
+ else {const c=NET.peers.get('host');if(c&&c.open)c.send(data)}
+}
+function netRequestGrab(index){
+ if(!NET.role||NET.role==='host')return;
+ netSend({type:'grab',app,index});
+}
+function netRequestRelease(index){
+ if(!NET.role||NET.role==='host')return;
+ netSend({type:'release',app,index});
 }
 function netStorePose(id,d){
  const p=NET.remote.get(id)||{name:String(d.name||'Player').slice(0,20),pose:null,last:Date.now()};
@@ -1780,9 +1789,19 @@ function NetConn(id,pc,dc){
     netStorePose(pid,d);
     if(NET.role==='host')netBroadcast({type:'pose',playerId:pid,name:d.name||'Player',pose:d.pose},id);
    }
+   if(d.type==='grab'&&NET.role==='host'){
+    const i=d.index,o=Number.isInteger(i)?OBJ[i]:null;
+    if(d.app===app&&o&&!o.uiWindow&&(!o.netOwner||o.netOwner===id)){
+     o.netOwner=id;o.by='remote';netBroadcast(netObjectSnapshot());
+    }else c.send(netObjectSnapshot());
+   }
+   if(d.type==='release'&&NET.role==='host'){
+    const i=d.index,o=Number.isInteger(i)?OBJ[i]:null;
+    if(d.app===app&&o&&o.netOwner===id){o.netOwner='';o.by=-1;netBroadcast(netObjectSnapshot())}
+   }
    if(d.type==='objects'){
-    if(NET.role==='host'){netApplyObjects(d);netBroadcast(d,id)}
-    else if(id==='host')netApplyObjects(d);
+    if(NET.role==='host'){netApplyObjects(d,id);netBroadcast(netObjectSnapshot())}
+    else if(id==='host')netApplyObjects(d,'host');
    }
    if(d.type==='bye'){NET.remote.delete(id);netPlayers()}
    c.emit('data',d);
@@ -1798,7 +1817,7 @@ async function netHostPeer(id,name){
  if(NET.peers.has(id))return;
  if(NET.peers.size>=5){netSignal(id,{kind:'reject',reason:'Room full'});return}
  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
- const dc=pc.createDataChannel('arshony-state',{ordered:false,maxRetransmits:0});
+ const dc=pc.createDataChannel('arshony-state');
  const c=NetConn(id,pc,dc);NET.peers.set(id,c);
  try{const offer=await pc.createOffer();await pc.setLocalDescription(offer);netSignal(id,{kind:'offer',sdp:pc.localDescription})}
  catch(e){NET.peers.delete(id);try{pc.close()}catch{}netStatus('Не удалось создать P2P-подключение: '+e.message)}
@@ -1828,12 +1847,23 @@ async function netSignalIncoming(from,payload){
 function netObjectSnapshot(){
  return {type:'objects',app,items:OBJ.slice(0,100).map((o,i)=>({i,p:Array.isArray(o.p)?o.p.slice(0,3):null,R:Array.isArray(o.R)?o.R.slice(0,9):null,held:o.by!==-1,owner:o.netOwner||''})).filter(x=>x.p&&x.R)};
 }
-function netApplyObjects(d){
+function netApplyObjects(d,sender='host'){
  if(!d||d.app!==app||!Array.isArray(d.items))return;
  for(const x of d.items){
   if(!Number.isInteger(x.i)||x.i<0||x.i>=OBJ.length||!Array.isArray(x.p)||x.p.length!==3||!Array.isArray(x.R)||x.R.length!==9)continue;
   const o=OBJ[x.i];if(!o||o.uiWindow)continue;
-  if(x.p.every(Number.isFinite)&&x.R.every(Number.isFinite)){o.p=x.p.slice();o.R=x.R.slice();o.netOwner=String(x.owner||'');if(x.held&&o.by===-1)o.by='remote';else if(!x.held&&o.by==='remote')o.by=-1}
+  const owner=String(x.owner||'');
+  if(NET.role==='host'&&sender!=='host'){
+   if(!owner||owner!==sender||o.netOwner!==sender)continue;
+  }
+  if(x.p.every(Number.isFinite)&&x.R.every(Number.isFinite)){
+   if(!(owner===NET.clientId&&o.by!==-1)){o.p=x.p.slice();o.R=x.R.slice()}
+   o.netOwner=owner;
+   if(x.held&&owner!==NET.clientId){
+    if(o.by!==-1&&o.by!=='remote')for(const h of HANDS)if(h.held===x.i){h.held=-1;h.g=null}
+    o.by='remote';
+   }else if(!x.held&&o.by==='remote')o.by=-1;
+  }
  }
 }
 function netStartLoop(){
