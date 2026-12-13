@@ -14,11 +14,22 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #message button{background:linear-gradient(145deg,#8fbaffdd,#1769ffcc 55%,#0a3fb5dd);border:1px solid #ffffff99;padding:13px 38px;font-size:15px}
 .card{display:flex;flex-direction:column;gap:15px;align-items:center;padding:34px 30px;max-width:520px;border-radius:38px;background:linear-gradient(145deg,#ffffff3d,#8fb4ff14 50%,#0a143055);border:1px solid #ffffff66;box-shadow:inset 0 1px 0 #ffffffaa,inset 0 -1px 0 #ffffff22,0 30px 80px #000a;backdrop-filter:blur(30px) saturate(1.8)}
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 
 <video id="video" autoplay muted playsinline></video>
 <canvas id="screen"></canvas>
+<button id="onlineOpen" style="position:fixed;z-index:20;top:12px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Онлайн</button>
+<section id="onlinePanel" style="display:none;position:fixed;z-index:30;inset:0;background:#050914ed;color:white;font:14px Arial;align-items:center;justify-content:center;padding:18px">
+ <div style="width:min(440px,100%);padding:24px;border:1px solid #ffffff44;border-radius:26px;background:#142139;box-shadow:0 20px 70px #000">
+  <h2 style="margin:0 0 8px">ARSHony Online</h2><p style="opacity:.75">Общие P2P-комнаты для ARSHony OS, The Rag и The Life Game.</p>
+  <label style="display:block;margin:12px 0 5px">Имя игрока</label><input id="onlineName" maxlength="20" value="Player" style="width:100%;padding:12px;border-radius:10px;border:1px solid #789;background:#081323;color:white;font-size:16px">
+  <label style="display:block;margin:12px 0 5px">Код комнаты</label><input id="onlineRoom" maxlength="24" value="the-rag" style="width:100%;padding:12px;border-radius:10px;border:1px solid #789;background:#081323;color:white;font-size:16px">
+  <div style="display:flex;gap:8px;margin-top:16px"><button id="onlineJoin">Создать / войти</button><button id="onlineLeave">Отключиться</button><button id="onlineClose">Закрыть</button></div>
+  <p id="onlineStatus" aria-live="polite" style="margin:14px 0 0;opacity:.85">Не подключено</p><div id="onlinePlayers" style="margin-top:8px"></div>
+ </div>
+</section>
 
 
 
@@ -1725,6 +1736,102 @@ function checkPerf(t){   // держим ~60 FPS: при просадке сни
   else goodN=0;
 }
 
+
+/* ARSHONY_LIVE_MULTIPLAYER_V1 — PeerJS signaling + WebRTC P2P mesh */
+const NET={peer:null,room:"",name:"Player",slot:-1,peers:new Map(),remote:new Map(),timer:0,seq:0};
+const netEl=id=>document.getElementById(id);
+function netStatus(s){const e=netEl('onlineStatus');if(e)e.textContent=s;netPlayers()}
+function netPlayers(){const e=netEl('onlinePlayers');if(e)e.textContent='Игроков в комнате: '+(NET.peers.size+1)+' / 6'}
+function roomHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}
+function netId(room,slot){return 'arshony-'+roomHash(room)+'-'+slot}
+function netPose(){
+ const handPose=HANDS.map(h=>{if(!h.pts)return null;const p=h.pts[9]||h.pts[0];return{x:clamp((p[0]/Math.max(1,W)-.5)*2,-1.5,1.5),y:clamp((.5-p[1]/Math.max(1,H))*2,-1.5,1.5),active:true}});
+ return {t:Date.now(),yaw:Math.atan2(Rc[2],Rc[0]),pitch:Math.asin(clamp(-Rc[5],-1,1)),hands:handPose,app:app};
+}
+function netSend(packet){const raw=JSON.stringify(packet);for(const [id,c] of NET.peers){if(c.open&&c.dataChannel?.readyState!=='closing'){try{c.send(packet)}catch(e){}}}}
+function netHandle(conn){
+ if(NET.peers.has(conn.peer))return;
+ conn.on('open',()=>{NET.peers.set(conn.peer,conn);conn.send({type:'hello',name:NET.name,room:NET.room});netStatus('Подключено · '+NET.peers.size+' игроков');});
+ conn.on('data',d=>{
+  if(!d||typeof d!=='object')return;
+  if(d.type==='hello'){NET.remote.set(conn.peer,{name:String(d.name||'Player').slice(0,20),pose:null,last:Date.now()});conn.send({type:'hello',name:NET.name,room:NET.room});netPlayers()}
+  if(d.type==='pose'){let p=NET.remote.get(conn.peer)||{name:'Player'};p.pose=d.pose;p.last=Date.now();NET.remote.set(conn.peer,p)}
+  if(d.type==='bye'){NET.remote.delete(conn.peer);netPlayers()}
+ });
+ const drop=()=>{NET.peers.delete(conn.peer);NET.remote.delete(conn.peer);netPlayers()};
+ conn.on('close',drop);conn.on('error',drop);
+}
+async function netJoin(){
+ if(typeof Peer!=='function'){netStatus('PeerJS не загрузился. Проверь интернет и обнови страницу.');return}
+ netLeave(false);
+ NET.room=(netEl('onlineRoom').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24)||'lobby');
+ NET.name=(netEl('onlineName').value.trim().slice(0,20)||'Player');
+ netStatus('Ищу свободный слот комнаты…');
+ const base=roomHash(NET.room);
+ let chosen=null;
+ for(let slot=0;slot<6&&!chosen;slot++){
+  await new Promise(resolve=>{
+   const p=new Peer(netId(NET.room,slot),{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
+   let settled=false;const finish=v=>{if(settled)return;settled=true;resolve(v)};
+   p.on('open',()=>{chosen={peer:p,slot};finish(true)});
+   p.on('error',err=>{if(err.type==='unavailable-id'){p.destroy();finish(false)}else{netStatus('Ошибка сети: '+(err.type||err.message||'PeerJS'));p.destroy();finish(false)}});
+   setTimeout(()=>{if(!settled){p.destroy();finish(false)}},9000);
+  });
+ }
+ if(!chosen){netStatus('Не удалось занять слот. Попробуй другой код комнаты.');return}
+ NET.peer=chosen.peer;NET.slot=chosen.slot;
+ NET.peer.on('connection',netHandle);
+ NET.peer.on('disconnected',()=>{if(NET.peer&&!NET.peer.destroyed){try{NET.peer.reconnect()}catch(e){}}});
+ // Connect to every occupied slot. PeerJS cloud is used only for signaling;
+ // pose/game packets travel over direct WebRTC DataChannels.
+ for(let i=0;i<6;i++)if(i!==NET.slot){
+  try{const c=NET.peer.connect(netId(NET.room,i),{reliable:false,serialization:'json'});netHandle(c)}catch(e){}
+ }
+ clearInterval(NET.timer);
+ NET.timer=setInterval(()=>{
+  const pose=netPose();netSend({type:'pose',pose});
+  for(const [id,p] of NET.remote)if(Date.now()-p.last>12000){NET.remote.delete(id);const c=NET.peers.get(id);if(c){try{c.close()}catch(e){}}NET.peers.delete(id)}
+  netPlayers();
+ },50);
+ netStatus('В комнате "'+NET.room+'" · подключение P2P…');
+}
+function netLeave(show=true){
+ clearInterval(NET.timer);NET.timer=0;
+ for(const c of NET.peers.values()){try{c.send({type:'bye'});c.close()}catch(e){}}
+ NET.peers.clear();NET.remote.clear();
+ if(NET.peer){try{NET.peer.destroy()}catch(e){}NET.peer=null}
+ NET.slot=-1;if(show)netStatus('Отключено');
+}
+netEl('onlineOpen').addEventListener('click',()=>{netEl('onlinePanel').style.display='flex'});
+netEl('onlineClose').addEventListener('click',()=>{netEl('onlinePanel').style.display='none'});
+netEl('onlineJoin').addEventListener('click',netJoin);
+netEl('onlineLeave').addEventListener('click',()=>netLeave());
+addEventListener('beforeunload',()=>netLeave(false));
+function drawNetAvatars(w,h){
+ let index=0;
+ for(const [id,p] of NET.remote){
+  if(!p.pose)continue;
+  const q=p.pose,side=index++%5,x=w*(.18+side*.16),cy=h*.43;
+  const yaw=Number(q.yaw)||0,headX=x+Math.sin(yaw)*10,headY=cy-72;
+  const hands=Array.isArray(q.hands)?q.hands:[];
+  const lx=x-36+(hands[0]?.x||0)*22,ly=cy-18-(hands[0]?.y||0)*18;
+  const rx=x+36+(hands[1]?.x||0)*22,ry=cy-18-(hands[1]?.y||0)*18;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  const col=['#6cc8ff','#ffb86b','#a8e6a1','#d4a5ff','#ff91aa'][side];
+  // Простая объёмная стилизованная фигура: голова, торс, плечи, руки и процедурные ноги.
+  ctx.shadowColor=col;ctx.shadowBlur=12;
+  ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(headX,headY,15,18,yaw*.2,0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=0;ctx.strokeStyle=col;ctx.lineWidth=13;
+  ctx.beginPath();ctx.moveTo(x,cy-49);ctx.lineTo(x,cy+8);ctx.stroke();
+  ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(x,cy-42);ctx.lineTo(lx,ly);ctx.moveTo(x,cy-42);ctx.lineTo(rx,ry);ctx.stroke();
+  const walk=Math.sin(performance.now()*.006+side)*9;
+  ctx.lineWidth=11;ctx.beginPath();ctx.moveTo(x,cy+8);ctx.lineTo(x-13+walk,cy+52);ctx.moveTo(x,cy+8);ctx.lineTo(x+13-walk,cy+52);ctx.stroke();
+  for(const [hx,hy] of [[lx,ly],[rx,ry]]){ctx.fillStyle='#f4f7ff';ctx.beginPath();ctx.arc(hx,hy,7,0,Math.PI*2);ctx.fill()}
+  ctx.fillStyle='white';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText(p.name||'Player',x,cy+72);
+  ctx.restore();
+ }
+}
+
 function renderEye(x,w,h,e,t){
   ctx.save();
   ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();
@@ -1740,6 +1847,7 @@ function renderEye(x,w,h,e,t){
   drawLife(e);
   drawSpatialWindows(e);
   drawHand(w,h);
+  drawNetAvatars(w,h);
   drawButtonObjects(e,t);
   drawReticle(w,h);
   ctx.restore();
