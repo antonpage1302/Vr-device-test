@@ -1752,7 +1752,15 @@ function netSend(packet){const raw=JSON.stringify(packet);for(const [id,c] of NE
 function netHandle(conn){
  if(NET.peers.has(conn.peer)||NET.pending.has(conn.peer)){try{conn.close()}catch(e){}return}
  NET.pending.set(conn.peer,conn);
+ let connectionTimeout=setTimeout(()=>{
+  if(NET.pending.get(conn.peer)===conn){
+   NET.pending.delete(conn.peer);
+   try{conn.close()}catch(e){}
+   netStatus('Не удалось соединиться с '+conn.peer+' · повторяю поиск');
+  }
+ },12000);
  conn.on('open',()=>{
+  clearTimeout(connectionTimeout);
   NET.pending.delete(conn.peer);NET.peers.set(conn.peer,conn);
   conn.send({type:'hello',name:NET.name,room:NET.room});
   netStatus('Подключено · '+NET.peers.size+' игроков');
@@ -1763,7 +1771,7 @@ function netHandle(conn){
   if(d.type==='pose'){let p=NET.remote.get(conn.peer)||{name:'Player'};p.pose=d.pose;p.last=Date.now();NET.remote.set(conn.peer,p)}
   if(d.type==='bye'){NET.remote.delete(conn.peer);netPlayers()}
  });
- const drop=()=>{NET.pending.delete(conn.peer);NET.peers.delete(conn.peer);NET.remote.delete(conn.peer);netPlayers()};
+ const drop=()=>{clearTimeout(connectionTimeout);NET.pending.delete(conn.peer);NET.peers.delete(conn.peer);NET.remote.delete(conn.peer);netPlayers()};
  conn.on('close',drop);conn.on('error',drop);
 }
 async function netJoin(){
@@ -1794,7 +1802,9 @@ async function netJoin(){
   const now=Date.now();
   if(NET.peer&&!NET.peer.destroyed&&now>=NET.scanAt){
    NET.scanAt=now+1800;
-   for(let i=0;i<6;i++)if(i!==NET.slot){
+   // Only lower-numbered slots initiate connections. This prevents crossed
+   // outgoing/incoming channels from being rejected by both peers.
+   for(let i=NET.slot+1;i<6;i++){
     const id=netId(NET.room,i);
     if(!NET.peers.has(id)&&!NET.pending.has(id)){
      try{netHandle(NET.peer.connect(id,{serialization:'json',reliable:false}))}catch(e){}
