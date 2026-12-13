@@ -1867,9 +1867,9 @@ function netApplyObjects(d,sender='host'){
    if(!owner||owner!==sender||o.netOwner!==sender)continue;
   }
   if(x.p.every(Number.isFinite)&&x.R.every(Number.isFinite)){
-   if(!(owner===NET.clientId&&o.by!==-1)){o.p=x.p.slice();o.R=x.R.slice()}
+   const locallyHeld=owner===NET.clientId&&o.by!==-1;
    o.netOwner=owner;
-   o.p=netFromSharedPoint(x.p);o.R=m3(Ry(NET.origin.yaw),x.R);
+   if(!locallyHeld){o.p=netFromSharedPoint(x.p);o.R=m3(Ry(NET.origin.yaw),x.R)}
    if(x.held&&owner!==NET.clientId){
     if(o.by!==-1&&o.by!=='remote')for(const h of HANDS)if(h.held===x.i){h.held=-1;h.g=null}
     o.by='remote';
