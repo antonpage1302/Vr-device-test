@@ -222,7 +222,7 @@ const pyramid=poly([[-.45,-.4,-.45],[.45,-.4,-.45],[.45,-.4,.45],[-.45,-.4,.45],
 const gem=poly([[.55,0,0],[-.55,0,0],[0,.65,0],[0,-.65,0],[0,0,.55],[0,0,-.55]],[[0,2,4],[0,2,5],[0,3,4],[0,3,5],[1,2,4],[1,2,5],[1,3,4],[1,3,5]]);
 function mergedMesh(parts){const verts=[],faces=[];for(const part of parts){const base=verts.length,m=part.mesh,sc=part.sc||[1,1,1],p=part.p||[0,0,0];for(const v of m.verts){let q=[v[0]*sc[0],v[1]*sc[1],v[2]*sc[2]];if(part.rot)q=mv(part.rot,q);verts.push([q[0]+p[0],q[1]+p[1],q[2]+p[2]])}for(const f of m.faces)faces.push(f.idx.map(i=>i+base))}return poly(verts,faces)}
 const toyBlaster=extrude([[[-.62,-.16],[-.36,-.16],[-.29,-.42],[-.02,-.42],[.04,-.12],[.56,-.12],[.56,.12],[-.62,.12]]],.12,1);
-const toyCar=mergedMesh([{mesh:cube,sc:[1.05,.22,.55],p:[0,-.08,0]},{mesh:cube,sc:[.55,.3,.48],p:[-.05,.19,0]},{mesh:torus(.16,.055,12,6),sc:[1,1,1],p:[-.62,-.22,.36]},{mesh:torus(.16,.055,12,6),p:[.62,-.22,.36]},{mesh:torus(.16,.055,12,6),p:[-.62,-.22,-.36]},{mesh:torus(.16,.055,12,6),p:[.62,-.22,-.36]}]);
+const toyCar=mergedMesh([{mesh:cube,sc:[1.05,.22,.55],p:[0,-.08,0]},{mesh:cube,sc:[.55,.3,.48],p:[-.05,.19,0]},{mesh:torus(.16,.055,12,6),rot:Rx(Math.PI/2),p:[-.62,-.22,.36]},{mesh:torus(.16,.055,12,6),rot:Rx(Math.PI/2),p:[.62,-.22,.36]},{mesh:torus(.16,.055,12,6),rot:Rx(Math.PI/2),p:[-.62,-.22,-.36]},{mesh:torus(.16,.055,12,6),rot:Rx(Math.PI/2),p:[.62,-.22,-.36]}]);
 
 const WORLD=[
   {name:'A',mesh:extrude([A_OUT,A_HOLE],.1,1.1),col:[30,185,230],p0:[0,.15,-3],R0:Ry(.45),rad:.62},
