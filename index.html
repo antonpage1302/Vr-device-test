@@ -45,7 +45,7 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 // IPD — расстояние между центрами глаз в метрах.
 // Стандартное стартовое значение: 0.064 (64 мм).
 // Подстрой под свою VR-гарнитуру: например 0.058–0.070.
-const IPD = 0.0808;
+let IPD = 0.064;
 
 const video=document.getElementById('video');
 const canvas=document.getElementById('screen');
@@ -56,8 +56,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DEG=Math.PI/180;
 
 let cameraReady=false,highQuality=false;
-const ARSET={eyeDwell:false,localSave:true,eyeDelay:1100};
+const ARSET={eyeDwell:false,localSave:true,eyeDelay:1100,ipd:0.064};
 try{const q=JSON.parse(localStorage.getItem('aros_settings')||'{}');if(q&&typeof q==='object')Object.assign(ARSET,q)}catch(e){}
+IPD=clamp(Number(ARSET.ipd)||0.064,0.052,0.074);
 function saveARSettings(){if(!ARSET.localSave)return;try{localStorage.setItem('aros_settings',JSON.stringify(ARSET))}catch(e){}}
 function storeRegionBlocked(){let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}const ruZone=/(Moscow|Kaliningrad|Samara|Volgograd|Kirov|Astrakhan|Saratov|Ulyanovsk|Yekaterinburg|Omsk|Novosibirsk|Barnaul|Tomsk|Krasnoyarsk|Irkutsk|Chita|Yakutsk|Vladivostok|Magadan|Sakhalin|Anadyr|Kamchatka|Ust-Nera|Srednekolymsk|Khandyga)/i.test(tz);const ruLocale=/^ru-RU$/i.test(navigator.language||'');return ruZone||(ruLocale&&!/Kyiv|Kiev/i.test(tz))}
 function toast(){} // Верхние всплывающие подсказки отключены.
@@ -219,6 +220,9 @@ const T_OUT=[[-.4,.5],[.4,.5],[.4,.3],[.1,.3],[.1,-.5],[-.1,-.5],[-.1,.3],[-.4,.
 const cube=poly(Array.from({length:8},(_,i)=>[i&1?.4:-.4,i&2?.4:-.4,i&4?.4:-.4]),[[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6],[0,1,3,2],[4,5,7,6]]);
 const pyramid=poly([[-.45,-.4,-.45],[.45,-.4,-.45],[.45,-.4,.45],[-.45,-.4,.45],[0,.55,0]],[[0,1,2,3],[0,1,4],[1,2,4],[2,3,4],[3,0,4]]);
 const gem=poly([[.55,0,0],[-.55,0,0],[0,.65,0],[0,-.65,0],[0,0,.55],[0,0,-.55]],[[0,2,4],[0,2,5],[0,3,4],[0,3,5],[1,2,4],[1,2,5],[1,3,4],[1,3,5]]);
+function mergedMesh(parts){const verts=[],faces=[];for(const part of parts){const base=verts.length,m=part.mesh,sc=part.sc||[1,1,1],p=part.p||[0,0,0];for(const v of m.verts){let q=[v[0]*sc[0],v[1]*sc[1],v[2]*sc[2]];if(part.rot)q=mv(part.rot,q);verts.push([q[0]+p[0],q[1]+p[1],q[2]+p[2]])}for(const f of m.faces)faces.push(f.idx.map(i=>i+base))}return poly(verts,faces)}
+const toyBlaster=extrude([[[-.62,-.16],[-.36,-.16],[-.29,-.42],[-.02,-.42],[.04,-.12],[.56,-.12],[.56,.12],[-.62,.12]]],.12,1);
+const toyCar=mergedMesh([{mesh:cube,sc:[1.05,.22,.55],p:[0,-.08,0]},{mesh:cube,sc:[.55,.3,.48],p:[-.05,.19,0]},{mesh:torus(.16,.055,12,6),sc:[1,1,1],p:[-.62,-.22,.36]},{mesh:torus(.16,.055,12,6),p:[.62,-.22,.36]},{mesh:torus(.16,.055,12,6),p:[-.62,-.22,-.36]},{mesh:torus(.16,.055,12,6),p:[.62,-.22,-.36]}]);
 
 const WORLD=[
   {name:'A',mesh:extrude([A_OUT,A_HOLE],.1,1.1),col:[30,185,230],p0:[0,.15,-3],R0:Ry(.45),rad:.62},
@@ -226,7 +230,9 @@ const WORLD=[
   {name:'pyramid',mesh:pyramid,col:[60,210,110],p0:[1.2,-.1,-2.7],R0:Ry(.3),rad:.6},
   {name:'gem',mesh:gem,col:[230,70,200],p0:[-.75,.85,-3.2],R0:Rz(.2),rad:.6},
   {name:'T',mesh:extrude([T_OUT],.1,1.0),col:[255,215,60],p0:[.75,.85,-3.2],R0:Ry(-.45),rad:.6},
-  {name:'ring',mesh:torus(.36,.16,12,6),col:[150,110,255],p0:[0,-.9,-2.5],R0:Rx(1.1),rad:.55}
+  {name:'ring',mesh:torus(.36,.16,12,6),col:[150,110,255],p0:[0,-.9,-2.5],R0:Rx(1.1),rad:.55},
+  {name:'Toy blaster',mesh:toyBlaster,col:[70,190,255],p0:[-.75,.25,-2.15],R0:Ry(-.12),rad:.7,sc:.8},
+  {name:'Mini car',mesh:toyCar,col:[255,95,110],p0:[.9,-.48,-3.15],R0:Ry(-.25),rad:.8,sc:.82}
 ];
 let OBJ=[];            // предметы текущего приложения
 const LETTERS=[];      // буквы из приложения «Буквы»
@@ -526,7 +532,9 @@ function buildUI(){
     UI.push(mk('set_cache','MediaPipe: модель хранится в IndexedDB при наличии места',M_NOTE,[80,100,145],2.2,0,-.08,{hr:0,still:true,w:1.2,fs:.047}));
     UI.push(mk('set_delay',()=> 'Задержка взгляда: '+(ARSET.eyeDelay/1000).toFixed(1)+' с',M_NOTE,[80,100,145],2.2,0,-.28,{hr:0,still:true,w:1.2,fs:.05}));
     UI.push(mk('set_delay_btn','Изменить задержку',M_WIDE,[140,120,220],2.2,0,-.5,{hr:.18,w:.42,act:()=>{ARSET.eyeDelay=ARSET.eyeDelay===800?1100:ARSET.eyeDelay===1100?1500:800;saveARSettings();buildUI()}}));
-    UI.push(mk('set_info','Экспериментальные функции',M_PANEL,[60,75,110],2.2,0,-.72,{hr:0,still:true,w:.84,fs:.055}));
+    UI.push(mk('set_ipd',()=> 'VR IPD: '+Math.round(IPD*1000)+' мм',M_NOTE,[80,150,190],2.2,0,-.69,{hr:0,still:true,w:1.0,fs:.052}));
+    UI.push(mk('set_ipd_btn','Изменить IPD',M_WIDE,[70,155,205],2.2,0,-.88,{hr:.15,w:.42,act:()=>{IPD=IPD>=.070?0.058:Math.round((IPD+.002)*1000)/1000;ARSET.ipd=IPD;saveARSettings();buildUI()}}));
+    UI.push(mk('set_info','Экспериментальные функции',M_PANEL,[60,75,110],2.2,0,-1.08,{hr:0,still:true,w:.84,fs:.05}));
   }else if(app==='multitask'){
     UI.push(mk('mt_title','Открытые приложения',M_KTEXT,[80,190,220],2.2,0,.82,{hr:0,still:true,w:1.3,fs:.08}));
     const list=RECENT_APPS.filter(id=>id!==app&&id!=='home').slice(0,5);
