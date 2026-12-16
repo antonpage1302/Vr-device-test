@@ -54,6 +54,10 @@ const ctx=canvas.getContext('2d',{alpha:false,desynchronized:false});
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DEG=Math.PI/180;
+const SYSTEM_BOOT_AT=performance.now();
+const SYSTEM_UPDATE_LOG=[{date:'16.12.2026',title:'Security Update 1.1',details:'Проверка сетевых данных и защита P2P-обмена'}];
+function systemUptime(){const sec=Math.max(0,Math.floor((performance.now()-SYSTEM_BOOT_AT)/1000));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
+function systemUpdateLabel(){return SYSTEM_UPDATE_LOG.map(x=>x.date+' · '+x.title).join(' | ')}
 
 let cameraReady=false,highQuality=false;
 const ARSET={eyeDwell:false,localSave:true,eyeDelay:1100,ipd:0.064};
@@ -535,6 +539,8 @@ function buildUI(){
     UI.push(mk('set_ipd',()=> 'VR IPD: '+Math.round(IPD*1000)+' мм',M_NOTE,[80,150,190],2.2,0,-.69,{hr:0,still:true,w:1.0,fs:.052}));
     UI.push(mk('set_ipd_btn','Изменить IPD',M_WIDE,[70,155,205],2.2,0,-.88,{hr:.15,w:.42,act:()=>{IPD=IPD>=.070?0.058:Math.round((IPD+.002)*1000)/1000;ARSET.ipd=IPD;saveARSettings();buildUI()}}));
     UI.push(mk('set_info','Экспериментальные функции',M_PANEL,[60,75,110],2.2,0,-1.08,{hr:0,still:true,w:.84,fs:.05}));
+    UI.push(mk('set_updates',()=> 'Последние обновления: '+systemUpdateLabel(),M_NOTE,[105,155,205],2.2,0,-1.25,{hr:0,still:true,w:1.35,fs:.043}));
+    UI.push(mk('set_uptime',()=> 'Время с включения: '+systemUptime(),M_NOTE,[105,190,145],2.2,0,-1.42,{hr:0,still:true,w:1.2,fs:.05}));
   }else if(app==='multitask'){
     UI.push(mk('mt_title','Открытые приложения',M_KTEXT,[80,190,220],2.2,0,.82,{hr:0,still:true,w:1.3,fs:.08}));
     const list=RECENT_APPS.filter(id=>id!==app&&id!=='home').slice(0,5);
@@ -1782,16 +1788,24 @@ function netRequestRelease(index){
  if(!NET.role||NET.role==='host')return;
  netSend({type:'release',app,index});
 }
+function netValidPose(q){
+ if(!q||typeof q!=='object'||!q.pos||!['x','y','z'].every(k=>Number.isFinite(q.pos[k])&&Math.abs(q.pos[k])<=50))return false;
+ if(!Number.isFinite(q.yaw)||!Number.isFinite(q.pitch)||Math.abs(q.yaw)>Math.PI*8||Math.abs(q.pitch)>Math.PI)return false;
+ if(q.hands!=null&&(!Array.isArray(q.hands)||q.hands.length>2||q.hands.some(h=>h&&(!Array.isArray(h.points)||h.points.length!==21||h.points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(v=>Number.isFinite(v)&&v>=0&&v<=1))))))return false;
+ return true;
+}
+function netCleanName(v){return String(v||'Player').replace(/[\\u0000-\\u001f\\u007f<>]/g,'').trim().slice(0,20)||'Player'}
 function netStorePose(id,d){
- const p=NET.remote.get(id)||{name:String(d.name||'Player').slice(0,20),pose:null,last:Date.now()};
- p.name=String(d.name||p.name||'Player').slice(0,20);p.pose=d.pose;p.last=Date.now();NET.remote.set(id,p);
+ if(!d||!netValidPose(d.pose))return;
+ const p=NET.remote.get(id)||{name:netCleanName(d.name),pose:null,last:Date.now()};
+ p.name=netCleanName(d.name||p.name);p.pose=d.pose;p.last=Date.now();NET.remote.set(id,p);
 }
 function NetConn(id,pc,dc){
  const c={peer:id,pc,dc:null,events:{},pendingIce:[],get open(){return !!this.dc&&this.dc.readyState==='open'},on(type,fn){(this.events[type]||(this.events[type]=[])).push(fn)},emit(type,value){for(const fn of this.events[type]||[])try{fn(value)}catch(e){}},send(data){if(this.open)this.dc.send(JSON.stringify(data))},close(){try{this.pc.close()}catch(e){}this.emit('close')}};
  const attach=channel=>{
   c.dc=channel;channel.onopen=()=>{c.emit('open');c.send({type:'hello',name:NET.name,playerId:NET.clientId})};
-  channel.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}if(!d||typeof d!=='object')return;
-   if(d.type==='hello'){NET.remote.set(id,{name:String(d.name||'Player').slice(0,20),pose:null,last:Date.now()});netPlayers()}
+  channel.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>32768)return;let d;try{d=JSON.parse(e.data)}catch{return}if(!d||typeof d!=='object'||Array.isArray(d)||!['hello','pose','grab','release','objects','bye'].includes(d.type))return;
+   if(d.type==='hello'){NET.remote.set(id,{name:netCleanName(d.name),pose:null,last:Date.now()});netPlayers()}
    if(d.type==='pose'){
     const pid=String(d.playerId||id);
     netStorePose(pid,d);
@@ -1837,7 +1851,9 @@ async function netClientPeer(hostId){
 async function netAddIce(c,candidate){try{if(c.pc.remoteDescription)await c.pc.addIceCandidate(candidate);else c.pendingIce.push(candidate)}catch(e){}}
 async function netDrainIce(c){for(const candidate of c.pendingIce.splice(0))try{await c.pc.addIceCandidate(candidate)}catch(e){}}
 async function netSignalIncoming(from,payload){
- if(!payload)return;
+ if(!payload||typeof payload!=='object'||Array.isArray(payload)||!['offer','answer','ice','reject'].includes(payload.kind))return;
+ if((payload.kind==='offer'||payload.kind==='answer')&&(!payload.sdp||typeof payload.sdp.sdp!=='string'||payload.sdp.sdp.length>20000))return;
+ if(payload.kind==='ice'&&payload.candidate&&typeof payload.candidate.candidate==='string'&&payload.candidate.candidate.length>4096)return;
  if(NET.role==='host'){
   let c=NET.peers.get(from);if(!c)return;
   if(payload.kind==='answer'){try{await c.pc.setRemoteDescription(payload.sdp);await netDrainIce(c)}catch(e){netStatus('Ошибка ответа WebRTC: '+e.message)}}
@@ -1867,7 +1883,7 @@ function netObjectSnapshot(){
 }
 function netApplyObjects(d,sender='host'){
  if(!d||d.app!==app||!Array.isArray(d.items))return;
- for(const x of d.items){
+ for(const x of d.items.slice(0,100)){
   if(!Number.isInteger(x.i)||x.i<0||x.i>=OBJ.length||!Array.isArray(x.p)||x.p.length!==3||!Array.isArray(x.R)||x.R.length!==9)continue;
   const o=OBJ[x.i];if(!o||o.uiWindow)continue;
   const owner=String(x.owner||'');
@@ -1893,13 +1909,15 @@ function netStartLoop(){
 function netConnect(role){
  netLeave(false);
  NET.room=(netEl('onlineRoom').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24)||'lobby');
- NET.name=(netEl('onlineName').value.trim().slice(0,20)||'Player');
+ NET.name=netCleanName(netEl('onlineName').value);
  NET.role=role;netStatus('Подключаюсь к серверу сигнализации…');
  let ws;try{ws=new WebSocket(NET.relay)}catch(e){netStatus('Ошибка WebSocket: '+e.message);return}
  NET.ws=ws;
  ws.onopen=()=>{ws.send(JSON.stringify({type:role==='host'?'create':'join',room:NET.room,name:NET.name}));netStatus('Сервер доступен · '+(role==='host'?'создаю комнату…':'ищу комнату…'))};
  ws.onmessage=async ev=>{
+  if(typeof ev.data!=='string'||ev.data.length>16384)return;
   let m;try{m=JSON.parse(ev.data)}catch{return}
+  if(!m||typeof m!=='object'||Array.isArray(m)||!['created','joined','peer-join','signal','peer-left','room-closed','error'].includes(m.type))return;
   if(m.type==='created'){NET.clientId=m.clientId;netStatus('Комната создана: '+NET.room+' · ожидаю игроков');netStartLoop()}
   if(m.type==='joined'){NET.clientId=m.clientId;NET.hostId=m.hostId;await netClientPeer(m.hostId);netStatus('Найден Host · устанавливаю P2P…');netStartLoop()}
   if(m.type==='peer-join'&&NET.role==='host')await netHostPeer(m.peerId,m.name);
