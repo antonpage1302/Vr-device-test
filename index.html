@@ -1794,7 +1794,7 @@ function netValidPose(q){
  if(q.hands!=null&&(!Array.isArray(q.hands)||q.hands.length>2||q.hands.some(h=>h&&(!Array.isArray(h.points)||h.points.length!==21||h.points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(v=>Number.isFinite(v)&&v>=0&&v<=1))))))return false;
  return true;
 }
-function netCleanName(v){return String(v||'Player').replace(/[\\u0000-\\u001f\\u007f<>]/g,'').trim().slice(0,20)||'Player'}
+function netCleanName(v){return String(v||'Player').replace(/[\u0000-\u001f\u007f<>]/g,'').trim().slice(0,20)||'Player'}
 function netStorePose(id,d){
  if(!d||!netValidPose(d.pose))return;
  const p=NET.remote.get(id)||{name:netCleanName(d.name),pose:null,last:Date.now()};
