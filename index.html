@@ -13,6 +13,14 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #message{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px;background:radial-gradient(ellipse at 50% 20%,#20395f 0%,#0b1426 48%,#03060d 100%);z-index:10;flex-direction:column;gap:15px;backdrop-filter:blur(28px)}
 #message button{background:linear-gradient(145deg,#8fbaffdd,#1769ffcc 55%,#0a3fb5dd);border:1px solid #ffffff99;padding:13px 38px;font-size:15px}
 .card{display:flex;flex-direction:column;gap:15px;align-items:center;padding:34px 30px;max-width:520px;border-radius:38px;background:linear-gradient(145deg,#ffffff3d,#8fb4ff14 50%,#0a143055);border:1px solid #ffffff66;box-shadow:inset 0 1px 0 #ffffffaa,inset 0 -1px 0 #ffffff22,0 30px 80px #000a;backdrop-filter:blur(30px) saturate(1.8)}
+
+#webAppWindow[hidden]{display:none!important}
+#webAppWindow{position:fixed;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;width:min(900px,92vw);height:min(680px,82vh);overflow:hidden;border:1px solid rgba(255,255,255,.2);border-radius:28px;background:rgba(18,28,48,.72);backdrop-filter:blur(24px) saturate(1.45);-webkit-backdrop-filter:blur(24px) saturate(1.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 24px 90px rgba(0,0,0,.5);animation:webWindowIn .22s ease-out}
+#webAppWindowBar{height:46px;min-height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 18px;gap:12px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.035));border-bottom:1px solid rgba(255,255,255,.12);cursor:grab;touch-action:none;user-select:none}
+#webAppWindowBar:active{cursor:grabbing}#webAppWindowTitle{font:600 13px Arial,sans-serif;color:#f4f7ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#webAppWindowControls{display:flex;gap:8px}#webAppWindowControls button{width:25px;height:25px;padding:0;border-radius:50%;font-size:14px;line-height:23px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);box-shadow:none}
+#webAppWindowControls button:last-child{background:rgba(255,105,115,.72)}#webAppFrame{width:100%;height:100%;border:0;background:#0b1020;flex:1}
+@keyframes webWindowIn{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 </style>
 
 </head>
@@ -40,7 +48,10 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
   <small>Нужны HTTPS, разрешение камеры и интернет для загрузки MediaPipe. 6DoF по камере экспериментальный и может дрейфовать.</small>
 </div></div>
 
-<script>
+<section id="webAppWindow" hidden aria-label="Окно приложения">
+  <header id="webAppWindowBar"><span id="webAppWindowTitle">Web App</span><div id="webAppWindowControls"><button id="webAppMin" type="button" aria-label="Свернуть">−</button><button id="webAppClose" type="button" aria-label="Закрыть">×</button></div></header>
+  <iframe id="webAppFrame" title="Окно веб-приложения" sandbox="allow-scripts allow-forms allow-popups allow-downloads" referrerpolicy="no-referrer"></iframe>
+</section>\n<script>
 // ===== VR НАСТРОЙКИ =====
 // IPD — расстояние между центрами глаз в метрах.
 // Стандартное стартовое значение: 0.064 (64 мм).
@@ -454,13 +465,27 @@ function trackMotion(){
 
 /* ---------- Меню приложений ---------- */
 let app='home',UI=[],appTick=null,calc=null,game=null,letterIdx=0;
+let APP_REGISTRY=[],appRegistryReady=false,launcherScroll=0,launcherScrollAtBuild=0,launcherLastWindowRow=-1,appWindowOffset=[0,0,0];
+const APP_ICON_IMAGES=new Map();
+const LAUNCHER_COLUMNS=6,LAUNCHER_ROWS=5,LAUNCHER_ROW_STEP=.32;
+async function loadAppRegistry(){
+  const response=await fetch('./apps.json',{cache:'no-store'});
+  if(!response.ok)throw new Error('apps.json: HTTP '+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data)||!data.every(x=>x&&typeof x.id==='string'&&typeof x.title==='string'&&typeof x.entryPoint==='object'))throw new Error('Некорректная структура apps.json');
+  APP_REGISTRY=data.filter(x=>x.enabled!==false).map(x=>({id:x.id,title:x.title,icon:x.icon||'app',category:x.category||'system',description:x.description||'',entryPoint:x.entryPoint,window:x.window||{},optional:!!x.optional}));
+  appRegistryReady=true;buildUI();return APP_REGISTRY;
+}
+const appRegistryPromise=loadAppRegistry().then(()=>{if(app==='home')setApp('home')}).catch(err=>{console.error('Не удалось загрузить apps.json:',err);APP_REGISTRY=[];appRegistryReady=false;});
+function launcherMaxScroll(){return Math.max(0,Math.ceil(APP_REGISTRY.filter(x=>!x.optional||installed.has(x.id)).length/LAUNCHER_COLUMNS)-LAUNCHER_ROWS)}
+function setLauncherScroll(value){launcherScroll=clamp(value,0,launcherMaxScroll());const first=Math.floor(launcherScroll);if(first!==launcherLastWindowRow&&app==='home'&&menuVisible)buildUI();}
 const RECENT_APPS=[];function rememberApp(id){if(!id||id==='multitask'||id==='home')return;const i=RECENT_APPS.indexOf(id);if(i>=0)RECENT_APPS.splice(i,1);RECENT_APPS.unshift(id);RECENT_APPS.length=Math.min(RECENT_APPS.length,8)}
 const APP_NAMES={therag:'The Rag',settings:'Настройки',multitask:'Многозадачность'};const appName=id=>APP_NAMES[id]||STORE.find(x=>x.id===id)?.name||({letters:'Буквы',world:'AR мир',game:'Игра',calc:'Калькулятор',assistant:'AI Assistant',store:'Магазин',tasks:'Диспетчер',sysmon:'Система',life:'Жизнь'}[id]||id);
 let winT=0,appTransition=null,menuVisible=true,assistantWindowVisible=true;
 let assistantMessages=[{role:'system',text:'AR OS AI готов. Подключи совместимый AI endpoint, чтобы начать диалог.'}];
 let aiEndpoint='',aiModel='gpt-4o-mini',aiToken='',aiBusy=false;
 const rectMesh=(w,h,d)=>{const m=extrude([[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]],d,1);m.w=w;m.h=h;return m};
-const M_DOCK=rectMesh(.6,.21,.065),M_TILE=rectMesh(.56,.56,.08),M_KEY=rectMesh(.17,.17,.05),M_WIDE=rectMesh(.42,.17,.05),M_PANEL=rectMesh(.84,.18,.04),M_WINDOW=rectMesh(1.72,1.12,.055),M_KEYS=rectMesh(.108,.108,.03),M_KW=rectMesh(.17,.108,.03),M_KSP=rectMesh(.5,.108,.03),M_KENT=rectMesh(.2,.108,.03),M_KBASE=rectMesh(1.62,.6,.03),M_KTEXT=rectMesh(1.3,.15,.03),M_CARD=rectMesh(.9,.2,.04),M_GET=rectMesh(.28,.14,.04),M_BIG=rectMesh(1.0,.26,.04),M_NOTE=rectMesh(1.1,.15,.03);
+const M_DOCK=rectMesh(.6,.21,.065),M_TILE=rectMesh(.56,.56,.08),M_LAUNCHER=rectMesh(2.28,2.36,.045),M_KEY=rectMesh(.17,.17,.05),M_WIDE=rectMesh(.42,.17,.05),M_PANEL=rectMesh(.84,.18,.04),M_WINDOW=rectMesh(1.72,1.12,.055),M_KEYS=rectMesh(.108,.108,.03),M_KW=rectMesh(.17,.108,.03),M_KSP=rectMesh(.5,.108,.03),M_KENT=rectMesh(.2,.108,.03),M_KBASE=rectMesh(1.62,.6,.03),M_KTEXT=rectMesh(1.3,.15,.03),M_CARD=rectMesh(.9,.2,.04),M_GET=rectMesh(.28,.14,.04),M_BIG=rectMesh(1.0,.26,.04),M_NOTE=rectMesh(1.1,.15,.03);
 const assistantWindow={name:'AI window',mesh:M_WINDOW,col:[95,145,220],p:[0,.05,-2.15],p0:[0,.05,-2.15],R:Ry(0),R0:Ry(0),by:-1,rad:1.18,uiWindow:true};
 function mkItem(id,label,mesh,col,p,o){
   return Object.assign({id,label,mesh,col,p0:p,p:p,R:Ry(0),by:-1,born:-1e9,gw:mesh.w||.3,gh:mesh.h||.2,gr:.4,hr:.3,fs:.07,w:.5,zf:.075,phase:Math.random()*6,gap:600,flash:-1e9,hoverScale:1},o||{});
@@ -516,16 +541,30 @@ function frontPose(){const f=mv(Rc,[0,0,-1]);return Math.atan2(f[0],-f[2])}
 
 function buildUI(){
   const psi=frontPose(),ry=-psi;
-  const at=(d,r,u)=>[head[0]+Math.sin(psi)*d+Math.cos(psi)*r,head[1]+u,head[2]-Math.cos(psi)*d+Math.sin(psi)*r];
+  const at=(d,r,u)=>[head[0]+Math.sin(psi)*d+Math.cos(psi)*r+(app==='home'?0:appWindowOffset[0]),head[1]+u+(app==='home'?0:appWindowOffset[1]),head[2]-Math.cos(psi)*d+Math.sin(psi)*r+(app==='home'?0:appWindowOffset[2])];
   const mk=(id,label,mesh,col,d,r,u,o)=>mkItem(id,label,mesh,col,at(d,r,u),Object.assign({ry,R:Ry(ry)},o||{}));
   UI=[];
+  const activeAppMeta=APP_REGISTRY.find(x=>x.id===app)||{};
+  const activeAppTitle=activeAppMeta.title||appName(app);
+  const appWindowConfig=activeAppMeta.window||{};
+  const appWindowWidth=clamp(Number(appWindowConfig.width)||2.48,1.5,3.4),appWindowHeight=clamp(Number(appWindowConfig.height)||2.9,1.4,3.6);
+  const appWindowMesh=rectMesh(appWindowWidth,appWindowHeight,.045);
   if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]]]
-        .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
-      const rows=list.length>5?2:1,per=Math.ceil(list.length/rows);
-      list.forEach((a,i)=>{const row=i/per|0,n=Math.min(per,list.length-row*per),ci=i-row*per;
-        UI.push(mk('app_'+a[0],a[1],M_TILE,a[3],2.45,(ci-(n-1)/2)*.6,rows>1?.3-row*.62:.12,{hr:.3,fs:.065,w:.55,iconType:a[2],gap:800,act:()=>setApp(a[0],true)}))});
+      const list=APP_REGISTRY.filter(x=>!x.optional||installed.has(x.id));
+      const totalRows=Math.ceil(list.length/LAUNCHER_COLUMNS),firstRow=Math.floor(launcherScroll);
+      launcherScroll=clamp(launcherScroll,0,Math.max(0,totalRows-LAUNCHER_ROWS));
+      launcherLastWindowRow=firstRow;launcherScrollAtBuild=launcherScroll;
+      UI.push(mk('launcher_panel','',M_LAUNCHER,[105,135,185],3.12,0,-.02,{hr:0,base:true,still:true,gw:2.28,gh:2.36,gr:.12}));
+      UI.push(mk('launcher_title','ARSHony OS',M_NOTE,[235,243,255],3.05,0,.91,{hr:0,still:true,w:1.2,fs:.055}));
+      list.forEach((a,i)=>{
+        const row=Math.floor(i/LAUNCHER_COLUMNS),col=i%LAUNCHER_COLUMNS;
+        if(row<firstRow||row>=firstRow+LAUNCHER_ROWS)return;
+        const u=.53-(row-launcherScroll)*LAUNCHER_ROW_STEP;
+        const b=mk('app_'+a.id,a.title,M_TILE,[100,155,235],3.05,(col-(LAUNCHER_COLUMNS-1)/2)*.36,u,{hr:.17,fs:.042,w:.32,iconType:a.icon,gap:650,gw:.30,gh:.30,gr:.22,launcherItem:true,launcherRow:row,launcherBaseY:u,act:()=>launchRegisteredApp(a)});
+        UI.push(b);
+      });
+      if(totalRows>LAUNCHER_ROWS)UI.push(mk('launcher_scroll_hint',(Math.min(totalRows,firstRow+LAUNCHER_ROWS))+' / '+totalRows+' строк · прокрутка',M_NOTE,[185,205,230],3.05,0,-.91,{hr:0,still:true,w:1.15,fs:.038}));
     }
   }else if(app==='settings'){
     UI.push(mk('set_title','Настройки AR OS',M_KTEXT,[140,165,220],2.2,0,.82,{hr:0,still:true,w:1.3,fs:.08}));
@@ -556,6 +595,7 @@ function buildUI(){
     UI.push(mk('ai_send','Написать',M_WIDE,[45,135,245],2.25,-.48,-.67,{hr:.22,w:.42,act:()=>openKb('Сообщение для AI',t=>{closeKb();sendAssistantMessage(t)})}));
     UI.push(mk('ai_connect','Подключить AI',M_WIDE,[45,185,145],2.25,.48,-.67,{hr:.22,w:.42,fs:.065,act:()=>configureAssistant()}));
     UI.push(mk('ai_hide',()=>assistantWindowVisible?'Скрыть окно':'Показать окно',M_WIDE,[120,125,145],2.25,0,-.94,{hr:.22,w:.42,act:()=>{assistantWindowVisible=!assistantWindowVisible;winT=performance.now()}}));
+    UI.push(mk('ai_close','Закрыть окно',M_WIDE,[225,95,105],2.25,0,-1.16,{hr:.22,w:.42,act:()=>setApp('home',true)}));
   }else if(app==='letters'){
     UI.push(mk('add',()=>'+ Буква '+ALPHA[letterIdx%26],M_WIDE,[35,125,255],2.3,-.3,.62,{hr:.2,w:.42,gap:350,act:addLetter}));
     UI.push(mk('clear','Очистить',M_WIDE,[120,125,140],2.3,.3,.62,{hr:.2,w:.42,act:()=>{HANDS.forEach(release);LETTERS.length=0}}));
@@ -638,11 +678,43 @@ function buildUI(){
       ()=>'Магнитометр: '+(SYS.mag?SYS.mag.map(f1).join('  ')+' мкТл':'н/д')+'  ·  свет: '+(SYS.lux==null?'н/д':Math.round(SYS.lux)+' лк')
     ].forEach((fn,i)=>UI.push(mk('sm'+i,fn,M_NOTE,C,2.2,0,.75-i*.15,{hr:0,still:true,w:1.1,fs:.05})));
   }
+  if(app!=='home'&&app!=='assistant'){
+    UI.unshift(mk('app_window_panel','',appWindowMesh,[105,135,185],2.62,0,-.02,{hr:0,base:true,still:true,gw:appWindowWidth,gh:appWindowHeight,gr:.09}));
+    UI.push(mk('app_window_title',activeAppTitle,M_NOTE,[235,243,255],2.28,0,1.16,{hr:0,still:true,w:1.15,fs:.052}));
+    UI.push(mk('app_window_close','Закрыть',M_GET,[225,95,105],2.26,.91,1.16,{hr:.105,w:.25,fs:.039,gap:350,act:()=>setApp('home',true)}));
+    UI.push(mk('app_window_min','Свернуть',M_GET,[125,145,175],2.26,.60,1.16,{hr:.105,w:.25,fs:.039,gap:350,act:()=>setApp('multitask',true)}));
+    UI.push(mk('app_window_bar','',M_DOCK,[180,205,235],2.28,0,1.16,{hr:0,still:true,gw:.42,gh:.035,gr:.5}));
+  }
   if(app==='assistant'&&kb.open)UI=[];
   if(kb.open)kbKeys(mk);
   ALL=DOCK.concat(UI);
 }
+function openRegisteredWebApp(meta){
+  const raw=String(meta.entryPoint.url||'');let url;
+  try{url=new URL(raw,location.href)}catch(e){alert('Некорректный URL приложения');return}
+  if(url.protocol!=='https:'&&url.origin!==location.origin){alert('Внешние приложения должны использовать HTTPS');return}
+  $('webAppWindowTitle').textContent=meta.title;$('webAppFrame').src=url.href;
+  const ww=clamp(Number(meta.window&&meta.window.width)||2.2,1.5,3.4),hh=clamp(Number(meta.window&&meta.window.height)||1.8,1.4,3.2);
+  $('webAppWindow').style.width='min('+Math.round(ww*300)+'px,92vw)';$('webAppWindow').style.height='min('+Math.round(hh*300)+'px,82vh)';$('webAppWindow').hidden=false;
+}
+function closeRegisteredWebApp(){ $('webAppFrame').src='about:blank';$('webAppWindow').hidden=true; }
+function setupWebAppWindow(){
+  $('webAppClose').addEventListener('click',closeRegisteredWebApp);$('webAppMin').addEventListener('click',()=>{$('webAppWindow').hidden=true});
+  const bar=$('webAppWindowBar');let drag=null;
+  bar.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=$('webAppWindow').getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};bar.setPointerCapture(e.pointerId)});
+  bar.addEventListener('pointermove',e=>{if(!drag)return;const w=$('webAppWindow');w.style.transform='none';w.style.left=clamp(drag.left+e.clientX-drag.x,8,innerWidth-w.offsetWidth-8)+'px';w.style.top=clamp(drag.top+e.clientY-drag.y,8,innerHeight-54)+'px'});
+  const stop=()=>{drag=null};bar.addEventListener('pointerup',stop);bar.addEventListener('pointercancel',stop);
+}
+setupWebAppWindow();
+function launchRegisteredApp(meta){
+  if(!meta||!meta.entryPoint)return;
+  const target=meta.entryPoint.scene||meta.id;
+  if(meta.entryPoint.type==='internal')setApp(target,true);
+  else if(meta.entryPoint.type==='url'&&meta.entryPoint.url)openRegisteredWebApp(meta);
+  else setApp(target,true);
+}
 function applyApp(id){
+  appWindowOffset=[0,0,0];
   HANDS.forEach(release);
   kb.open=false;kb.shift=false;kb.sym=false;kb.lift=0;
   if(id!=='home')menuVisible=false;else menuVisible=true;
@@ -703,7 +775,8 @@ function setApp(id,animated=false){
 }
 function updateApp(t,dt){
   for(const b of ALL){
-    if(b.still)b.p=b.p0;
+    if(b.launcherItem)b.p=[b.p0[0],b.p0[1]+(launcherScroll-launcherScrollAtBuild)*LAUNCHER_ROW_STEP,b.p0[2]];
+    else if(b.still)b.p=b.p0;
     else{
       b.p=[b.p0[0],b.p0[1]+Math.sin(t*.0017+b.phase)*.075,b.p0[2]+Math.sin(t*.0011+b.phase)*.045];
       b.R=Ry((b.ry||0)+Math.sin(t*.0008+b.phase)*.045);
@@ -1380,8 +1453,16 @@ function drawButtonObjects(e,t){
     const hoverScale=(b.hoverScale||1)*(b.popS==null?1:b.popS);
     const fs=clamp(Math.min(F*b.fs*hoverScale/depth,F*b.w*0.92/depth/(len*0.58)),6,60);
     if(b.iconType){
-      const iconSize=F*.32*hoverScale/depth;
-      drawLiquidIcon(p[0],p[1]-F*.055/depth,iconSize,b.iconType,b.col,hovered,clamp(b.popS==null?1:b.popS,0,1));
+      const iconSize=F*.32*hoverScale/depth,icon=String(b.iconType),iy=p[1]-F*.055/depth,alpha=clamp(b.popS==null?1:b.popS,0,1);
+      const emoji=icon.replace('emoji:','');
+      if(icon.startsWith('emoji:')||icon.charCodeAt(0)>127){
+        drawLiquidIcon(p[0],iy,iconSize,'app',b.col,hovered,alpha);
+        ctx.save();ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=(iconSize*.62)+'px Arial';ctx.fillStyle='#fff';ctx.fillText(emoji,p[0],iy);ctx.restore();
+      }else if(icon.startsWith('/')||icon.startsWith('./')||icon.startsWith('https://')||['.svg','.png','.webp','.jpg','.jpeg'].some(ext=>icon.toLowerCase().includes(ext))){
+        let im=APP_ICON_IMAGES.get(icon);if(!im){im=new Image();im.crossOrigin='anonymous';im.src=icon;APP_ICON_IMAGES.set(icon,im)}
+        drawLiquidIcon(p[0],iy,iconSize,'app',b.col,hovered,alpha);
+        if(im.complete&&im.naturalWidth){ctx.save();ctx.globalAlpha=alpha;roundedPath(ctx,p[0]-iconSize*.38,iy-iconSize*.38,iconSize*.76,iconSize*.76,iconSize*.16);ctx.clip();ctx.drawImage(im,p[0]-iconSize*.34,iy-iconSize*.34,iconSize*.68,iconSize*.68);ctx.restore();}
+      }else drawLiquidIcon(p[0],iy,iconSize,icon,b.col,hovered,alpha);
     }
     if(text){
       ctx.save();
@@ -1513,8 +1594,17 @@ function updHand(hd,t,w,h,dt){
   if(!was&&ratio<0.3){hd.ragStart=hd.ptr?hd.ptr.slice():null;hd.pinch=true;}
   else if(was&&ratio>0.45)hd.pinch=false;
 
+  const inLauncher=app==='home'&&menuVisible&&hd.ptr[0]>w*.16&&hd.ptr[0]<w*.84&&hd.ptr[1]>h*.12&&hd.ptr[1]<h*.88;
+  const inWindowBar=app!=='home'&&app!=='assistant'&&hd.ptr[0]>w*.28&&hd.ptr[0]<w*.72&&hd.ptr[1]<h*.23;
+  if(!was&&hd.pinch&&inLauncher&&!hb)hd.launcherScrollDrag={y:hd.ptr[1],scroll:launcherScroll};
+  if(!was&&hd.pinch&&inWindowBar)hd.windowScrollDrag={x:hd.ptr[0],y:hd.ptr[1]};
+  if(hd.pinch&&hd.launcherScrollDrag)setLauncherScroll(hd.launcherScrollDrag.scroll-(hd.ptr[1]-hd.launcherScrollDrag.y)/Math.max(1,h*.34));
+  if(hd.pinch&&hd.windowScrollDrag){const k=2.5/(h*.9),dx=hd.ptr[0]-hd.windowScrollDrag.x,dy=hd.ptr[1]-hd.windowScrollDrag.y;if(Math.abs(dx)+Math.abs(dy)>1){appWindowOffset[0]+=dx*k;appWindowOffset[1]-=dy*k;hd.windowScrollDrag={x:hd.ptr[0],y:hd.ptr[1]};buildUI();}}
+  if(!hd.pinch){hd.launcherScrollDrag=null;hd.windowScrollDrag=null;}
+
   // Наведение на объёмную кнопку лучом руки. Нажатие — только щипком.
-  const ov=hd.held<0&&best<0?hb:null;
+  const isDraggingSpatialUI=!!(hd.launcherScrollDrag||hd.windowScrollDrag);
+  const ov=!isDraggingSpatialUI&&hd.held<0&&best<0?hb:null;
   if(ov!==hd.btnPrev){hd.dwell=0;hd.dwellDone=false;hd.btnPrev=ov}
   hd.btn=ov;
   if(ov&&!tp&&hd.pinch&&!was){press(ov);hd.dwellDone=true}
@@ -2176,15 +2266,24 @@ function tap(){
 }
 
 let down=null;
+canvas.addEventListener('wheel',e=>{
+  if(app!=='home'||!menuVisible||launcherMaxScroll()<=0)return;
+  e.preventDefault();setLauncherScroll(launcherScroll+Math.sign(e.deltaY)*Math.max(.35,Math.abs(e.deltaY)/180));
+},{passive:false});
 canvas.addEventListener('pointerdown',e=>{
-  down={x:e.clientX,y:e.clientY,t:performance.now(),moved:0,lx:e.clientX,ly:e.clientY};
+  const half=innerWidth/2,localX=e.clientX%half,menuCandidate=app==='home'&&menuVisible&&localX>half*.16&&localX<half*.84&&e.clientY>innerHeight*.12&&e.clientY<innerHeight*.88;
+  const windowBar=app!=='home'&&app!=='assistant'&&localX>half*.28&&localX<half*.72&&e.clientY<innerHeight*.23;
+  down={x:e.clientX,y:e.clientY,t:performance.now(),moved:0,lx:e.clientX,ly:e.clientY,launcherCandidate:menuCandidate,launcherScroll:false,windowDrag:windowBar};
 });
 canvas.addEventListener('pointermove',e=>{
   if(!down)return;
   const dx=e.clientX-down.lx,dy=e.clientY-down.ly;
   down.lx=e.clientX;down.ly=e.clientY;
   down.moved+=Math.abs(dx)+Math.abs(dy);
-  if(OBJ.some(o=>o.by==='g')){
+  if(down.launcherCandidate&&down.moved>6)down.launcherScroll=true;
+  if(down.launcherScroll){setLauncherScroll(launcherScroll-dy/Math.max(1,innerHeight*.34));}
+  else if(down.windowDrag){const k=2.5/(innerHeight*.9);appWindowOffset[0]+=dx*k;appWindowOffset[1]-=dy*k;buildUI();}
+  else if(OBJ.some(o=>o.by==='g')){
     // свайп вверх — дальше, вниз — ближе
     const d=Math.hypot(holdLocal[0],holdLocal[1],holdLocal[2]);
     const nd=clamp(d*(1-dy*0.004),1,10);
@@ -2195,7 +2294,7 @@ canvas.addEventListener('pointermove',e=>{
   }
 });
 addEventListener('pointerup',e=>{
-  if(down&&down.moved<12&&performance.now()-down.t<500){
+  if(down&&!down.launcherScroll&&!down.windowDrag&&down.moved<12&&performance.now()-down.t<500){
     const half=innerWidth/2,vx=e.clientX>=half?e.clientX-half:e.clientX;
     // Экранный тап больше не нажимает кнопки: они активируются щипком в 3D.
     tap();
@@ -2211,11 +2310,11 @@ addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();tap()}
 });
 
-setApp('home');
-
 /* ---------- Старт ---------- */
 $('start').addEventListener('click',async()=>{
   $('start').disabled=true;
+  await appRegistryPromise;
+  if(!appRegistryReady){$('start').disabled=false;alert('Не удалось загрузить apps.json. Проверь, что проект открыт через HTTPS/сервер.');return;}
   try{const fp=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fp&&fp.catch)fp.catch(()=>{})}catch(e){}
   await startSensors();   // сначала датчики: iOS требует жест пользователя
   await startCamera();

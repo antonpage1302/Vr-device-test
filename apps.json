@@ -1,0 +1,260 @@
+[
+  {
+    "id": "letters",
+    "title": "Буквы",
+    "icon": "letters",
+    "category": "creative",
+    "description": "Объёмные буквы и 3D-объекты.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "letters"
+    },
+    "window": {
+      "width": 1.9,
+      "height": 1.5,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "world",
+    "title": "AR мир",
+    "icon": "world",
+    "category": "spatial",
+    "description": "Пространственная сцена AR с 3D-объектами.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "world"
+    },
+    "window": {
+      "width": 2.1,
+      "height": 1.7,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "game",
+    "title": "Игра",
+    "icon": "game",
+    "category": "games",
+    "description": "Мини-игра с кристаллами.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "game"
+    },
+    "window": {
+      "width": 1.8,
+      "height": 1.5,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "calc",
+    "title": "Калькулятор",
+    "icon": "calc",
+    "category": "tools",
+    "description": "Пространственный калькулятор.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "calc"
+    },
+    "window": {
+      "width": 1.8,
+      "height": 1.8,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "assistant",
+    "title": "AI Assistant",
+    "icon": "assistant",
+    "category": "system",
+    "description": "Окно AI-помощника с настраиваемым endpoint.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "assistant"
+    },
+    "window": {
+      "width": 1.72,
+      "height": 1.12,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "store",
+    "title": "Магазин",
+    "icon": "store",
+    "category": "system",
+    "description": "Установка дополнительных мини-приложений.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "store"
+    },
+    "window": {
+      "width": 2.2,
+      "height": 2,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "tasks",
+    "title": "Диспетчер",
+    "icon": "tasks",
+    "category": "system",
+    "description": "Мониторинг задач ARSHony OS.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "tasks"
+    },
+    "window": {
+      "width": 2.2,
+      "height": 2.2,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "sysmon",
+    "title": "Система",
+    "icon": "sysmon",
+    "category": "system",
+    "description": "Сведения о рендере, датчиках и устройстве.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "sysmon"
+    },
+    "window": {
+      "width": 2.2,
+      "height": 2.2,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "life",
+    "title": "The Life Game",
+    "icon": "life",
+    "category": "games",
+    "description": "Клеточный мир с пошаговым и автоматическим развитием.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "life"
+    },
+    "window": {
+      "width": 2.2,
+      "height": 2.2,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "therag",
+    "title": "The Rag",
+    "icon": "therag",
+    "category": "games",
+    "description": "VR-игра с перемещением руками и режимом obby.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "therag"
+    },
+    "window": {
+      "width": 2.2,
+      "height": 2,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "multitask",
+    "title": "Многозадачность",
+    "icon": "multitask",
+    "category": "system",
+    "description": "Недавние приложения и переключение между ними.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "multitask"
+    },
+    "window": {
+      "width": 2.2,
+      "height": 1.8,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "settings",
+    "title": "Настройки",
+    "icon": "settings",
+    "category": "system",
+    "description": "Параметры AR/VR, камеры и управления.",
+    "entryPoint": {
+      "type": "internal",
+      "scene": "settings"
+    },
+    "window": {
+      "width": 2.2,
+      "height": 2.5,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "notes",
+    "title": "Заметки",
+    "icon": "notes",
+    "category": "productivity",
+    "description": "Заметки с вводом через VR-клавиатуру.",
+    "optional": true,
+    "entryPoint": {
+      "type": "internal",
+      "scene": "notes"
+    },
+    "window": {
+      "width": 2,
+      "height": 1.8,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "clock",
+    "title": "Часы",
+    "icon": "clock",
+    "category": "tools",
+    "description": "Часы и секундомер.",
+    "optional": true,
+    "entryPoint": {
+      "type": "internal",
+      "scene": "clock"
+    },
+    "window": {
+      "width": 1.8,
+      "height": 1.5,
+      "style": "glass",
+      "draggable": true
+    }
+  },
+  {
+    "id": "dice",
+    "title": "Кубик",
+    "icon": "dice",
+    "category": "games",
+    "description": "Виртуальный кубик.",
+    "optional": true,
+    "entryPoint": {
+      "type": "internal",
+      "scene": "dice"
+    },
+    "window": {
+      "width": 1.8,
+      "height": 1.5,
+      "style": "glass",
+      "draggable": true
+    }
+  }
+]
