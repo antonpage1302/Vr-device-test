@@ -1551,8 +1551,17 @@ function updHand(hd,t,w,h,dt){
   if(!was&&ratio<0.3){hd.ragStart=hd.ptr?hd.ptr.slice():null;hd.pinch=true;}
   else if(was&&ratio>0.45)hd.pinch=false;
 
+  const inLauncher=app==='home'&&menuVisible&&hd.ptr[0]>w*.16&&hd.ptr[0]<w*.84&&hd.ptr[1]>h*.12&&hd.ptr[1]<h*.88;
+  const inWindowBar=app!=='home'&&app!=='assistant'&&hd.ptr[0]>w*.28&&hd.ptr[0]<w*.72&&hd.ptr[1]<h*.23;
+  if(!was&&hd.pinch&&inLauncher)hd.launcherScrollDrag={y:hd.ptr[1],scroll:launcherScroll};
+  if(!was&&hd.pinch&&inWindowBar)hd.windowScrollDrag={x:hd.ptr[0],y:hd.ptr[1]};
+  if(hd.pinch&&hd.launcherScrollDrag)setLauncherScroll(hd.launcherScrollDrag.scroll-(hd.ptr[1]-hd.launcherScrollDrag.y)/Math.max(1,h*.34));
+  if(hd.pinch&&hd.windowScrollDrag){const k=2.5/(h*.9),dx=hd.ptr[0]-hd.windowScrollDrag.x,dy=hd.ptr[1]-hd.windowScrollDrag.y;if(Math.abs(dx)+Math.abs(dy)>1){appWindowOffset[0]+=dx*k;appWindowOffset[1]-=dy*k;hd.windowScrollDrag={x:hd.ptr[0],y:hd.ptr[1]};buildUI();}}
+  if(!hd.pinch){hd.launcherScrollDrag=null;hd.windowScrollDrag=null;}
+
   // Наведение на объёмную кнопку лучом руки. Нажатие — только щипком.
-  const ov=hd.held<0&&best<0?hb:null;
+  const isDraggingSpatialUI=!!(hd.launcherScrollDrag||hd.windowScrollDrag);
+  const ov=!isDraggingSpatialUI&&hd.held<0&&best<0?hb:null;
   if(ov!==hd.btnPrev){hd.dwell=0;hd.dwellDone=false;hd.btnPrev=ov}
   hd.btn=ov;
   if(ov&&!tp&&hd.pinch&&!was){press(ov);hd.dwellDone=true}
@@ -2219,15 +2228,16 @@ canvas.addEventListener('wheel',e=>{
   e.preventDefault();setLauncherScroll(launcherScroll+Math.sign(e.deltaY)*Math.max(.35,Math.abs(e.deltaY)/180));
 },{passive:false});
 canvas.addEventListener('pointerdown',e=>{
-  const half=innerWidth/2,localX=e.clientX%half,menuZone=app==='home'&&menuVisible&&localX>half*.16&&localX<half*.84&&e.clientY>innerHeight*.12&&e.clientY<innerHeight*.88;
+  const half=innerWidth/2,localX=e.clientX%half,menuCandidate=app==='home'&&menuVisible&&localX>half*.16&&localX<half*.84&&e.clientY>innerHeight*.12&&e.clientY<innerHeight*.88;
   const windowBar=app!=='home'&&app!=='assistant'&&localX>half*.28&&localX<half*.72&&e.clientY<innerHeight*.23;
-  down={x:e.clientX,y:e.clientY,t:performance.now(),moved:0,lx:e.clientX,ly:e.clientY,launcherScroll:menuZone,windowDrag:windowBar};
+  down={x:e.clientX,y:e.clientY,t:performance.now(),moved:0,lx:e.clientX,ly:e.clientY,launcherCandidate:menuCandidate,launcherScroll:false,windowDrag:windowBar};
 });
 canvas.addEventListener('pointermove',e=>{
   if(!down)return;
   const dx=e.clientX-down.lx,dy=e.clientY-down.ly;
   down.lx=e.clientX;down.ly=e.clientY;
   down.moved+=Math.abs(dx)+Math.abs(dy);
+  if(down.launcherCandidate&&down.moved>6)down.launcherScroll=true;
   if(down.launcherScroll){setLauncherScroll(launcherScroll-dy/Math.max(1,innerHeight*.34));}
   else if(down.windowDrag){const k=2.5/(innerHeight*.9);appWindowOffset[0]+=dx*k;appWindowOffset[1]-=dy*k;buildUI();}
   else if(OBJ.some(o=>o.by==='g')){
