@@ -48,7 +48,10 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
   <small>Нужны HTTPS, разрешение камеры и интернет для загрузки MediaPipe. 6DoF по камере экспериментальный и может дрейфовать.</small>
 </div></div>
 
-<section id="webAppWindow" hidden aria-label="Окно приложения">\n  <header id="webAppWindowBar"><span id="webAppWindowTitle">Web App</span><div id="webAppWindowControls"><button id="webAppMin" type="button" aria-label="Свернуть">−</button><button id="webAppClose" type="button" aria-label="Закрыть">×</button></div></header>\n  <iframe id="webAppFrame" title="Окно веб-приложения" sandbox="allow-scripts allow-forms allow-popups allow-downloads" referrerpolicy="no-referrer"></iframe>\n</section>\n<script>
+<section id="webAppWindow" hidden aria-label="Окно приложения">
+  <header id="webAppWindowBar"><span id="webAppWindowTitle">Web App</span><div id="webAppWindowControls"><button id="webAppMin" type="button" aria-label="Свернуть">−</button><button id="webAppClose" type="button" aria-label="Закрыть">×</button></div></header>
+  <iframe id="webAppFrame" title="Окно веб-приложения" sandbox="allow-scripts allow-forms allow-popups allow-downloads" referrerpolicy="no-referrer"></iframe>
+</section>\n<script>
 // ===== VR НАСТРОЙКИ =====
 // IPD — расстояние между центрами глаз в метрах.
 // Стандартное стартовое значение: 0.064 (64 мм).
@@ -589,6 +592,7 @@ function buildUI(){
     UI.push(mk('ai_send','Написать',M_WIDE,[45,135,245],2.25,-.48,-.67,{hr:.22,w:.42,act:()=>openKb('Сообщение для AI',t=>{closeKb();sendAssistantMessage(t)})}));
     UI.push(mk('ai_connect','Подключить AI',M_WIDE,[45,185,145],2.25,.48,-.67,{hr:.22,w:.42,fs:.065,act:()=>configureAssistant()}));
     UI.push(mk('ai_hide',()=>assistantWindowVisible?'Скрыть окно':'Показать окно',M_WIDE,[120,125,145],2.25,0,-.94,{hr:.22,w:.42,act:()=>{assistantWindowVisible=!assistantWindowVisible;winT=performance.now()}}));
+    UI.push(mk('ai_close','Закрыть окно',M_WIDE,[225,95,105],2.25,0,-1.16,{hr:.22,w:.42,act:()=>setApp('home',true)}));
   }else if(app==='letters'){
     UI.push(mk('add',()=>'+ Буква '+ALPHA[letterIdx%26],M_WIDE,[35,125,255],2.3,-.3,.62,{hr:.2,w:.42,gap:350,act:addLetter}));
     UI.push(mk('clear','Очистить',M_WIDE,[120,125,140],2.3,.3,.62,{hr:.2,w:.42,act:()=>{HANDS.forEach(release);LETTERS.length=0}}));
