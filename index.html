@@ -532,6 +532,9 @@ function buildUI(){
   const at=(d,r,u)=>[head[0]+Math.sin(psi)*d+Math.cos(psi)*r+(app==='home'?0:appWindowOffset[0]),head[1]+u+(app==='home'?0:appWindowOffset[1]),head[2]-Math.cos(psi)*d+Math.sin(psi)*r+(app==='home'?0:appWindowOffset[2])];
   const mk=(id,label,mesh,col,d,r,u,o)=>mkItem(id,label,mesh,col,at(d,r,u),Object.assign({ry,R:Ry(ry)},o||{}));
   UI=[];
+  const appWindowConfig=(APP_REGISTRY.find(x=>x.id===app)||{}).window||{};
+  const appWindowWidth=clamp(Number(appWindowConfig.width)||2.48,1.5,3.4),appWindowHeight=clamp(Number(appWindowConfig.height)||2.9,1.4,3.6);
+  const appWindowMesh=rectMesh(appWindowWidth,appWindowHeight,.045);
   if(app==='home'){
     if(menuVisible){
       const list=APP_REGISTRY.filter(x=>!x.optional||installed.has(x.id));
@@ -661,7 +664,7 @@ function buildUI(){
     ].forEach((fn,i)=>UI.push(mk('sm'+i,fn,M_NOTE,C,2.2,0,.75-i*.15,{hr:0,still:true,w:1.1,fs:.05})));
   }
   if(app!=='home'&&app!=='assistant'){
-    UI.unshift(mk('app_window_panel','',M_APP_WINDOW,[105,135,185],2.62,0,-.02,{hr:0,base:true,still:true,gw:2.48,gh:2.9,gr:.09}));
+    UI.unshift(mk('app_window_panel','',appWindowMesh,[105,135,185],2.62,0,-.02,{hr:0,base:true,still:true,gw:appWindowWidth,gh:appWindowHeight,gr:.09}));
     UI.push(mk('app_window_title',appName(app),M_NOTE,[235,243,255],2.28,0,1.16,{hr:0,still:true,w:1.15,fs:.052}));
     UI.push(mk('app_window_close','Закрыть',M_GET,[225,95,105],2.26,.91,1.16,{hr:.105,w:.25,fs:.039,gap:350,act:()=>setApp('home',true)}));
     UI.push(mk('app_window_min','Свернуть',M_GET,[125,145,175],2.26,.60,1.16,{hr:.105,w:.25,fs:.039,gap:350,act:()=>setApp('multitask',true)}));
@@ -1553,7 +1556,7 @@ function updHand(hd,t,w,h,dt){
 
   const inLauncher=app==='home'&&menuVisible&&hd.ptr[0]>w*.16&&hd.ptr[0]<w*.84&&hd.ptr[1]>h*.12&&hd.ptr[1]<h*.88;
   const inWindowBar=app!=='home'&&app!=='assistant'&&hd.ptr[0]>w*.28&&hd.ptr[0]<w*.72&&hd.ptr[1]<h*.23;
-  if(!was&&hd.pinch&&inLauncher)hd.launcherScrollDrag={y:hd.ptr[1],scroll:launcherScroll};
+  if(!was&&hd.pinch&&inLauncher&&!hb)hd.launcherScrollDrag={y:hd.ptr[1],scroll:launcherScroll};
   if(!was&&hd.pinch&&inWindowBar)hd.windowScrollDrag={x:hd.ptr[0],y:hd.ptr[1]};
   if(hd.pinch&&hd.launcherScrollDrag)setLauncherScroll(hd.launcherScrollDrag.scroll-(hd.ptr[1]-hd.launcherScrollDrag.y)/Math.max(1,h*.34));
   if(hd.pinch&&hd.windowScrollDrag){const k=2.5/(h*.9),dx=hd.ptr[0]-hd.windowScrollDrag.x,dy=hd.ptr[1]-hd.windowScrollDrag.y;if(Math.abs(dx)+Math.abs(dy)>1){appWindowOffset[0]+=dx*k;appWindowOffset[1]-=dy*k;hd.windowScrollDrag={x:hd.ptr[0],y:hd.ptr[1]};buildUI();}}
