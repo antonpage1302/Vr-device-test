@@ -29,9 +29,9 @@ Add an object to the JSON array in `apps.json`:
 ```
 
 - `id` is unique. For an existing native ARSHony scene, use `entryPoint.type: "internal"` and set `scene` to its existing scene ID.
-- For a standalone web app, use `entryPoint.type: "url"` and provide an HTTPS URL.
+- For a standalone web app, use `entryPoint.type: "url"` and provide an HTTPS URL. It opens in a draggable glass iframe window with minimize and close controls. Some websites block iframe embedding; use a page you control for reliable results.
 - Set `optional: true` to keep an app in the Store until it is installed.
 - `icon` uses the existing Canvas icon glyph names; unknown names use the generic icon.
-- Window dimensions are expressed in spatial scene units.
+- For native windows, dimensions are expressed in spatial scene units. For URL windows, the same width/height values are converted to a compact pixel size.
 
 The launcher displays at most 6 columns by 5 rows. Additional rows scroll vertically by pointer/touch drag, wheel, or a pinch-and-drag gesture. Internal app scenes use the shared glass window frame and window controls.
