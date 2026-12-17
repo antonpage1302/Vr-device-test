@@ -13,6 +13,14 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #message{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px;background:radial-gradient(ellipse at 50% 20%,#20395f 0%,#0b1426 48%,#03060d 100%);z-index:10;flex-direction:column;gap:15px;backdrop-filter:blur(28px)}
 #message button{background:linear-gradient(145deg,#8fbaffdd,#1769ffcc 55%,#0a3fb5dd);border:1px solid #ffffff99;padding:13px 38px;font-size:15px}
 .card{display:flex;flex-direction:column;gap:15px;align-items:center;padding:34px 30px;max-width:520px;border-radius:38px;background:linear-gradient(145deg,#ffffff3d,#8fb4ff14 50%,#0a143055);border:1px solid #ffffff66;box-shadow:inset 0 1px 0 #ffffffaa,inset 0 -1px 0 #ffffff22,0 30px 80px #000a;backdrop-filter:blur(30px) saturate(1.8)}
+
+#webAppWindow[hidden]{display:none!important}
+#webAppWindow{position:fixed;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;width:min(900px,92vw);height:min(680px,82vh);overflow:hidden;border:1px solid rgba(255,255,255,.2);border-radius:28px;background:rgba(18,28,48,.72);backdrop-filter:blur(24px) saturate(1.45);-webkit-backdrop-filter:blur(24px) saturate(1.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 24px 90px rgba(0,0,0,.5);animation:webWindowIn .22s ease-out}
+#webAppWindowBar{height:46px;min-height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 18px;gap:12px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.035));border-bottom:1px solid rgba(255,255,255,.12);cursor:grab;touch-action:none;user-select:none}
+#webAppWindowBar:active{cursor:grabbing}#webAppWindowTitle{font:600 13px Arial,sans-serif;color:#f4f7ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#webAppWindowControls{display:flex;gap:8px}#webAppWindowControls button{width:25px;height:25px;padding:0;border-radius:50%;font-size:14px;line-height:23px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);box-shadow:none}
+#webAppWindowControls button:last-child{background:rgba(255,105,115,.72)}#webAppFrame{width:100%;height:100%;border:0;background:#0b1020;flex:1}
+@keyframes webWindowIn{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 </style>
 
 </head>
@@ -40,7 +48,7 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
   <small>Нужны HTTPS, разрешение камеры и интернет для загрузки MediaPipe. 6DoF по камере экспериментальный и может дрейфовать.</small>
 </div></div>
 
-<script>
+<section id="webAppWindow" hidden aria-label="Окно приложения">\n  <header id="webAppWindowBar"><span id="webAppWindowTitle">Web App</span><div id="webAppWindowControls"><button id="webAppMin" type="button" aria-label="Свернуть">−</button><button id="webAppClose" type="button" aria-label="Закрыть">×</button></div></header>\n  <iframe id="webAppFrame" title="Окно веб-приложения" sandbox="allow-scripts allow-forms allow-popups allow-downloads" referrerpolicy="no-referrer"></iframe>\n</section>\n<script>
 // ===== VR НАСТРОЙКИ =====
 // IPD — расстояние между центрами глаз в метрах.
 // Стандартное стартовое значение: 0.064 (64 мм).
@@ -674,11 +682,28 @@ function buildUI(){
   if(kb.open)kbKeys(mk);
   ALL=DOCK.concat(UI);
 }
+function openRegisteredWebApp(meta){
+  const raw=String(meta.entryPoint.url||'');let url;
+  try{url=new URL(raw,location.href)}catch(e){alert('Некорректный URL приложения');return}
+  if(url.protocol!=='https:'&&url.origin!==location.origin){alert('Внешние приложения должны использовать HTTPS');return}
+  $('webAppWindowTitle').textContent=meta.title;$('webAppFrame').src=url.href;
+  const ww=clamp(Number(meta.window&&meta.window.width)||2.2,1.5,3.4),hh=clamp(Number(meta.window&&meta.window.height)||1.8,1.4,3.2);
+  $('webAppWindow').style.width='min('+Math.round(ww*300)+'px,92vw)';$('webAppWindow').style.height='min('+Math.round(hh*300)+'px,82vh)';$('webAppWindow').hidden=false;
+}
+function closeRegisteredWebApp(){ $('webAppFrame').src='about:blank';$('webAppWindow').hidden=true; }
+function setupWebAppWindow(){
+  $('webAppClose').addEventListener('click',closeRegisteredWebApp);$('webAppMin').addEventListener('click',()=>{$('webAppWindow').hidden=true});
+  const bar=$('webAppWindowBar');let drag=null;
+  bar.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=$('webAppWindow').getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};bar.setPointerCapture(e.pointerId)});
+  bar.addEventListener('pointermove',e=>{if(!drag)return;const w=$('webAppWindow');w.style.transform='none';w.style.left=clamp(drag.left+e.clientX-drag.x,8,innerWidth-w.offsetWidth-8)+'px';w.style.top=clamp(drag.top+e.clientY-drag.y,8,innerHeight-54)+'px'});
+  const stop=()=>{drag=null};bar.addEventListener('pointerup',stop);bar.addEventListener('pointercancel',stop);
+}
+setupWebAppWindow();
 function launchRegisteredApp(meta){
   if(!meta||!meta.entryPoint)return;
   const target=meta.entryPoint.scene||meta.id;
   if(meta.entryPoint.type==='internal')setApp(target,true);
-  else if(meta.entryPoint.type==='url'&&meta.entryPoint.url)window.open(meta.entryPoint.url,'_blank','noopener');
+  else if(meta.entryPoint.type==='url'&&meta.entryPoint.url)openRegisteredWebApp(meta);
   else setApp(target,true);
 }
 function applyApp(id){
