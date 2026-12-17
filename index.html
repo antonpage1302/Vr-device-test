@@ -466,6 +466,7 @@ function trackMotion(){
 /* ---------- Меню приложений ---------- */
 let app='home',UI=[],appTick=null,calc=null,game=null,letterIdx=0;
 let APP_REGISTRY=[],appRegistryReady=false,launcherScroll=0,launcherScrollAtBuild=0,launcherLastWindowRow=-1,appWindowOffset=[0,0,0];
+const APP_ICON_IMAGES=new Map();
 const LAUNCHER_COLUMNS=6,LAUNCHER_ROWS=5,LAUNCHER_ROW_STEP=.32;
 async function loadAppRegistry(){
   const response=await fetch('./apps.json',{cache:'no-store'});
@@ -543,7 +544,9 @@ function buildUI(){
   const at=(d,r,u)=>[head[0]+Math.sin(psi)*d+Math.cos(psi)*r+(app==='home'?0:appWindowOffset[0]),head[1]+u+(app==='home'?0:appWindowOffset[1]),head[2]-Math.cos(psi)*d+Math.sin(psi)*r+(app==='home'?0:appWindowOffset[2])];
   const mk=(id,label,mesh,col,d,r,u,o)=>mkItem(id,label,mesh,col,at(d,r,u),Object.assign({ry,R:Ry(ry)},o||{}));
   UI=[];
-  const appWindowConfig=(APP_REGISTRY.find(x=>x.id===app)||{}).window||{};
+  const activeAppMeta=APP_REGISTRY.find(x=>x.id===app)||{};
+  const activeAppTitle=activeAppMeta.title||appName(app);
+  const appWindowConfig=activeAppMeta.window||{};
   const appWindowWidth=clamp(Number(appWindowConfig.width)||2.48,1.5,3.4),appWindowHeight=clamp(Number(appWindowConfig.height)||2.9,1.4,3.6);
   const appWindowMesh=rectMesh(appWindowWidth,appWindowHeight,.045);
   if(app==='home'){
@@ -677,7 +680,7 @@ function buildUI(){
   }
   if(app!=='home'&&app!=='assistant'){
     UI.unshift(mk('app_window_panel','',appWindowMesh,[105,135,185],2.62,0,-.02,{hr:0,base:true,still:true,gw:appWindowWidth,gh:appWindowHeight,gr:.09}));
-    UI.push(mk('app_window_title',appName(app),M_NOTE,[235,243,255],2.28,0,1.16,{hr:0,still:true,w:1.15,fs:.052}));
+    UI.push(mk('app_window_title',activeAppTitle,M_NOTE,[235,243,255],2.28,0,1.16,{hr:0,still:true,w:1.15,fs:.052}));
     UI.push(mk('app_window_close','Закрыть',M_GET,[225,95,105],2.26,.91,1.16,{hr:.105,w:.25,fs:.039,gap:350,act:()=>setApp('home',true)}));
     UI.push(mk('app_window_min','Свернуть',M_GET,[125,145,175],2.26,.60,1.16,{hr:.105,w:.25,fs:.039,gap:350,act:()=>setApp('multitask',true)}));
     UI.push(mk('app_window_bar','',M_DOCK,[180,205,235],2.28,0,1.16,{hr:0,still:true,gw:.42,gh:.035,gr:.5}));
@@ -1450,8 +1453,16 @@ function drawButtonObjects(e,t){
     const hoverScale=(b.hoverScale||1)*(b.popS==null?1:b.popS);
     const fs=clamp(Math.min(F*b.fs*hoverScale/depth,F*b.w*0.92/depth/(len*0.58)),6,60);
     if(b.iconType){
-      const iconSize=F*.32*hoverScale/depth;
-      drawLiquidIcon(p[0],p[1]-F*.055/depth,iconSize,b.iconType,b.col,hovered,clamp(b.popS==null?1:b.popS,0,1));
+      const iconSize=F*.32*hoverScale/depth,icon=String(b.iconType),iy=p[1]-F*.055/depth,alpha=clamp(b.popS==null?1:b.popS,0,1);
+      const emoji=icon.replace('emoji:','');
+      if(icon.startsWith('emoji:')||icon.charCodeAt(0)>127){
+        drawLiquidIcon(p[0],iy,iconSize,'app',b.col,hovered,alpha);
+        ctx.save();ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=(iconSize*.62)+'px Arial';ctx.fillStyle='#fff';ctx.fillText(emoji,p[0],iy);ctx.restore();
+      }else if(icon.startsWith('/')||icon.startsWith('./')||icon.startsWith('https://')||['.svg','.png','.webp','.jpg','.jpeg'].some(ext=>icon.toLowerCase().includes(ext))){
+        let im=APP_ICON_IMAGES.get(icon);if(!im){im=new Image();im.crossOrigin='anonymous';im.src=icon;APP_ICON_IMAGES.set(icon,im)}
+        drawLiquidIcon(p[0],iy,iconSize,'app',b.col,hovered,alpha);
+        if(im.complete&&im.naturalWidth){ctx.save();ctx.globalAlpha=alpha;roundedPath(ctx,p[0]-iconSize*.38,iy-iconSize*.38,iconSize*.76,iconSize*.76,iconSize*.16);ctx.clip();ctx.drawImage(im,p[0]-iconSize*.34,iy-iconSize*.34,iconSize*.68,iconSize*.68);ctx.restore();}
+      }else drawLiquidIcon(p[0],iy,iconSize,icon,b.col,hovered,alpha);
     }
     if(text){
       ctx.save();
