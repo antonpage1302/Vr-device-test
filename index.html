@@ -454,13 +454,26 @@ function trackMotion(){
 
 /* ---------- Меню приложений ---------- */
 let app='home',UI=[],appTick=null,calc=null,game=null,letterIdx=0;
+let APP_REGISTRY=[],appRegistryReady=false,launcherScroll=0,launcherScrollAtBuild=0,launcherLastWindowRow=-1,appWindowOffset=[0,0,0];
+const LAUNCHER_COLUMNS=6,LAUNCHER_ROWS=5,LAUNCHER_ROW_STEP=.32;
+async function loadAppRegistry(){
+  const response=await fetch('./apps.json',{cache:'no-store'});
+  if(!response.ok)throw new Error('apps.json: HTTP '+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data)||!data.every(x=>x&&typeof x.id==='string'&&typeof x.title==='string'&&typeof x.entryPoint==='object'))throw new Error('Некорректная структура apps.json');
+  APP_REGISTRY=data.filter(x=>x.enabled!==false).map(x=>({id:x.id,title:x.title,icon:x.icon||'app',category:x.category||'system',description:x.description||'',entryPoint:x.entryPoint,window:x.window||{},optional:!!x.optional}));
+  appRegistryReady=true;buildUI();return APP_REGISTRY;
+}
+const appRegistryPromise=loadAppRegistry().then(()=>{if(app==='home')setApp('home')}).catch(err=>{console.error('Не удалось загрузить apps.json:',err);APP_REGISTRY=[];appRegistryReady=false;});
+function launcherMaxScroll(){return Math.max(0,Math.ceil(APP_REGISTRY.filter(x=>!x.optional||installed.has(x.id)).length/LAUNCHER_COLUMNS)-LAUNCHER_ROWS)}
+function setLauncherScroll(value){launcherScroll=clamp(value,0,launcherMaxScroll());const first=Math.floor(launcherScroll);if(first!==launcherLastWindowRow&&app==='home'&&menuVisible)buildUI();}
 const RECENT_APPS=[];function rememberApp(id){if(!id||id==='multitask'||id==='home')return;const i=RECENT_APPS.indexOf(id);if(i>=0)RECENT_APPS.splice(i,1);RECENT_APPS.unshift(id);RECENT_APPS.length=Math.min(RECENT_APPS.length,8)}
 const APP_NAMES={therag:'The Rag',settings:'Настройки',multitask:'Многозадачность'};const appName=id=>APP_NAMES[id]||STORE.find(x=>x.id===id)?.name||({letters:'Буквы',world:'AR мир',game:'Игра',calc:'Калькулятор',assistant:'AI Assistant',store:'Магазин',tasks:'Диспетчер',sysmon:'Система',life:'Жизнь'}[id]||id);
 let winT=0,appTransition=null,menuVisible=true,assistantWindowVisible=true;
 let assistantMessages=[{role:'system',text:'AR OS AI готов. Подключи совместимый AI endpoint, чтобы начать диалог.'}];
 let aiEndpoint='',aiModel='gpt-4o-mini',aiToken='',aiBusy=false;
 const rectMesh=(w,h,d)=>{const m=extrude([[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]],d,1);m.w=w;m.h=h;return m};
-const M_DOCK=rectMesh(.6,.21,.065),M_TILE=rectMesh(.56,.56,.08),M_KEY=rectMesh(.17,.17,.05),M_WIDE=rectMesh(.42,.17,.05),M_PANEL=rectMesh(.84,.18,.04),M_WINDOW=rectMesh(1.72,1.12,.055),M_KEYS=rectMesh(.108,.108,.03),M_KW=rectMesh(.17,.108,.03),M_KSP=rectMesh(.5,.108,.03),M_KENT=rectMesh(.2,.108,.03),M_KBASE=rectMesh(1.62,.6,.03),M_KTEXT=rectMesh(1.3,.15,.03),M_CARD=rectMesh(.9,.2,.04),M_GET=rectMesh(.28,.14,.04),M_BIG=rectMesh(1.0,.26,.04),M_NOTE=rectMesh(1.1,.15,.03);
+const M_DOCK=rectMesh(.6,.21,.065),M_TILE=rectMesh(.56,.56,.08),M_LAUNCHER=rectMesh(2.28,2.36,.045),M_APP_WINDOW=rectMesh(2.48,2.9,.045),M_KEY=rectMesh(.17,.17,.05),M_WIDE=rectMesh(.42,.17,.05),M_PANEL=rectMesh(.84,.18,.04),M_WINDOW=rectMesh(1.72,1.12,.055),M_KEYS=rectMesh(.108,.108,.03),M_KW=rectMesh(.17,.108,.03),M_KSP=rectMesh(.5,.108,.03),M_KENT=rectMesh(.2,.108,.03),M_KBASE=rectMesh(1.62,.6,.03),M_KTEXT=rectMesh(1.3,.15,.03),M_CARD=rectMesh(.9,.2,.04),M_GET=rectMesh(.28,.14,.04),M_BIG=rectMesh(1.0,.26,.04),M_NOTE=rectMesh(1.1,.15,.03);
 const assistantWindow={name:'AI window',mesh:M_WINDOW,col:[95,145,220],p:[0,.05,-2.15],p0:[0,.05,-2.15],R:Ry(0),R0:Ry(0),by:-1,rad:1.18,uiWindow:true};
 function mkItem(id,label,mesh,col,p,o){
   return Object.assign({id,label,mesh,col,p0:p,p:p,R:Ry(0),by:-1,born:-1e9,gw:mesh.w||.3,gh:mesh.h||.2,gr:.4,hr:.3,fs:.07,w:.5,zf:.075,phase:Math.random()*6,gap:600,flash:-1e9,hoverScale:1},o||{});
@@ -516,16 +529,25 @@ function frontPose(){const f=mv(Rc,[0,0,-1]);return Math.atan2(f[0],-f[2])}
 
 function buildUI(){
   const psi=frontPose(),ry=-psi;
-  const at=(d,r,u)=>[head[0]+Math.sin(psi)*d+Math.cos(psi)*r,head[1]+u,head[2]-Math.cos(psi)*d+Math.sin(psi)*r];
+  const at=(d,r,u)=>[head[0]+Math.sin(psi)*d+Math.cos(psi)*r+(app==='home'?0:appWindowOffset[0]),head[1]+u+(app==='home'?0:appWindowOffset[1]),head[2]-Math.cos(psi)*d+Math.sin(psi)*r+(app==='home'?0:appWindowOffset[2])];
   const mk=(id,label,mesh,col,d,r,u,o)=>mkItem(id,label,mesh,col,at(d,r,u),Object.assign({ry,R:Ry(ry)},o||{}));
   UI=[];
   if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]]]
-        .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
-      const rows=list.length>5?2:1,per=Math.ceil(list.length/rows);
-      list.forEach((a,i)=>{const row=i/per|0,n=Math.min(per,list.length-row*per),ci=i-row*per;
-        UI.push(mk('app_'+a[0],a[1],M_TILE,a[3],2.45,(ci-(n-1)/2)*.6,rows>1?.3-row*.62:.12,{hr:.3,fs:.065,w:.55,iconType:a[2],gap:800,act:()=>setApp(a[0],true)}))});
+      const list=APP_REGISTRY.filter(x=>!x.optional||installed.has(x.id));
+      const totalRows=Math.ceil(list.length/LAUNCHER_COLUMNS),firstRow=Math.floor(launcherScroll);
+      launcherScroll=clamp(launcherScroll,0,Math.max(0,totalRows-LAUNCHER_ROWS));
+      launcherLastWindowRow=firstRow;launcherScrollAtBuild=launcherScroll;
+      UI.push(mk('launcher_panel','',M_LAUNCHER,[105,135,185],3.12,0,-.02,{hr:0,base:true,still:true,gw:2.28,gh:2.36,gr:.12}));
+      UI.push(mk('launcher_title','ARSHony OS',M_NOTE,[235,243,255],3.05,0,.91,{hr:0,still:true,w:1.2,fs:.055}));
+      list.forEach((a,i)=>{
+        const row=Math.floor(i/LAUNCHER_COLUMNS),col=i%LAUNCHER_COLUMNS;
+        if(row<firstRow||row>=firstRow+LAUNCHER_ROWS)return;
+        const u=.53-(row-launcherScroll)*LAUNCHER_ROW_STEP;
+        const b=mk('app_'+a.id,a.title,M_TILE,[100,155,235],3.05,(col-(LAUNCHER_COLUMNS-1)/2)*.36,u,{hr:.17,fs:.042,w:.32,iconType:a.icon,gap:650,gw:.30,gh:.30,gr:.22,launcherItem:true,launcherRow:row,launcherBaseY:u,act:()=>launchRegisteredApp(a)});
+        UI.push(b);
+      });
+      if(totalRows>LAUNCHER_ROWS)UI.push(mk('launcher_scroll_hint',(Math.min(totalRows,firstRow+LAUNCHER_ROWS))+' / '+totalRows+' строк · прокрутка',M_NOTE,[185,205,230],3.05,0,-.91,{hr:0,still:true,w:1.15,fs:.038}));
     }
   }else if(app==='settings'){
     UI.push(mk('set_title','Настройки AR OS',M_KTEXT,[140,165,220],2.2,0,.82,{hr:0,still:true,w:1.3,fs:.08}));
@@ -638,11 +660,26 @@ function buildUI(){
       ()=>'Магнитометр: '+(SYS.mag?SYS.mag.map(f1).join('  ')+' мкТл':'н/д')+'  ·  свет: '+(SYS.lux==null?'н/д':Math.round(SYS.lux)+' лк')
     ].forEach((fn,i)=>UI.push(mk('sm'+i,fn,M_NOTE,C,2.2,0,.75-i*.15,{hr:0,still:true,w:1.1,fs:.05})));
   }
+  if(app!=='home'&&app!=='assistant'){
+    UI.unshift(mk('app_window_panel','',M_APP_WINDOW,[105,135,185],2.62,0,-.02,{hr:0,base:true,still:true,gw:2.48,gh:2.9,gr:.09}));
+    UI.push(mk('app_window_title',appName(app),M_NOTE,[235,243,255],2.28,0,1.16,{hr:0,still:true,w:1.15,fs:.052}));
+    UI.push(mk('app_window_close','Закрыть',M_GET,[225,95,105],2.26,.91,1.16,{hr:.105,w:.25,fs:.039,gap:350,act:()=>setApp('home',true)}));
+    UI.push(mk('app_window_min','Свернуть',M_GET,[125,145,175],2.26,.60,1.16,{hr:.105,w:.25,fs:.039,gap:350,act:()=>setApp('multitask',true)}));
+    UI.push(mk('app_window_bar','',M_DOCK,[180,205,235],2.28,0,1.16,{hr:0,still:true,gw:.42,gh:.035,gr:.5}));
+  }
   if(app==='assistant'&&kb.open)UI=[];
   if(kb.open)kbKeys(mk);
   ALL=DOCK.concat(UI);
 }
+function launchRegisteredApp(meta){
+  if(!meta||!meta.entryPoint)return;
+  const target=meta.entryPoint.scene||meta.id;
+  if(meta.entryPoint.type==='internal')setApp(target,true);
+  else if(meta.entryPoint.type==='url'&&meta.entryPoint.url)window.open(meta.entryPoint.url,'_blank','noopener');
+  else setApp(target,true);
+}
 function applyApp(id){
+  appWindowOffset=[0,0,0];
   HANDS.forEach(release);
   kb.open=false;kb.shift=false;kb.sym=false;kb.lift=0;
   if(id!=='home')menuVisible=false;else menuVisible=true;
@@ -703,7 +740,8 @@ function setApp(id,animated=false){
 }
 function updateApp(t,dt){
   for(const b of ALL){
-    if(b.still)b.p=b.p0;
+    if(b.launcherItem)b.p=[b.p0[0],b.p0[1]+(launcherScroll-launcherScrollAtBuild)*LAUNCHER_ROW_STEP,b.p0[2]];
+    else if(b.still)b.p=b.p0;
     else{
       b.p=[b.p0[0],b.p0[1]+Math.sin(t*.0017+b.phase)*.075,b.p0[2]+Math.sin(t*.0011+b.phase)*.045];
       b.R=Ry((b.ry||0)+Math.sin(t*.0008+b.phase)*.045);
@@ -2176,15 +2214,23 @@ function tap(){
 }
 
 let down=null;
+canvas.addEventListener('wheel',e=>{
+  if(app!=='home'||!menuVisible||launcherMaxScroll()<=0)return;
+  e.preventDefault();setLauncherScroll(launcherScroll+Math.sign(e.deltaY)*Math.max(.35,Math.abs(e.deltaY)/180));
+},{passive:false});
 canvas.addEventListener('pointerdown',e=>{
-  down={x:e.clientX,y:e.clientY,t:performance.now(),moved:0,lx:e.clientX,ly:e.clientY};
+  const half=innerWidth/2,localX=e.clientX%half,menuZone=app==='home'&&menuVisible&&localX>half*.16&&localX<half*.84&&e.clientY>innerHeight*.12&&e.clientY<innerHeight*.88;
+  const windowBar=app!=='home'&&app!=='assistant'&&localX>half*.28&&localX<half*.72&&e.clientY<innerHeight*.23;
+  down={x:e.clientX,y:e.clientY,t:performance.now(),moved:0,lx:e.clientX,ly:e.clientY,launcherScroll:menuZone,windowDrag:windowBar};
 });
 canvas.addEventListener('pointermove',e=>{
   if(!down)return;
   const dx=e.clientX-down.lx,dy=e.clientY-down.ly;
   down.lx=e.clientX;down.ly=e.clientY;
   down.moved+=Math.abs(dx)+Math.abs(dy);
-  if(OBJ.some(o=>o.by==='g')){
+  if(down.launcherScroll){setLauncherScroll(launcherScroll-dy/Math.max(1,innerHeight*.34));}
+  else if(down.windowDrag){const k=2.5/(innerHeight*.9);appWindowOffset[0]+=dx*k;appWindowOffset[1]-=dy*k;buildUI();}
+  else if(OBJ.some(o=>o.by==='g')){
     // свайп вверх — дальше, вниз — ближе
     const d=Math.hypot(holdLocal[0],holdLocal[1],holdLocal[2]);
     const nd=clamp(d*(1-dy*0.004),1,10);
@@ -2195,7 +2241,7 @@ canvas.addEventListener('pointermove',e=>{
   }
 });
 addEventListener('pointerup',e=>{
-  if(down&&down.moved<12&&performance.now()-down.t<500){
+  if(down&&!down.launcherScroll&&!down.windowDrag&&down.moved<12&&performance.now()-down.t<500){
     const half=innerWidth/2,vx=e.clientX>=half?e.clientX-half:e.clientX;
     // Экранный тап больше не нажимает кнопки: они активируются щипком в 3D.
     tap();
@@ -2211,11 +2257,11 @@ addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();tap()}
 });
 
-setApp('home');
-
 /* ---------- Старт ---------- */
 $('start').addEventListener('click',async()=>{
   $('start').disabled=true;
+  await appRegistryPromise;
+  if(!appRegistryReady){$('start').disabled=false;alert('Не удалось загрузить apps.json. Проверь, что проект открыт через HTTPS/сервер.');return;}
   try{const fp=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fp&&fp.catch)fp.catch(()=>{})}catch(e){}
   await startSensors();   // сначала датчики: iOS требует жест пользователя
   await startCamera();
