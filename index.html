@@ -13,10 +13,38 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #message{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px;background:radial-gradient(ellipse at 50% 20%,#20395f 0%,#0b1426 48%,#03060d 100%);z-index:10;flex-direction:column;gap:15px;backdrop-filter:blur(28px)}
 #message button{background:linear-gradient(145deg,#8fbaffdd,#1769ffcc 55%,#0a3fb5dd);border:1px solid #ffffff99;padding:13px 38px;font-size:15px}
 .card{display:flex;flex-direction:column;gap:15px;align-items:center;padding:34px 30px;max-width:520px;border-radius:38px;background:linear-gradient(145deg,#ffffff3d,#8fb4ff14 50%,#0a143055);border:1px solid #ffffff66;box-shadow:inset 0 1px 0 #ffffffaa,inset 0 -1px 0 #ffffff22,0 30px 80px #000a;backdrop-filter:blur(30px) saturate(1.8)}
+
+#runtimeBridge{position:fixed;z-index:80;inset:0;display:none;align-items:center;justify-content:center;padding:14px;background:#030712ed;color:#eef4ff;font:14px Arial,sans-serif;touch-action:auto;overflow:auto}
+#runtimeBridge .rb-card{width:min(760px,100%);max-height:94vh;overflow:auto;padding:20px;border:1px solid #ffffff35;border-radius:22px;background:linear-gradient(145deg,#17253c,#09111f);box-shadow:0 22px 80px #000b}
+#runtimeBridge h2{margin:0 0 6px;font-size:22px}#runtimeBridge p{color:#aebdd2;line-height:1.45;margin:8px 0 14px}
+#runtimeBridge label{display:block;margin:12px 0 5px;color:#b9c9df;font-size:12px}
+#runtimeBridge input,#runtimeBridge textarea,#runtimeBridge select{width:100%;padding:11px 12px;border:1px solid #526987;border-radius:10px;background:#07101d;color:#fff;font:14px Arial;outline:none;touch-action:auto}
+#runtimeBridge button{margin:6px 6px 0 0;touch-action:manipulation}#rbScreen{width:100%;min-height:180px;max-height:42vh;overflow:hidden;background:#02050a;border:1px solid #ffffff25;border-radius:12px;margin-top:12px;display:flex;align-items:center;justify-content:center}#rbScreen canvas{max-width:100%;height:auto}
+#rbStatus,#rbMcpStatus{font-size:12px;color:#b9c9df;white-space:pre-wrap;overflow-wrap:anywhere}#rbTools{max-height:130px;overflow:auto;padding:8px;border-radius:10px;background:#060d18;color:#b9c9df;font:12px monospace;white-space:pre-wrap}
 </style>
 
 </head>
 <body>
+
+
+<section id="runtimeBridge" aria-label="Runtime Bridge">
+ <div class="rb-card">
+  <div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><h2>Runtime Bridge</h2><div style="color:#8fa8ca;font-size:12px">VNC · MCP · DroidDeck · Android · external runtimes</div></div><button id="rbClose">Закрыть</button></div>
+  <p>Подключай только доверенный хост. VNC показывает удалённый экран и передаёт ввод. MCP подключает инструменты рантайма через HTTP endpoint. Это не эмулятор ОС.</p>
+  <h3 style="margin:16px 0 4px">VNC · удалённый экран</h3>
+  <label for="rbVncUrl">WebSocket URL (от noVNC/websockify хоста)</label><input id="rbVncUrl" placeholder="wss://host.example:6080/websockify" autocomplete="off" inputmode="url">
+  <label for="rbVncPassword">Пароль VNC (не сохраняется)</label><input id="rbVncPassword" type="password" placeholder="Пароль VNC" autocomplete="off">
+  <div><button id="rbVncConnect">Подключить VNC</button><button id="rbVncDisconnect">Отключить VNC</button></div>
+  <div id="rbScreen"><span style="color:#71839d">Экран VNC появится после подключения</span></div><div id="rbStatus">VNC: не подключено</div>
+  <hr style="border-color:#ffffff20;margin:18px 0">
+  <h3 style="margin:0 0 4px">MCP · инструменты рантайма</h3>
+  <label for="rbMcpUrl">MCP HTTP endpoint (Streamable HTTP)</label><input id="rbMcpUrl" placeholder="https://host.example/mcp" autocomplete="off" inputmode="url">
+  <label for="rbMcpToken">Bearer token (необязательно, не сохраняется)</label><input id="rbMcpToken" type="password" placeholder="Токен доступа" autocomplete="off">
+  <div><button id="rbMcpConnect">Подключить MCP и найти инструменты</button><button id="rbMcpDisconnect">Сбросить MCP</button></div>
+  <div id="rbMcpStatus">MCP: не подключено</div><div id="rbTools">Список инструментов появится после успешного initialize и tools/list.</div>
+  <p style="font-size:11px">Важно: сервер должен разрешать HTTPS/CORS для домена ARSHony. Не публикуй адреса, токены и коды сопряжения. MCP-инструменты пока только обнаруживаются, автоматический запуск команд не выполняется.</p>
+ </div>
+</section>
 
 <video id="video" autoplay muted playsinline></video>
 <canvas id="screen"></canvas>
@@ -462,6 +490,8 @@ const EVR_SYSTEMS={vision:{name:'Vision Pro / iPadOS',setup:'Подготовь 
 const EVR_STORAGE=[['Meta Quest / Horizon OS','25–35 ГБ','Оценка резерва под среду/кэш хоста; не официальный размер системного образа.'],['Vision Pro / iPadOS','20–30 ГБ','Оценка резерва под совместимое устройство/runtime и данные; не образ visionOS.'],['Steam Frame / DroidDeck','35–50 ГБ','Оценка под хост-компоненты и кэш; Steam/игры могут потребовать больше.'],['Android VM','12–20 ГБ','Оценка для виртуального Android-образа и базовых данных.'],['Ray-Ban Meta','1–3 ГБ','Оценка для приложения-компаньона и кэша на телефоне; прошивка очков отдельно не скачивается.'],['ARSHony OS','5–8 ГБ','Резерв на оболочку, ресурсы и кэш.'],['Приложения и игры','62–65 ГБ','Дополнительное место для приложений, игр и пользовательских данных.']];
 function evrOpen(id,view){if(id&&EVR_SYSTEMS[id])evrSystem=id;if(id==='rayban')evrRayRecording=false;evrView=view||'details';buildUI()}
 function evrHome(){evrView='home';buildUI()}
+function evrOpenRuntimeBridge(){const panel=document.getElementById('runtimeBridge');if(panel)panel.style.display='flex'}
+
 const EMU_SYSTEMS={vision:{name:'Vision Pro OS',subtitle:'Пространственная оболочка в стиле visionOS',runtime:'iPadOS apps: runtime не подключён',bridge:'Совместимые iPad-приложения или удалённое устройство'},steam:{name:'Steam Frame OS',subtitle:'Игровая оболочка в стиле SteamOS',runtime:'Steam runtime: требуется DroidDeck / host',bridge:'DroidDeck Bridge и потоковая передача'},quest:{name:'Meta Quest OS',subtitle:'XR-оболочка в стиле Horizon OS',runtime:'Quest runtime: не эмулируется браузером',bridge:'OpenXR / совместимый Quest runtime'},android:{name:'Android Smartphone',subtitle:'Виртуальный экран обычного Android-смартфона',runtime:'Android runtime: требуется отдельный эмулятор',bridge:'Android VM / удалённое Android-устройство'}};
 function emuChoose(id){if(!EMU_SYSTEMS[id])return;emuSystem=id;emuView='details';buildUI()}
 function emuHome(){emuView='overview';buildUI()}
@@ -612,7 +642,8 @@ function buildUI(){
         const body=p[evrView]||p.status;
         UI.push(mk('evr_step_title',title,M_PANEL,[80,100,150],2.2,0,.32,{hr:0,still:true,w:1.1,fs:.055}));
         UI.push(mk('evr_step_text',body,M_NOTE,[205,220,240],2.2,0,-.02,{hr:0,still:true,w:1.4,fs:.042}));
-        UI.push(mk('evr_step_warning','Справочная инструкция. Реальное подключение возможно только при наличии совместимого хоста и работающего моста.',M_NOTE,[255,185,105],2.2,0,-.36,{hr:0,still:true,w:1.35,fs:.039}));
+        if(evrView==='connect')UI.push(mk('evr_runtime_bridge','Открыть Runtime Bridge · VNC / MCP',M_WIDE,[70,190,170],2.2,0,-.32,{hr:.17,w:.72,fs:.047,act:evrOpenRuntimeBridge}));
+        UI.push(mk('evr_step_warning','Справочная инструкция. Для реального сеанса нужен работающий VNC/MCP-хост с доступом по сети.',M_NOTE,[255,185,105],2.2,0,-.56,{hr:0,still:true,w:1.35,fs:.039}));
       }
       UI.push(mk('evr_back','Назад к платформе',M_WIDE,[120,130,160],2.2,-.25,-.84,{hr:.15,w:.46,fs:.045,act:()=>evrOpen(evrSystem,'details')}));
       UI.push(mk('evr_home','Все платформы',M_WIDE,[100,150,220],2.2,.25,-.84,{hr:.15,w:.4,fs:.045,act:evrHome}));
@@ -2283,6 +2314,66 @@ addEventListener('keydown',e=>{
 });
 
 setApp('home');
+
+/* ---------- Runtime Bridge: VNC + MCP ---------- */
+let rbRfb=null,rbMcpSession=null,rbMcpId=0,rbMcpEndpoint='',rbMcpToken='';
+const rbEl=id=>document.getElementById(id);
+function rbStatus(msg){if(rbEl('rbStatus'))rbEl('rbStatus').textContent=msg}
+function rbMcpStatus(msg){if(rbEl('rbMcpStatus'))rbEl('rbMcpStatus').textContent=msg}
+function rbShow(){const p=rbEl('runtimeBridge');if(p)p.style.display='flex'}
+function rbHide(){const p=rbEl('runtimeBridge');if(p)p.style.display='none'}
+async function rbConnectVnc(){
+ const url=rbEl('rbVncUrl').value.trim(),password=rbEl('rbVncPassword').value;
+ if(!/^wss?:\\/\\//i.test(url)){rbStatus('Укажи корректный ws:// или wss:// URL. Для публичной сети используй wss://.');return}
+ try{
+  if(rbRfb){rbRfb.disconnect();rbRfb=null}
+  rbStatus('VNC: загружаю noVNC-клиент…');
+  const mod=await import('https://cdn.jsdelivr.net/npm/@novnc/novnc@1.5.0/lib/rfb.js');
+  const RFB=mod.default;
+  const screen=rbEl('rbScreen');screen.innerHTML='';
+  rbRfb=new RFB(screen,url,password?{credentials:{password}}:{});
+  rbRfb.scaleViewport=true;rbRfb.resizeSession=false;rbRfb.showDotCursor=true;
+  rbRfb.addEventListener('connect',()=>rbStatus('VNC: подключено · экран и ввод доступны'));
+  rbRfb.addEventListener('disconnect',e=>{rbStatus('VNC: отключено'+(e.detail&&e.detail.clean?'':' · соединение прервано'));rbRfb=null});
+  rbRfb.addEventListener('credentialsrequired',()=>{const p=rbEl('rbVncPassword').value;if(p)rbRfb.sendCredentials({password:p});else rbStatus('VNC: сервер запросил пароль')});
+  rbStatus('VNC: выполняется подключение…');
+ }catch(e){rbRfb=null;rbStatus('VNC: ошибка · '+(e.message||String(e)))}
+}
+function rbDisconnectVnc(){if(rbRfb){try{rbRfb.disconnect()}catch(e){}rbRfb=null}if(rbEl('rbScreen'))rbEl('rbScreen').innerHTML='<span style="color:#71839d">Экран VNC отключён</span>';rbStatus('VNC: не подключено')}
+async function rbMcpRequest(method,params={}){
+ const headers={'Content-Type':'application/json','Accept':'application/json, text/event-stream'};
+ if(rbMcpToken)headers.Authorization='Bearer '+rbMcpToken;
+ if(rbMcpSession)headers['Mcp-Session-Id']=rbMcpSession;
+ const id=++rbMcpId;
+ const response=await fetch(rbMcpEndpoint,{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id,method,params})});
+ const sid=response.headers.get('Mcp-Session-Id');if(sid)rbMcpSession=sid;
+ if(!response.ok)throw new Error('HTTP '+response.status+' '+response.statusText);
+ const type=response.headers.get('content-type')||'';
+ if(type.includes('text/event-stream')){
+  const raw=await response.text();const data=raw.split(/\\r?\\n/).filter(x=>x.startsWith('data:')).map(x=>x.slice(5).trim()).join('\\n');
+  if(!data)throw new Error('MCP вернул пустой SSE-ответ');return JSON.parse(data);
+ }
+ const raw=await response.text();return raw?JSON.parse(raw):{};
+}
+async function rbConnectMcp(){
+ rbMcpEndpoint=rbEl('rbMcpUrl').value.trim();rbMcpToken=rbEl('rbMcpToken').value;
+ if(!/^https?:\\/\\//i.test(rbMcpEndpoint)){rbMcpStatus('Укажи корректный HTTP(S) MCP endpoint. Для публичной сети используй HTTPS.');return}
+ rbMcpSession=null;
+ try{
+  rbMcpStatus('MCP: initialize…');
+  const init=await rbMcpRequest('initialize',{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'ARSHony EmulatoVr',version:'1.0.0'}});
+  if(init.error)throw new Error(init.error.message||'initialize error');
+  const h={'Content-Type':'application/json','Accept':'application/json, text/event-stream'};if(rbMcpToken)h.Authorization='Bearer '+rbMcpToken;if(rbMcpSession)h['Mcp-Session-Id']=rbMcpSession;
+  const notify=await fetch(rbMcpEndpoint,{method:'POST',headers:h,body:JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})});if(!notify.ok)throw new Error('initialized HTTP '+notify.status);
+  rbMcpStatus('MCP: ищу инструменты…');
+  const result=await rbMcpRequest('tools/list',{});if(result.error)throw new Error(result.error.message||'tools/list error');
+  const tools=(result.result&&result.result.tools)||[];
+  rbEl('rbTools').textContent=tools.length?tools.map(t=>t.name+'\\n'+(t.description||'Без описания')+'\\nInput: '+JSON.stringify(t.inputSchema||{})).join('\\n\\n'):'Сервер подключён, но tools/list не вернул инструменты.';
+  rbMcpStatus('MCP: подключено · обнаружено инструментов: '+tools.length+' · команды автоматически не запускаются');
+ }catch(e){rbMcpSession=null;rbMcpStatus('MCP: ошибка · '+(e.message||String(e))+'\\nПроверь CORS, HTTPS, endpoint, авторизацию и поддержку Streamable HTTP.')}
+}
+function rbDisconnectMcp(){rbMcpSession=null;rbMcpEndpoint='';rbMcpToken='';if(rbEl('rbMcpToken'))rbEl('rbMcpToken').value='';if(rbEl('rbTools'))rbEl('rbTools').textContent='Список инструментов появится после подключения.';rbMcpStatus('MCP: локальные данные сессии сброшены. Для закрытия серверной сессии endpoint должен поддерживать DELETE.');}
+rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEventListener('click',rbConnectVnc);rbEl('rbVncDisconnect')?.addEventListener('click',rbDisconnectVnc);rbEl('rbMcpConnect')?.addEventListener('click',rbConnectMcp);rbEl('rbMcpDisconnect')?.addEventListener('click',rbDisconnectMcp);
 
 /* ---------- Старт ---------- */
 $('start').addEventListener('click',async()=>{
