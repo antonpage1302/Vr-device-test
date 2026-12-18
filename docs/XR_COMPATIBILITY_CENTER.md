@@ -25,7 +25,7 @@ The app must never silently switch into VR. The selected mode and destination mu
 
 ## 3. Data flow and safe interception model
 
-ARSHony OS is the main shell and session manager for every profile except the Steam Frame connection path. DroidDeck is reserved only for communicating with a real Steam Frame where its supported interface allows it; it is not the general backend for visionOS, Quest, or Ray-Ban. ARSHony should not hook arbitrary apps, read private process memory, inject code, or copy files into another runtime. Use documented APIs, user-granted permissions, and explicit adapters.
+ARSHony OS is the main shell and session manager. The Quest profile is intended to launch through Virtual Master; the Vision profile is intended to launch through iDroid; DroidDeck is reserved only for the Steam Frame connection path. These emulator apps are separate guest environments, not native ARSHony modules. ARSHony may manage launch and show a guest screen only through interfaces actually exposed by the emulator. ARSHony should not hook arbitrary apps, read private process memory, inject code, or copy files into another runtime. Use documented APIs, user-granted permissions, and explicit adapters.
 
 Proposed flow:
 
@@ -45,8 +45,8 @@ ARSHony Session Manager
     v
 Provider Adapter (only documented API)
     |-- Steam Frame adapter -> DroidDeck (only this route)
-    |-- ARSHony Vision-style shell/profile (our own UI and spatial environment)
-    |-- ARSHony Quest-style shell/profile (our own environment; not Quest OS)
+    |-- Vision profile -> iDroid guest (iOS only; visionOS support unverified/not provided)
+    |-- Quest profile -> Virtual Master guest (Android VM; Quest/Horizon OS support unverified/not provided)
     |-- ARSHony Ray-Ban camera UI (official camera SDK only, when supported)
 ```
 
@@ -64,23 +64,29 @@ DroidDeck is used only as the connection/transport layer for a real Steam Frame,
 
 Reference: [Valve Steam Frame](https://store.steampowered.com/hardware/steamframe).
 
-## 5. Vision-style shell in ARSHony (not actual visionOS)
+## 5. Vision profile via iDroid
 
-This profile is implemented as our own ARSHony spatial interface inspired by the interaction model of Apple Vision Pro. It is not an Apple visionOS emulator and does not boot Apple's operating system.
+The requested route is **ARSHony launcher -> iDroid -> guest display -> ARSHony session panel**, subject to iDroid's documented capabilities and an available screen-sharing/embedding interface.
 
-- Build windows, panels, spatial layout, pointer/hand interaction, and a flat preview directly in ARSHony.
-- iDroid may be investigated only as an optional tool if its exact project and documented APIs support a needed component. It is not assumed to provide visionOS.
-- Keep Apple-only frameworks and services out of the implementation unless an official compatible API is available.
-- Label this profile **ARSHony Vision-style environment**, not visionOS.
+Important compatibility boundary: the currently identified [tiann/iDroid project](https://github.com/tiann/iDroid) runs an iOS guest on compatible ARM64 Android devices. Its documentation does not establish visionOS or Apple Vision Pro emulation. Therefore:
+- ARSHony may provide a Vision Pro-inspired flat launcher/profile and start iDroid as an external guest only if Android permits the launch and iDroid exposes a supported integration path.
+- The guest should be labelled **iDroid / iOS**, not visionOS, unless a future verified version explicitly supports visionOS.
+- Do not claim visionOS spatial APIs, headset compositor, eye tracking, or hand tracking from iDroid.
+- If guest-screen embedding is unavailable, open iDroid as a separate app and show connection state in ARSHony rather than pretending to capture its private surface.
 
-## 6. Quest-style shell in ARSHony (not actual Horizon OS)
+The iDroid project lists substantial device requirements (ARM64, memory/storage requirements) and known GPU compatibility issues. Run its own compatibility check before offering Start. Reference: [iDroid releases and requirements](https://github.com/tiann/iDroid/releases).
 
-The Quest profile is an ARSHony-built environment: our own launcher, panels, scene viewer, and interaction model inspired by VR headsets. It does not boot or emulate Meta Horizon OS.
+## 6. Quest profile via Virtual Master
 
-- VM Master may be used only for a separately verified, supported guest environment or test task; it is not assumed to emulate a Quest headset.
-- Do not rely on an iPadOS/macOS virtual machine to provide Quest runtime, controllers, tracking, or compositor.
-- Keep the profile inside ARSHony and mark unsupported Quest-only services as unavailable.
-- Label it **ARSHony Quest-style environment**, not Meta Quest OS.
+The requested route is **ARSHony launcher -> Virtual Master -> Android guest -> guest app/screen**, subject to the launch and display interfaces Virtual Master actually exposes.
+
+Important compatibility boundary: [Virtual Master](https://play.google.com/store/apps/details?id=com.clone.android.dual.space) describes itself as an Android-on-Android virtual machine, with Android guest versions. Its public description does not establish Meta Horizon OS / Quest firmware emulation. Therefore:
+- ARSHony can offer a **Quest profile** that starts Virtual Master and configures the intended guest workflow.
+- The profile must say **Virtual Master / Android VM**; do not label the guest as Meta Quest OS.
+- Quest-specific compositor, controllers, tracking, system services, and OpenXR runtime are unavailable unless separately implemented and verified.
+- If Virtual Master does not expose a supported way to embed or stream its guest screen, launch it externally and show a status panel in ARSHony.
+
+Reference: [Virtual Master on Google Play](https://play.google.com/store/apps/details?id=com.clone.android.dual.space).
 
 ## 7. Ray-Ban Meta camera mode
 
@@ -137,10 +143,10 @@ This is a proposed ARSHony schema, not an existing DroidDeck API.
 - [ ] Add provider capability descriptors (supported / experimental / unavailable).
 - [ ] Add a permission and compatibility preflight.
 - [ ] Add session manager and diagnostics.
-- [ ] Build the ARSHony Vision-style spatial shell and flat launcher.
-- [ ] Build the ARSHony Quest-style shell and mark headset-only services unavailable.
+- [ ] Add flat launcher profile for Virtual Master and verify its supported guest launch/display controls.
+- [ ] Add flat launcher profile for iDroid and verify its device requirements and supported guest display controls.
+- [ ] Keep visionOS/Quest OS features marked unavailable unless the respective emulator actually provides them.
 - [ ] Confirm whether DroidDeck exposes a documented Steam Frame connection interface.
-- [ ] Identify the exact iDroid project only if a specific optional component needs it.
 - [ ] Investigate Meta DAT SDK support for the exact Ray-Ban model and region.
 - [ ] Add explicit recording indicator and consent flow.
 - [ ] Test disconnect, stop, permission revocation, frame pacing, and latency.
