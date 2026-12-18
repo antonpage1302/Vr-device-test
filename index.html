@@ -454,6 +454,11 @@ function trackMotion(){
 
 /* ---------- Меню приложений ---------- */
 let app='home',UI=[],appTick=null,calc=null,game=null,letterIdx=0;
+// Emulatori system profiles. Browser builds provide UI shells; native app runtimes need a host bridge.
+let emuSystem='quest',emuView='overview';
+const EMU_SYSTEMS={vision:{name:'Vision Pro OS',subtitle:'Пространственная оболочка в стиле visionOS',runtime:'iPadOS apps: runtime не подключён',bridge:'Совместимые iPad-приложения или удалённое устройство'},steam:{name:'Steam Frame OS',subtitle:'Игровая оболочка в стиле SteamOS',runtime:'Steam runtime: требуется DroidDeck / host',bridge:'DroidDeck Bridge и потоковая передача'},quest:{name:'Meta Quest OS',subtitle:'XR-оболочка в стиле Horizon OS',runtime:'Quest runtime: не эмулируется браузером',bridge:'OpenXR / совместимый Quest runtime'},android:{name:'Android Smartphone',subtitle:'Виртуальный экран обычного Android-смартфона',runtime:'Android runtime: требуется отдельный эмулятор',bridge:'Android VM / удалённое Android-устройство'}};
+function emuChoose(id){if(!EMU_SYSTEMS[id])return;emuSystem=id;emuView='details';buildUI()}
+function emuHome(){emuView='overview';buildUI()}
 const RECENT_APPS=[];function rememberApp(id){if(!id||id==='multitask'||id==='home')return;const i=RECENT_APPS.indexOf(id);if(i>=0)RECENT_APPS.splice(i,1);RECENT_APPS.unshift(id);RECENT_APPS.length=Math.min(RECENT_APPS.length,8)}
 const APP_NAMES={therag:'The Rag',settings:'Настройки',multitask:'Многозадачность'};const appName=id=>APP_NAMES[id]||STORE.find(x=>x.id===id)?.name||({letters:'Буквы',world:'AR мир',game:'Игра',calc:'Калькулятор',assistant:'AI Assistant',store:'Магазин',tasks:'Диспетчер',sysmon:'Система',life:'Жизнь'}[id]||id);
 let winT=0,appTransition=null,menuVisible=true,assistantWindowVisible=true;
@@ -521,7 +526,7 @@ function buildUI(){
   UI=[];
   if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]]]
+      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]]
         .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
       const rows=list.length>5?2:1,per=Math.ceil(list.length/rows);
       list.forEach((a,i)=>{const row=i/per|0,n=Math.min(per,list.length-row*per),ci=i-row*per;
@@ -568,6 +573,28 @@ function buildUI(){
       const col='÷×−+'.includes(k)?[255,150,40]:k==='='?[45,195,115]:'C±%⌫'.includes(k)?[120,125,140]:[60,70,95];
       UI.push(mk('k'+ri+ci,k,M_KEY,col,2.2,(ci-1.5)*.2,.36-ri*.2,{hr:.1,w:.17,fs:.085,gap:280,still:true,act:()=>calcPress(k)}));
     }));
+  }
+  if(app==='emulatori'){
+    UI.push(mk('emu_title','Emulatori · System Manager',M_KTEXT,[90,170,245],2.2,0,.88,{hr:0,still:true,w:1.3,fs:.075}));
+    if(emuView==='overview'){
+      UI.push(mk('emu_intro','Выбери виртуальную платформу',M_NOTE,[130,155,190],2.2,0,.66,{hr:0,still:true,w:1.2,fs:.055}));
+      const ids=['vision','steam','quest','android'];
+      ids.forEach((id,i)=>{const u=.42-(i%2)*.48,r=i<2?-.28:.28;const s=EMU_SYSTEMS[id];UI.push(mk('emu_'+id,s.name,M_CARD,[90,150+i*18,235],2.2,r,u,{hr:.18,w:.86,fs:.06,act:()=>emuChoose(id)}));});
+      UI.push(mk('emu_note','Оболочки работают внутри ARSHony. Для запуска чужих приложений нужны отдельные совместимые runtimes.',M_NOTE,[110,130,160],2.2,0,-.72,{hr:0,still:true,w:1.3,fs:.045}));
+    }else{
+      const s=EMU_SYSTEMS[emuSystem]||EMU_SYSTEMS.quest;
+      UI.push(mk('emu_name',s.name,M_CARD,[75,125,205],2.2,0,.62,{hr:0,still:true,w:.9,fs:.07}));
+      UI.push(mk('emu_sub',s.subtitle,M_NOTE,[130,155,190],2.2,0,.39,{hr:0,still:true,w:1.2,fs:.05}));
+      UI.push(mk('emu_runtime',()=> 'Статус: '+s.runtime,M_NOTE,[255,190,100],2.2,0,.14,{hr:0,still:true,w:1.25,fs:.048}));
+      UI.push(mk('emu_bridge',()=> 'Подключение: '+s.bridge,M_NOTE,[100,190,175],2.2,0,-.08,{hr:0,still:true,w:1.25,fs:.048}));
+      UI.push(mk('emu_shell','Открыть оболочку-превью',M_WIDE,[70,155,245],2.2,0,-.38,{hr:.16,w:.55,fs:.052,act:()=>{emuView='preview';buildUI()}}));
+      UI.push(mk('emu_back','К списку систем',M_WIDE,[120,130,160],2.2,0,-.62,{hr:.16,w:.42,fs:.052,act:emuHome}));
+    }
+    if(emuView==='preview'){
+      UI.push(mk('emu_preview','Предпросмотр оболочки',M_PANEL,[75,100,155],2.2,0,.24,{hr:0,still:true,w:.84,fs:.06}));
+      UI.push(mk('emu_preview_info',EMU_SYSTEMS[emuSystem].name+' · интерфейсный макет, не оригинальная ОС',M_NOTE,[150,170,200],2.2,0,-.02,{hr:0,still:true,w:1.25,fs:.047}));
+      UI.push(mk('emu_preview_back','Назад',M_WIDE,[120,130,160],2.2,0,-.34,{hr:.16,w:.42,fs:.052,act:()=>{emuView='details';buildUI()}}));
+    }
   }
   if(app==='store'){
     if(storeRegionBlocked())UI.push(mk('st_block','Магазин недоступен в этом регионе',M_PANEL,[255,100,115],2.2,0,.35,{hr:0,still:true,w:.84,fs:.06}));
@@ -694,7 +721,7 @@ function setApp(id,animated=false){
   ,store:{type:'store',color:[255,95,125]}
   ,tasks:{type:'tasks',color:[60,200,160]}
   ,sysmon:{type:'sysmon',color:[230,90,170]}
-  ,life:{type:'life',color:[90,220,120]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]}
+  ,life:{type:'life',color:[90,220,120]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]}
   }[id]||(STORE.find(x=>x.id===id)?{type:id,color:STORE.find(x=>x.id===id).col}:{type:'home',color:[100,130,180]});
   appTransition={
     target:id,from:app,phase:'zoom',start:performance.now(),duration:360,
