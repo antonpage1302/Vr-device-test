@@ -10,7 +10,7 @@ After the user selects a profile, ARSHony checks prerequisites, shows the planne
 
 ## 2. Flat launch screen
 
-Suggested screen:
+The launcher has a **Boot profile** selector, not a VR-first screen. It configures the requested guest environment while the phone remains in normal flat mode. Suggested screen:
 
 - Target profile: Steam Frame / SteamVR via DroidDeck / visionOS concept / Meta Quest / Ray-Ban camera.
 - Session mode: **Flat (default)** / Cardboard preview / External XR device.
@@ -64,29 +64,31 @@ DroidDeck is used only as the connection/transport layer for a real Steam Frame,
 
 Reference: [Valve Steam Frame](https://store.steampowered.com/hardware/steamframe).
 
-## 5. Vision profile via iDroid
+## 5. iPadOS guest via iDroid, presented in a Vision-style workspace
 
-The requested route is **ARSHony launcher -> iDroid -> guest display -> ARSHony session panel**, subject to iDroid's documented capabilities and an available screen-sharing/embedding interface.
+The intended route is **ARSHony flat launcher -> iDroid -> iPadOS/iPad guest -> app windows presented in an ARSHony spatial workspace**. The user wants iPad-style apps arranged like floating Vision Pro windows. The visual workspace belongs to ARSHony; it is not the actual visionOS compositor.
 
-Important compatibility boundary: the currently identified [tiann/iDroid project](https://github.com/tiann/iDroid) runs an iOS guest on compatible ARM64 Android devices. Its documentation does not establish visionOS or Apple Vision Pro emulation. Therefore:
-- ARSHony may provide a Vision Pro-inspired flat launcher/profile and start iDroid as an external guest only if Android permits the launch and iDroid exposes a supported integration path.
-- The guest should be labelled **iDroid / iOS**, not visionOS, unless a future verified version explicitly supports visionOS.
-- Do not claim visionOS spatial APIs, headset compositor, eye tracking, or hand tracking from iDroid.
-- If guest-screen embedding is unavailable, open iDroid as a separate app and show connection state in ARSHony rather than pretending to capture its private surface.
+- Select an iPad device/firmware profile only if the installed iDroid release explicitly provides it. iDroid's public project describes running Apple OS user space on Android and installing compatible unencrypted app packages; device profiles and app compatibility are release-specific.
+- ARSHony should start iDroid only through a supported Android app-launch route. To show the guest inside ARSHony, iDroid must expose a supported display/stream API. If it does not, launch iDroid as a separate app and keep ARSHony's session controls in its own panel; do not capture private app surfaces.
+- Use an iPad-like flat window layout: resizable app panels, focus, minimize/restore, and a shared spatial-style desktop. This is an ARSHony presentation layer around the guest display, not a claim that iPadOS itself has visionOS spatial APIs.
+- Do not label the guest as visionOS or claim Apple Vision Pro eye tracking, hand tracking, or compositor services.
 
-The iDroid project lists substantial device requirements (ARM64, memory/storage requirements) and known GPU compatibility issues. Run its own compatibility check before offering Start. Reference: [iDroid releases and requirements](https://github.com/tiann/iDroid/releases).
+Compatibility note: iDroid's requirements are substantial and GPU/device support is selective. Its current README describes an ARM64 Android host, supported kernel/CPU features, memory and storage requirements, and supported GPU checks. Run the installed build's own compatibility test before enabling Start. References: [iDroid project](https://github.com/tiann/iDroid), [iDroid releases](https://github.com/tiann/iDroid/releases).
 
-## 6. Quest profile via Virtual Master
+## 6. Horizon OS guest boot profile via Virtual Master
 
-The requested route is **ARSHony launcher -> Virtual Master -> Android guest -> guest app/screen**, subject to the launch and display interfaces Virtual Master actually exposes.
+The intended route is **ARSHony flat launcher -> Virtual Master -> Horizon OS guest boot -> Horizon-style app environment**. The user specifically wants a full guest-system boot, not merely launching ordinary Android apps inside a cloned phone.
 
-Important compatibility boundary: [Virtual Master](https://play.google.com/store/apps/details?id=com.clone.android.dual.space) describes itself as an Android-on-Android virtual machine, with Android guest versions. Its public description does not establish Meta Horizon OS / Quest firmware emulation. Therefore:
-- ARSHony can offer a **Quest profile** that starts Virtual Master and configures the intended guest workflow.
-- The profile must say **Virtual Master / Android VM**; do not label the guest as Meta Quest OS.
-- Quest-specific compositor, controllers, tracking, system services, and OpenXR runtime are unavailable unless separately implemented and verified.
-- If Virtual Master does not expose a supported way to embed or stream its guest screen, launch it externally and show a status panel in ARSHony.
+Important implementation boundary: Virtual Master's public product information currently lists its own Android guest images (Android 4.2.2 through 12.1.0) and does not document importing or booting a Meta Horizon OS image. Horizon OS is based on AOSP, but it also includes Meta-specific services, spatial window management, compositor, input, and device integrations. An ordinary Android guest is not automatically a Horizon OS guest.
 
-Reference: [Virtual Master on Google Play](https://play.google.com/store/apps/details?id=com.clone.android.dual.space).
+Therefore:
+- Keep **Horizon OS / Virtual Master** as the requested target profile in ARSHony's flat launcher.
+- Before marking it runnable, verify that the exact Virtual Master version supports a compatible custom guest image / boot method. If it only supports its built-in Android versions, show **Not supported by this VM build** and do not fake a Horizon OS boot.
+- If Virtual Master cannot boot the required guest image, a separate compatible VM backend or a purpose-built Horizon OS-compatible environment would be required. Do not silently substitute stock Android and call it Horizon OS.
+- Even if the Horizon OS guest boots, Quest-specific hardware services (head tracking, controllers, compositor, passthrough, store/account services) must be individually tested. A phone VM cannot be assumed to reproduce Quest hardware.
+- If guest display capture/embedding is unavailable, launch the VM externally and keep the ARSHony controls in the flat launcher.
+
+References: [Virtual Master supported guest systems](https://www.virtualmaster.app/), [Meta Horizon OS architecture](https://developers.meta.com/vr/essentials/quick-start/).
 
 ## 7. Ray-Ban Meta camera mode
 
@@ -143,9 +145,10 @@ This is a proposed ARSHony schema, not an existing DroidDeck API.
 - [ ] Add provider capability descriptors (supported / experimental / unavailable).
 - [ ] Add a permission and compatibility preflight.
 - [ ] Add session manager and diagnostics.
-- [ ] Add flat launcher profile for Virtual Master and verify its supported guest launch/display controls.
-- [ ] Add flat launcher profile for iDroid and verify its device requirements and supported guest display controls.
-- [ ] Keep visionOS/Quest OS features marked unavailable unless the respective emulator actually provides them.
+- [ ] Add flat launcher profile for Virtual Master with a Horizon OS guest boot capability check; do not substitute stock Android.
+- [ ] Add flat launcher profile for iDroid with an iPadOS/iPad guest profile check and guest-display integration check.
+- [ ] Build ARSHony's Vision-style floating-window presentation layer around a supported iDroid guest display.
+- [ ] Keep Quest-specific hardware services and actual visionOS features marked unavailable unless the guest/runtime provides them.
 - [ ] Confirm whether DroidDeck exposes a documented Steam Frame connection interface.
 - [ ] Investigate Meta DAT SDK support for the exact Ray-Ban model and region.
 - [ ] Add explicit recording indicator and consent flow.
