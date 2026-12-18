@@ -15,7 +15,7 @@
 
 ## 🥽 XR Compatibility Center (план)
 
-Плоское меню запуска и архитектура профилей Steam Frame, visionOS-концепта, Meta Quest, Ray-Ban и DroidDeck описаны в [docs/XR_COMPATIBILITY_CENTER.md](docs/XR_COMPATIBILITY_CENTER.md). Это план интеграции: эмуляция Steam Frame/visionOS/Quest и перехват произвольных приложений не реализованы.
+Плоское меню запуска и архитектура профилей Steam Frame (DroidDeck), iDroid (iOS guest), Virtual Master (Android guest) и Ray-Ban описаны в [docs/XR_COMPATIBILITY_CENTER.md](docs/XR_COMPATIBILITY_CENTER.md). Это план интеграции: iDroid не подтверждён как visionOS-эмулятор, а Virtual Master — как Quest/Horizon OS-эмулятор.
 
 ## 🥽 SteamVR + Cardboard (экспериментально)
 
