@@ -8,9 +8,31 @@ XR Compatibility Center is a **flat-mode launcher and diagnostics panel**. It le
 
 After the user selects a profile, ARSHony checks prerequisites, shows the planned connection route, and only then offers **Start**. If a required runtime or device is missing, show an unavailable state rather than pretending that interception is working.
 
+## 1.1. Native ARSHony OS environment
+
+ARSHony OS is also its own operating environment. It is not just a launcher for external guest systems. The native environment is the default destination after the flat startup screen:
+
+- **Flat startup menu -> Open ARSHony OS -> Native ARSHony desktop/home environment.**
+- The native environment contains its own app launcher, file manager, settings, multitool/utility center, and session manager.
+- Virtualized profiles (Virtual Master/Horizon OS target and iDroid/iPadOS target) are optional separate sessions launched from the native environment.
+- Steam Frame remains a separate external-device route through DroidDeck; Ray-Ban camera tools remain native ARSHony features.
+
+### Shared folder / common workspace
+
+Provide an ARSHony-managed shared workspace for moving user-selected files between the native ARSHony environment and guest systems, where each guest runtime supports a documented file-sharing mechanism.
+
+- The shared workspace is a logical folder managed by ARSHony, not unrestricted access to Android's private app directories.
+- Use Android's Storage Access Framework or another user-approved document provider for host-side file selection.
+- For each guest, implement a separate file-sharing adapter using that guest runtime's documented shared-folder/import/export feature.
+- If a guest has no supported shared-folder API, offer explicit import/export through the system file picker instead of claiming live shared-folder access.
+- Show clear read/write permissions and which guest can access the selected files.
+- Never expose private app data, credentials, or unrelated files to a guest VM.
+
+The multitool center can include file transfer, archive inspection, session status, resource monitoring, logs, and compatibility checks. Each tool must operate through documented OS APIs and user-granted permissions.
+
 ## 2. Flat launch screen
 
-The launcher has a **Boot profile** selector, not a VR-first screen. It configures the requested guest environment while the phone remains in normal flat mode. Suggested screen:
+The launcher has a **Boot profile** selector, not a VR-first screen. It configures the requested guest environment while the phone remains in normal flat mode. The first/default action is **Open ARSHony OS**; guest VM profiles are secondary actions inside the native shell. Suggested screen:
 
 - Target profile: Steam Frame / SteamVR via DroidDeck / visionOS concept / Meta Quest / Ray-Ban camera.
 - Session mode: **Flat (default)** / Cardboard preview / External XR device.
@@ -145,6 +167,8 @@ This is a proposed ARSHony schema, not an existing DroidDeck API.
 - [ ] Add provider capability descriptors (supported / experimental / unavailable).
 - [ ] Add a permission and compatibility preflight.
 - [ ] Add session manager and diagnostics.
+- [ ] Implement the native ARSHony OS desktop/home environment and multitool center.
+- [ ] Implement an ARSHony-managed shared workspace with explicit import/export adapters for each supported guest.
 - [ ] Add flat launcher profile for Virtual Master with a Horizon OS guest boot capability check; do not substitute stock Android.
 - [ ] Add flat launcher profile for iDroid with an iPadOS/iPad guest profile check and guest-display integration check.
 - [ ] Build ARSHony's Vision-style floating-window presentation layer around a supported iDroid guest display.
