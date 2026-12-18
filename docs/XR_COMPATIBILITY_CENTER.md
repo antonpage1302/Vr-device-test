@@ -25,7 +25,7 @@ The app must never silently switch into VR. The selected mode and destination mu
 
 ## 3. Data flow and safe interception model
 
-ARSHony should not try to hook arbitrary apps, read private process memory, inject code, or copy files into another runtime. Use documented APIs, user-granted permissions, and explicit adapters.
+ARSHony OS is the main shell and session manager for every profile except the Steam Frame connection path. DroidDeck is reserved only for communicating with a real Steam Frame where its supported interface allows it; it is not the general backend for visionOS, Quest, or Ray-Ban. ARSHony should not hook arbitrary apps, read private process memory, inject code, or copy files into another runtime. Use documented APIs, user-granted permissions, and explicit adapters.
 
 Proposed flow:
 
@@ -44,53 +44,43 @@ ARSHony Session Manager
     |
     v
 Provider Adapter (only documented API)
-    |-- DroidDeck bridge (future; API must be confirmed)
-    |-- Meta Wearables DAT SDK (supported glasses only)
-    |-- Meta Quest OpenXR app/runtime (actual Quest-compatible environment)
-    |-- visionOS app / supported remote display path
-    |-- Steam Frame connection path (actual headset)
+    |-- Steam Frame adapter -> DroidDeck (only this route)
+    |-- ARSHony Vision-style shell/profile (our own UI and spatial environment)
+    |-- ARSHony Quest-style shell/profile (our own environment; not Quest OS)
+    |-- ARSHony Ray-Ban camera UI (official camera SDK only, when supported)
 ```
 
 "Intercept" in this project means receiving frames or tracking data through a permitted camera/API/stream interface. It does **not** mean intercepting encrypted traffic, bypassing platform protections, capturing another app's private surface, or taking control of a headset OS.
 
-## 4. Steam Frame
+## 4. Steam Frame + DroidDeck (the only DroidDeck route)
 
-Steam Frame is a standalone SteamOS-based headset with its own ARM64 hardware and inside-out tracking. It is not a phone-side emulator profile.
+DroidDeck is used only as the connection/transport layer for a real Steam Frame, if the installed DroidDeck version exposes a supported way to connect to that headset. It is not the runtime for the other ARSHony profiles.
 
-Supported design direction:
-- Detect or manually select a real Steam Frame device.
-- Connect only through a documented streaming, pairing, or developer interface when available.
-- Treat Steam Frame's own tracking and display pipeline as authoritative.
-- ARSHony may provide a companion dashboard or content endpoint if the official interface permits it.
-- Keep a separate "SteamVR via DroidDeck + Cardboard" profile. Do not label it Steam Frame emulation.
-
-Do not claim Steam Frame emulation or driver-level integration until an official interface is identified and tested.
+- ARSHony owns the flat launcher, profile selection, session state, and its own UI.
+- When Steam Frame is selected, ARSHony hands off or receives only the data that the documented DroidDeck/Steam Frame interface supports.
+- Treat the headset's own tracking, compositor, and display pipeline as authoritative.
+- Do not assume DroidDeck can emulate Steam Frame or that a generic Cardboard driver is a Steam Frame interface.
+- If no documented interface is available, show the profile as Planned/Unavailable rather than claiming it is connected.
 
 Reference: [Valve Steam Frame](https://store.steampowered.com/hardware/steamframe).
 
-## 5. visionOS / Apple Vision Pro and iDroid
+## 5. Vision-style shell in ARSHony (not actual visionOS)
 
-This profile is a **compatibility concept**, not a claim that iDroid can run visionOS.
+This profile is implemented as our own ARSHony spatial interface inspired by the interaction model of Apple Vision Pro. It is not an Apple visionOS emulator and does not boot Apple's operating system.
 
-Before implementing an iDroid adapter, verify the exact iDroid project, supported host OS, guest OS, virtualization method, and documented input/output APIs. The name "iDroid" alone is not enough to establish that it can boot macOS, iPadOS, or visionOS.
+- Build windows, panels, spatial layout, pointer/hand interaction, and a flat preview directly in ARSHony.
+- iDroid may be investigated only as an optional tool if its exact project and documented APIs support a needed component. It is not assumed to provide visionOS.
+- Keep Apple-only frameworks and services out of the implementation unless an official compatible API is available.
+- Label this profile **ARSHony Vision-style environment**, not visionOS.
 
-Possible safe integration paths:
-- A native visionOS companion app built with Apple's supported development tools.
-- A supported remote-display or streaming session, if the target device and app expose one.
-- A flat preview inside ARSHony that displays ARSHony's own content.
+## 6. Quest-style shell in ARSHony (not actual Horizon OS)
 
-Do not promise that a macOS/iPadOS virtual machine can become an Apple Vision Pro emulator. visionOS is a distinct platform and requires compatible runtime capabilities and hardware APIs.
+The Quest profile is an ARSHony-built environment: our own launcher, panels, scene viewer, and interaction model inspired by VR headsets. It does not boot or emulate Meta Horizon OS.
 
-## 6. Meta Quest and VM Master
-
-Meta Quest uses Meta's Android-based Horizon OS platform and Quest-specific runtime services. A generic VM named VM Master, or an iPadOS/macOS guest, does not automatically provide a Quest runtime.
-
-Implementation options:
-1. **Real Quest device:** build or connect an app using the supported Meta Quest / OpenXR development path.
-2. **Android test environment:** use a documented Android-compatible test setup for app UI and non-headset logic only. Mark headset services, tracking, controllers, and compositor as unavailable unless actually provided.
-3. **ARSHony flat preview:** show the app or scene in a normal 2D window without claiming Quest OS emulation.
-
-Do not launch a Quest system image inside a macOS/iPadOS VM unless the virtualization vendor explicitly documents support for that guest and the required Quest runtime. Do not bypass platform checks or copy proprietary OS components.
+- VM Master may be used only for a separately verified, supported guest environment or test task; it is not assumed to emulate a Quest headset.
+- Do not rely on an iPadOS/macOS virtual machine to provide Quest runtime, controllers, tracking, or compositor.
+- Keep the profile inside ARSHony and mark unsupported Quest-only services as unavailable.
+- Label it **ARSHony Quest-style environment**, not Meta Quest OS.
 
 ## 7. Ray-Ban Meta camera mode
 
@@ -106,13 +96,13 @@ Potential implementation:
 
 Reference: [Meta Wearables developer FAQ](https://developers.meta.com/wearables/faq/).
 
-## 8. DroidDeck bridge
+## 8. DroidDeck is reserved for Steam Frame
 
-Keep DroidDeck as its own provider profile. The current SteamVR/Cardboard guide describes a planned Tracking Bridge, not a finished bridge.
+DroidDeck is not a shared backend for all profiles. It is used only for the Steam Frame connection route. The ARSHony Vision-style, Quest-style, and Ray-Ban camera profiles are owned by the ARSHony shell.
 
-Before sending frames or poses:
-- Confirm the installed DroidDeck version exposes a documented input/stream/driver interface.
-- Define a versioned message format and transport.
+Before sending frames or poses to/from a real Steam Frame:
+- Confirm the installed DroidDeck version exposes a documented Steam Frame connection/stream interface.
+- Define a versioned message format and transport only if that interface permits it.
 - Add timestamps, coordinate-system metadata, confidence, and tracking state.
 - Validate frame pacing, latency, and recovery after disconnect.
 - Do not write to private runtime folders or replace GPU/system libraries.
@@ -147,9 +137,10 @@ This is a proposed ARSHony schema, not an existing DroidDeck API.
 - [ ] Add provider capability descriptors (supported / experimental / unavailable).
 - [ ] Add a permission and compatibility preflight.
 - [ ] Add session manager and diagnostics.
-- [ ] Confirm DroidDeck's public bridge interface before implementing its adapter.
-- [ ] Identify the exact iDroid project and verify its documented capabilities.
-- [ ] Build a real-device Meta Quest/OpenXR test path.
+- [ ] Build the ARSHony Vision-style spatial shell and flat launcher.
+- [ ] Build the ARSHony Quest-style shell and mark headset-only services unavailable.
+- [ ] Confirm whether DroidDeck exposes a documented Steam Frame connection interface.
+- [ ] Identify the exact iDroid project only if a specific optional component needs it.
 - [ ] Investigate Meta DAT SDK support for the exact Ray-Ban model and region.
 - [ ] Add explicit recording indicator and consent flow.
 - [ ] Test disconnect, stop, permission revocation, frame pacing, and latency.
