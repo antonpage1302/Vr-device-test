@@ -13,6 +13,10 @@
 * Оптика Cardboard & 90 FPS: Стерео-рендер на два глаза с регулировкой межзрачкового расстояния (IPD) и аппаратным шейдером дисторсии («бочки») под двояковыпуклые линзы.
 * Встроенные 3D-приложения: Плавающее окно «AR Камера» для съёмки смешанной реальности.
 
+## 🥽 XR Compatibility Center (план)
+
+Плоское меню запуска и архитектура профилей Steam Frame, visionOS-концепта, Meta Quest, Ray-Ban и DroidDeck описаны в [docs/XR_COMPATIBILITY_CENTER.md](docs/XR_COMPATIBILITY_CENTER.md). Это план интеграции: эмуляция Steam Frame/visionOS/Quest и перехват произвольных приложений не реализованы.
+
 ## 🥽 SteamVR + Cardboard (экспериментально)
 
 Инструкция по подключению DroidDeck, проверке совместимости устройства, настройке Cardboard и плану будущего моста MediaPipe/6DoF: [docs/STEAMVR_CARDBOARD_SETUP.md](docs/STEAMVR_CARDBOARD_SETUP.md). Важно: передача MediaPipe и полноценной 6DoF-позы из ARSHony в DroidDeck пока не реализована.
