@@ -8,6 +8,37 @@ XR Compatibility Center is a **flat-mode launcher and diagnostics panel**. It le
 
 After the user selects a profile, ARSHony checks prerequisites, shows the planned connection route, and only then offers **Start**. If a required runtime or device is missing, show an unavailable state rather than pretending that interception is working.
 
+## 1.2. Unified XR Game Hub
+
+ARSHony OS includes one unified game and app discovery center for supported XR ecosystems. Its purpose is to bring catalog entries from multiple platforms into one searchable library, while preserving each title's original platform, ownership, launch requirements, and compatibility status.
+
+### Catalog sources
+
+- **Meta Quest:** show titles from sources and account integrations that Meta officially permits. Do not scrape private endpoints or bypass store authentication.
+- **Steam / Steam Frame:** discover Steam library titles through supported Steam account/library interfaces. Mark which titles are confirmed compatible with the user's Steam Frame connection and runtime.
+- **ARSHony Native:** show games installed or published for the native ARSHony environment.
+- **iDroid / iPadOS:** optionally list compatible apps where the guest runtime and app licensing permit it. Do not imply that iPad apps are Quest or Steam games.
+
+### One library, separate launch routes
+
+Each catalog item should have a normalized record with title, artwork, source platform, app/game type, ownership or install state (when available), compatibility status, required runtime, and a launch action. Keep platform-specific IDs and store links so that aggregation does not merge unrelated editions of the same title.
+
+Selecting a title opens its details page and routes launch to the appropriate supported environment:
+- Quest title -> compatible Quest device/runtime route.
+- Steam title -> Steam / Steam Frame route, using DroidDeck only for its documented Steam Frame connection role.
+- Native title -> ARSHony native app runtime.
+- iDroid title -> iDroid guest, only if supported by that guest.
+
+The hub must distinguish **Available**, **Installed**, **Owned**, **Compatible**, **Requires device**, and **Unsupported / unverified**. These are separate facts; never infer ownership or compatibility merely because a title appears in search results.
+
+### Search and recommendation behavior
+
+Provide one search field, filters by platform/type/compatibility, favorites, recently launched titles, and a cross-platform details view. De-duplicate only when the same product identity is verified; otherwise show separate platform editions. If a catalog source is disconnected or unavailable, explain that its results may be incomplete.
+
+### Platform and legal boundaries
+
+Use official APIs, user-authorized account connections, public store pages, and documented device protocols. Do not collect passwords, scrape authenticated private APIs, copy protected game files, bypass DRM, or launch titles without the required license and platform authorization. The hub is a discovery and routing layer; it does not make a game cross-platform or emulate a console/headset by itself.
+
 ## 1.1. Native ARSHony OS environment
 
 ARSHony OS is also its own operating environment. It is not just a launcher for external guest systems. The native environment is the default destination after the flat startup screen:
