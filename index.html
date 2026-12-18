@@ -456,11 +456,16 @@ function trackMotion(){
 let app='home',UI=[],appTick=null,calc=null,game=null,letterIdx=0;
 // Emulatori system profiles. Browser builds provide UI shells; native app runtimes need a host bridge.
 let emuSystem='quest',emuView='overview';
+// EmulatoVr — отдельный центр инструкций и профилей подключения.
+let evrSystem='quest',evrView='home';
+const EVR_SYSTEMS={vision:{name:'Vision Pro / iPadOS',setup:'Подготовь совместимое iPadOS-приложение или отдельное устройство. В браузерной оболочке ARSHony можно показать интерфейс, но это не запускает бинарные приложения visionOS.',connect:'Открой iDroid на поддерживаемом устройстве/хосте, включи доступный режим удалённого экрана и укажи адрес хоста в настройках моста. Подтверди подключение на обоих устройствах.',config:'Проверь ориентацию экрана, масштаб окна, ввод касанием/указателем и разрешение. Не вводи Apple ID или пароли в сторонние демонстрационные окна.',status:'Нужен отдельный совместимый iPadOS runtime или удалённое устройство; нативный visionOS runtime не встроен.'},steam:{name:'Steam Frame / DroidDeck',setup:'Установи и запусти DroidDeck на поддерживаемом хосте. Проверь, что Steam и нужная игра запускаются на самом хосте до подключения VR-клиента.',connect:'Открой DroidDeck Connector на хосте, включи только поддерживаемый режим потоковой передачи, затем подключи ARSHony как клиент по адресу/коду, который показывает сам хост. Подтверди сопряжение.',config:'Выбери профиль контроллера, разрешение и частоту кадров в пределах возможностей хоста и сети. Сначала проверь обычный экран, затем VR-режим и центрирование.',status:'DroidDeck — внешний мост; Steam Frame runtime и драйверы должны быть доступны на совместимом хосте.'},quest:{name:'Meta Quest / Horizon OS',setup:'Используй поддерживаемый Android-хост и заранее установи Virtual Master, если он требуется выбранным маршрутом. Проверь, что приложение запускается отдельно от ARSHony.',connect:'В Virtual Master создай или запусти виртуальную Android-среду. Для связи с ARSHony используй только явно предоставленный приложением способ экспорта экрана/ссылку/локальное подключение. Не считай это запуском настоящей Horizon OS.',config:'Настрой разрешение виртуального экрана, ориентацию, масштаб и способ ввода. Проверь передачу изображения и управление отдельно. Для настоящих Quest-приложений нужен совместимый Quest runtime и устройство Quest.',status:'Профиль показывает маршрут Android/Quest-подобной оболочки; полноценная эмуляция Horizon OS в браузере отсутствует.'},android:{name:'Android Smartphone',setup:'Выбери Android-устройство или отдельную Android VM. Установи нужные приложения в самой Android-среде и проверь их запуск напрямую.',connect:'Запусти доступный на хосте режим удалённого экрана или локальный мост. В EmulatoVr укажи адрес/код, выданный хостом, и подтверди соединение на хосте.',config:'Настрой разрешение, ориентацию, масштаб, клавиатуру и указатель. Не выдавай неизвестным приложениям лишние разрешения.',status:'Нужна отдельная Android VM или удалённое Android-устройство; встроенного Android-ядра в ARSHony нет.'}};
+function evrOpen(id,view){if(id&&EVR_SYSTEMS[id])evrSystem=id;evrView=view||'details';buildUI()}
+function evrHome(){evrView='home';buildUI()}
 const EMU_SYSTEMS={vision:{name:'Vision Pro OS',subtitle:'Пространственная оболочка в стиле visionOS',runtime:'iPadOS apps: runtime не подключён',bridge:'Совместимые iPad-приложения или удалённое устройство'},steam:{name:'Steam Frame OS',subtitle:'Игровая оболочка в стиле SteamOS',runtime:'Steam runtime: требуется DroidDeck / host',bridge:'DroidDeck Bridge и потоковая передача'},quest:{name:'Meta Quest OS',subtitle:'XR-оболочка в стиле Horizon OS',runtime:'Quest runtime: не эмулируется браузером',bridge:'OpenXR / совместимый Quest runtime'},android:{name:'Android Smartphone',subtitle:'Виртуальный экран обычного Android-смартфона',runtime:'Android runtime: требуется отдельный эмулятор',bridge:'Android VM / удалённое Android-устройство'}};
 function emuChoose(id){if(!EMU_SYSTEMS[id])return;emuSystem=id;emuView='details';buildUI()}
 function emuHome(){emuView='overview';buildUI()}
 const RECENT_APPS=[];function rememberApp(id){if(!id||id==='multitask'||id==='home')return;const i=RECENT_APPS.indexOf(id);if(i>=0)RECENT_APPS.splice(i,1);RECENT_APPS.unshift(id);RECENT_APPS.length=Math.min(RECENT_APPS.length,8)}
-const APP_NAMES={therag:'The Rag',settings:'Настройки',multitask:'Многозадачность'};const appName=id=>APP_NAMES[id]||STORE.find(x=>x.id===id)?.name||({letters:'Буквы',world:'AR мир',game:'Игра',calc:'Калькулятор',assistant:'AI Assistant',store:'Магазин',tasks:'Диспетчер',sysmon:'Система',life:'Жизнь'}[id]||id);
+const APP_NAMES={therag:'The Rag',settings:'Настройки',multitask:'Многозадачность',emulatovr:'EmulatoVr'};const appName=id=>APP_NAMES[id]||STORE.find(x=>x.id===id)?.name||({letters:'Буквы',world:'AR мир',game:'Игра',calc:'Калькулятор',assistant:'AI Assistant',store:'Магазин',tasks:'Диспетчер',sysmon:'Система',life:'Жизнь'}[id]||id);
 let winT=0,appTransition=null,menuVisible=true,assistantWindowVisible=true;
 let assistantMessages=[{role:'system',text:'AR OS AI готов. Подключи совместимый AI endpoint, чтобы начать диалог.'}];
 let aiEndpoint='',aiModel='gpt-4o-mini',aiToken='',aiBusy=false;
@@ -526,7 +531,7 @@ function buildUI(){
   UI=[];
   if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]]
+      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]]
         .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
       const rows=list.length>5?2:1,per=Math.ceil(list.length/rows);
       list.forEach((a,i)=>{const row=i/per|0,n=Math.min(per,list.length-row*per),ci=i-row*per;
@@ -573,6 +578,34 @@ function buildUI(){
       const col='÷×−+'.includes(k)?[255,150,40]:k==='='?[45,195,115]:'C±%⌫'.includes(k)?[120,125,140]:[60,70,95];
       UI.push(mk('k'+ri+ci,k,M_KEY,col,2.2,(ci-1.5)*.2,.36-ri*.2,{hr:.1,w:.17,fs:.085,gap:280,still:true,act:()=>calcPress(k)}));
     }));
+  }
+  if(app==='emulatovr'){
+    UI.push(mk('evr_title','EmulatoVr · Центр подключения',M_KTEXT,[145,125,255],2.2,0,.9,{hr:0,still:true,w:1.3,fs:.075}));
+    if(evrView==='home'){
+      UI.push(mk('evr_intro','Выбери платформу или открой руководство',M_NOTE,[135,155,190],2.2,0,.66,{hr:0,still:true,w:1.3,fs:.05}));
+      const ids=['quest','vision','steam','android'];
+      ids.forEach((id,i)=>{const u=.43-(i%2)*.45,r=i<2?-.28:.28;const p=EVR_SYSTEMS[id];UI.push(mk('evr_'+id,p.name,M_CARD,[105,120+i*22,245],2.2,r,u,{hr:.17,w:.86,fs:.052,act:()=>evrOpen(id,'details')}));});
+      UI.push(mk('evr_setup','Инструкция по установке и настройке',M_WIDE,[80,165,245],2.2,-.25,-.48,{hr:.17,w:.65,fs:.048,act:()=>evrOpen(evrSystem,'setup')}));
+      UI.push(mk('evr_connect','Инструкция по подключению',M_WIDE,[55,195,160],2.2,.35,-.48,{hr:.17,w:.55,fs:.05,act:()=>evrOpen(evrSystem,'connect')}));
+      UI.push(mk('evr_config','Проверка конфигурации',M_WIDE,[180,135,245],2.2,0,-.72,{hr:.17,w:.48,fs:.05,act:()=>evrOpen(evrSystem,'config')}));
+    }else{
+      const p=EVR_SYSTEMS[evrSystem]||EVR_SYSTEMS.quest;
+      UI.push(mk('evr_name',p.name,M_CARD,[95,125,220],2.2,0,.62,{hr:0,still:true,w:1.0,fs:.065}));
+      if(evrView==='details'){
+        UI.push(mk('evr_status',p.status,M_NOTE,[255,190,110],2.2,0,.34,{hr:0,still:true,w:1.3,fs:.045}));
+        UI.push(mk('evr_setup','1. Установка и подготовка',M_WIDE,[80,165,245],2.2,-.28,.05,{hr:.16,w:.62,fs:.05,act:()=>evrOpen(evrSystem,'setup')}));
+        UI.push(mk('evr_connect','2. Подключение к ARSHony',M_WIDE,[55,195,160],2.2,.28,.05,{hr:.16,w:.62,fs:.05,act:()=>evrOpen(evrSystem,'connect')}));
+        UI.push(mk('evr_config','3. Настройка после подключения',M_WIDE,[180,135,245],2.2,0,-.23,{hr:.16,w:.68,fs:.048,act:()=>evrOpen(evrSystem,'config')}));
+      }else{
+        const title=evrView==='setup'?'Установка и подготовка':evrView==='connect'?'Подключение к ARSHony':'Настройка и проверка';
+        const body=p[evrView]||p.status;
+        UI.push(mk('evr_step_title',title,M_PANEL,[80,100,150],2.2,0,.32,{hr:0,still:true,w:1.1,fs:.055}));
+        UI.push(mk('evr_step_text',body,M_NOTE,[205,220,240],2.2,0,-.02,{hr:0,still:true,w:1.35,fs:.043}));
+        UI.push(mk('evr_step_warning','Статус: справочная инструкция. Реальный мост подключается только при наличии совместимого хоста/runtime.',M_NOTE,[255,185,105],2.2,0,-.36,{hr:0,still:true,w:1.35,fs:.04}));
+      }
+      UI.push(mk('evr_back','Назад к платформе',M_WIDE,[120,130,160],2.2,-.25,-.68,{hr:.15,w:.48,fs:.048,act:()=>evrOpen(evrSystem,'details')}));
+      UI.push(mk('evr_home','Все платформы',M_WIDE,[100,150,220],2.2,.25,-.68,{hr:.15,w:.42,fs:.048,act:evrHome}));
+    }
   }
   if(app==='emulatori'){
     UI.push(mk('emu_title','Emulatori · System Manager',M_KTEXT,[90,170,245],2.2,0,.88,{hr:0,still:true,w:1.3,fs:.075}));
@@ -721,7 +754,7 @@ function setApp(id,animated=false){
   ,store:{type:'store',color:[255,95,125]}
   ,tasks:{type:'tasks',color:[60,200,160]}
   ,sysmon:{type:'sysmon',color:[230,90,170]}
-  ,life:{type:'life',color:[90,220,120]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]}
+  ,life:{type:'life',color:[90,220,120]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]},emulatovr:{type:'emulatovr',color:[125,105,255]}
   }[id]||(STORE.find(x=>x.id===id)?{type:id,color:STORE.find(x=>x.id===id).col}:{type:'home',color:[100,130,180]});
   appTransition={
     target:id,from:app,phase:'zoom',start:performance.now(),duration:360,
