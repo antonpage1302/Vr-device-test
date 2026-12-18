@@ -2324,7 +2324,7 @@ function rbShow(){const p=rbEl('runtimeBridge');if(p)p.style.display='flex'}
 function rbHide(){const p=rbEl('runtimeBridge');if(p)p.style.display='none'}
 async function rbConnectVnc(){
  const url=rbEl('rbVncUrl').value.trim(),password=rbEl('rbVncPassword').value;
- if(!/^wss?:\\/\\//i.test(url)){rbStatus('Укажи корректный ws:// или wss:// URL. Для публичной сети используй wss://.');return}
+ if(!/^wss?:\/\//i.test(url)){rbStatus('Укажи корректный ws:// или wss:// URL. Для публичной сети используй wss://.');return}
  try{
   if(rbRfb){rbRfb.disconnect();rbRfb=null}
   rbStatus('VNC: загружаю noVNC-клиент…');
@@ -2350,14 +2350,14 @@ async function rbMcpRequest(method,params={}){
  if(!response.ok)throw new Error('HTTP '+response.status+' '+response.statusText);
  const type=response.headers.get('content-type')||'';
  if(type.includes('text/event-stream')){
-  const raw=await response.text();const data=raw.split(/\\r?\\n/).filter(x=>x.startsWith('data:')).map(x=>x.slice(5).trim()).join('\\n');
+  const raw=await response.text();const data=raw.split(/\\r?\\n/).filter(x=>x.startsWith('data:')).map(x=>x.slice(5).trim()).join('\n');
   if(!data)throw new Error('MCP вернул пустой SSE-ответ');return JSON.parse(data);
  }
  const raw=await response.text();return raw?JSON.parse(raw):{};
 }
 async function rbConnectMcp(){
  rbMcpEndpoint=rbEl('rbMcpUrl').value.trim();rbMcpToken=rbEl('rbMcpToken').value;
- if(!/^https?:\\/\\//i.test(rbMcpEndpoint)){rbMcpStatus('Укажи корректный HTTP(S) MCP endpoint. Для публичной сети используй HTTPS.');return}
+ if(!/^https?:\/\//i.test(rbMcpEndpoint)){rbMcpStatus('Укажи корректный HTTP(S) MCP endpoint. Для публичной сети используй HTTPS.');return}
  rbMcpSession=null;
  try{
   rbMcpStatus('MCP: initialize…');
