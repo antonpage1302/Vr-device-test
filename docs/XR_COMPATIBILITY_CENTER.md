@@ -8,6 +8,107 @@ XR Compatibility Center is a **flat-mode launcher and diagnostics panel**. It le
 
 After the user selects a profile, ARSHony checks prerequisites, shows the planned connection route, and only then offers **Start**. If a required runtime or device is missing, show an unavailable state rather than pretending that interception is working.
 
+## 1.3. Connection & OS Manager
+
+The native ARSHony shell provides a dedicated **Connection & OS Manager**. It is the single place to connect supported devices and accounts, inspect available guest environments, download approved system packages, and manage installed runtimes.
+
+### Main screens
+
+1. **Devices** — paired headsets and external devices, connection state, last seen, supported transport, and disconnect action.
+2. **Platforms & accounts** — optional user-authorized connections to Steam and other providers. Each provider has its own adapter and permission scope.
+3. **OS Library** — supported guest/runtime packages, version, source, architecture, size, signature/checksum status, and compatibility notes.
+4. **Downloads** — progress, pause/resume, retry, integrity verification, and cleanup of incomplete files.
+5. **Installed systems** — installed runtime/guest version, storage use, update availability, backup/export options where supported, start/stop.
+6. **Connection guide** — step-by-step instructions generated for the selected device and connection method.
+
+### Device connection workflow
+
+Use a provider adapter per platform; do not pretend there is one universal XR connection protocol.
+
+**Steam Frame**
+1. Open ARSHony -> Connection & OS Manager -> Devices -> Add device -> Steam Frame.
+2. Follow the official Steam Frame pairing/connection flow shown by the supported Steam software or device.
+3. Confirm both endpoints are on a supported network or cable path, then approve the pairing on the device.
+4. ARSHony checks whether the documented DroidDeck integration is installed and compatible.
+5. Show Connected / Not detected / Unsupported / Permission required with diagnostics.
+6. Open the Game Hub and launch only titles whose Steam Frame route is verified. DroidDeck is reserved for this route.
+
+**Meta Quest**
+1. Open Devices -> Add device -> Meta Quest.
+2. Choose only a connection method officially supported by the installed Meta software and the Quest device.
+3. Complete pairing and any permission prompts on the headset itself.
+4. ARSHony records the device model and available supported capabilities; it must not claim that a Quest guest OS is running on the phone.
+5. Quest catalog entries remain discoverable even when no headset is connected, but launch is disabled until a supported Quest route is available.
+
+**iDroid / iPadOS guest**
+1. Open Systems -> iDroid -> Compatibility check.
+2. Verify device architecture, kernel/runtime prerequisites, memory, free storage, and the exact iDroid release's supported firmware/device profile.
+3. Install only the official compatible iDroid package through its documented installation flow.
+4. Start the guest and open supported apps in ARSHony's floating-window workspace.
+5. If the current iDroid release does not support the device/profile, show Unsupported instead of offering a forced install.
+
+**Virtual Master / Horizon OS target**
+1. Open Systems -> Horizon OS target -> Compatibility check.
+2. Check whether the installed Virtual Master version explicitly supports importing and booting the required custom guest image.
+3. If that capability is not documented and verified, mark the profile **Unavailable / experimental**. Do not substitute a stock Android guest and label it Horizon OS.
+4. Keep the profile disabled until a verified boot method, guest image format, and required Meta system services are available.
+
+**Ray-Ban camera profile**
+1. Open Devices -> Add device -> Ray-Ban.
+2. Connect only through Meta's official supported device-access tooling and user-approved permissions.
+3. Show available camera capabilities and permission state.
+4. The ARSHony recording lamp is an in-app status indicator; it does not claim to control the physical glasses LED.
+
+### Secure OS and runtime download shell
+
+The OS Library downloader is a controlled package manager, not a general-purpose ISO downloader.
+
+**Allowed sources**
+- Official project release pages and repositories for open-source runtimes.
+- Official vendor distribution endpoints and documented package registries.
+- User-selected local packages, only after displaying a clear warning and performing available integrity checks.
+
+**Required download/install sequence**
+1. Resolve the package from an allowlisted official source and display publisher, version, architecture, file size, and license.
+2. Check device compatibility and available storage before downloading.
+3. Download to a temporary staging directory; support pause/resume where the server supports range requests.
+4. Verify a signed manifest or cryptographic checksum published independently by the official source. Prefer signed metadata (for example, a verified release signature); a checksum downloaded from the same untrusted mirror is not sufficient by itself.
+5. Reject mismatched, unsigned-required, truncated, or unexpected file types. Never silently install.
+6. Display the exact package, permissions, storage impact, and guest/runtime changes. Require the user to confirm installation.
+7. Install through the provider's documented API/import mechanism. Do not write into another app's private storage or bypass Android package protections.
+8. Record version, source, verification result, timestamp, and install status in the local system log.
+9. Keep the previous working version where supported; provide rollback/uninstall only through documented mechanisms.
+
+**Safety and integrity rules**
+- HTTPS transport is required; certificate errors stop the download.
+- Enforce source allowlists, redirect limits, file-size limits, and archive path validation.
+- Reject path traversal, unexpected nested executables, and packages whose declared type does not match their contents.
+- Do not execute scripts or binaries embedded in guest images on the Android host.
+- Do not download proprietary firmware, paid operating systems, or copyrighted game images from unofficial mirrors.
+- Never request or store platform passwords. Use official sign-in/authorization pages and keep tokens in platform-approved secure storage; request the minimum permissions.
+- A package being downloadable does not mean it is bootable on this device. Compatibility must be a separate verified state.
+
+### Implementation interfaces
+
+Define stable internal interfaces so each provider can be implemented independently:
+
+- `DeviceAdapter`: discover, pair, connect, disconnect, capabilities, diagnostics.
+- `CatalogAdapter`: search/list metadata, platform identity, store URL, ownership only when officially exposed.
+- `RuntimeAdapter`: compatibility check, install/import, start, stop, status, logs.
+- `PackageSource`: resolve metadata, download, verify signature/checksum, cancel/resume.
+- `SharedWorkspaceAdapter`: explicit import/export or documented shared-folder access.
+
+All adapters return structured capability and error states. Unsupported operations must return `unsupported`, not fake success.
+
+### Suggested delivery order
+
+1. Build the native Connection & OS Manager UI with mock adapter data and clear status states.
+2. Implement the secure download queue, manifest model, checksum verification, and audit log.
+3. Add local file import/export using Android's user-approved document picker.
+4. Add one provider adapter at a time, beginning with a connection method that is publicly documented and testable.
+5. Integrate the Game Hub catalog after account authorization and platform launch routes are verified.
+6. Enable experimental guest OS profiles only after a real device compatibility test.
+
 ## 1.2. Unified XR Game Hub
 
 ARSHony OS includes one unified game and app discovery center for supported XR ecosystems. Its purpose is to bring catalog entries from multiple platforms into one searchable library, while preserving each title's original platform, ownership, launch requirements, and compatibility status.
