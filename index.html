@@ -43,6 +43,15 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
   <div><button id="rbVncConnect">Подключить VNC</button><button id="rbVncDisconnect">Отключить VNC</button></div>
   <div id="rbScreen"><span style="color:#71839d">Экран VNC появится после подключения</span></div><div id="rbStatus">VNC: не подключено</div>
   <hr style="border-color:#ffffff20;margin:18px 0">
+  <h3 style="margin:0 0 4px">XR Link · Quest / Android / DroidDeck / SteamVR</h3>
+  <p>Подключение к внешнему XR-адаптеру на Android, DroidDeck или ПК со SteamVR. Адаптер должен поддерживать протокол ARSHony XR Bridge v1.</p>
+  <label for="rbXrProfile">Профиль устройства</label><select id="rbXrProfile"><option value="quest2">Meta Quest 2</option><option value="quest3">Meta Quest 3</option><option value="quest3s">Meta Quest 3S</option><option value="android">Android host</option><option value="droiddeck">DroidDeck</option><option value="steamvr">SteamVR host</option></select>
+  <label for="rbXrUrl">XR Bridge WebSocket URL</label><input id="rbXrUrl" placeholder="wss://host.example:8765/xr" autocomplete="off" inputmode="url">
+  <label for="rbXrToken">Ключ сопряжения (не сохраняется)</label><input id="rbXrToken" type="password" placeholder="Сессионный ключ" autocomplete="off">
+  <div><button id="rbXrConnect">Подключить XR Bridge</button><button id="rbXrDisconnect">Отключить</button><button id="rbXrPing">Проверить связь</button></div>
+  <div id="rbXrStatus" style="font-size:12px;color:#b9c9df">XR Bridge: не подключено</div><div id="rbXrEvents" style="max-height:100px;overflow:auto;padding:8px;background:#060d18;font:11px monospace;white-space:pre-wrap">События адаптера появятся здесь.</div>
+  <p style="font-size:11px">Протокол: arshony.hello, session.start, adapter.ready, device.status, device.pose, controller.state, stream.status. Это канал управления и телеметрии, а не готовый SteamVR-драйвер: для реального трекинга, видео и аудио требуется отдельный адаптер на хосте. Вне локальной сети используй wss://.</p>
+  <hr style="border-color:#ffffff20;margin:18px 0">
   <h3 style="margin:0 0 4px">MCP · инструменты рантайма</h3>
   <label for="rbMcpUrl">MCP HTTP endpoint (Streamable HTTP)</label><input id="rbMcpUrl" placeholder="https://host.example/mcp" autocomplete="off" inputmode="url">
   <label for="rbMcpToken">Bearer token (необязательно, не сохраняется)</label><input id="rbMcpToken" type="password" placeholder="Токен доступа" autocomplete="off">
@@ -2460,8 +2469,29 @@ document.getElementById('jrXRCheck')?.addEventListener('click',jsRuntimeCheckXR)
 document.getElementById('jrLoad')?.addEventListener('click',()=>{jsRuntimeSelected=document.getElementById('jrApps').value;jsRuntimeLoadSelected()});
 document.getElementById('jrApps')?.addEventListener('change',e=>{jsRuntimeSelected=e.target.value});
 
-/* ---------- Runtime Bridge: VNC + MCP ---------- */
+/* ---------- Runtime Bridge: VNC + XR Link + MCP ---------- */
 let rbRfb=null,rbMcpSession=null,rbMcpId=0,rbMcpEndpoint='',rbMcpToken='';
+let rbXrSocket=null,rbXrSeq=0;
+const rbXrLog=message=>{const el=rbEl('rbXrEvents');if(el)el.textContent=(new Date().toLocaleTimeString()+' · '+String(message).slice(0,180)+'\\n'+el.textContent).slice(0,2000)};
+const rbXrStatus=message=>{const el=rbEl('rbXrStatus');if(el)el.textContent=message};
+function rbXrSend(type,payload={}){if(!rbXrSocket||rbXrSocket.readyState!==WebSocket.OPEN){rbXrStatus('XR Bridge: нет соединения');return false}rbXrSocket.send(JSON.stringify({protocol:'arshony-xr-bridge',version:1,id:++rbXrSeq,type,payload,ts:Date.now()}));return true}
+function rbXrDisconnect(){const socket=rbXrSocket;rbXrSocket=null;if(socket)try{socket.close(1000,'User disconnected')}catch(e){}if(rbEl('rbXrToken'))rbEl('rbXrToken').value='';rbXrStatus('XR Bridge: отключено');rbXrLog('Соединение закрыто')}
+function rbXrConnect(){
+ const url=rbEl('rbXrUrl')?.value.trim()||'',profile=rbEl('rbXrProfile')?.value||'quest3',token=rbEl('rbXrToken')?.value||'';
+ if(!url.startsWith('ws://')&&!url.startsWith('wss://')){rbXrStatus('Укажи ws:// или wss:// URL адаптера');return}
+ if(location.protocol==='https:'&&url.startsWith('ws://')){rbXrStatus('HTTPS блокирует ws://. Используй wss://');return}
+ rbXrDisconnect();
+ try{
+  rbXrStatus('XR Bridge: подключение к '+profile+'…');
+  const socket=new WebSocket(url);rbXrSocket=socket;
+  socket.addEventListener('open',()=>{if(rbXrSocket!==socket)return;rbXrSend('arshony.hello',{client:'ARSHony OS',clientVersion:'1.0',profile,token,capabilities:['device-status','pose-telemetry','controller-state','stream-status']});rbXrSend('session.start',{profile,requested:['tracking','controllers','video-status','audio-status']});rbXrStatus('WebSocket подключён · ожидание adapter.ready');rbXrLog('Канал открыт: '+profile)});
+  socket.addEventListener('message',event=>{if(rbXrSocket!==socket)return;let msg;try{msg=JSON.parse(event.data)}catch(e){rbXrLog('Некорректный JSON проигнорирован');return}if(!msg||msg.protocol!=='arshony-xr-bridge'||Number(msg.version)!==1){rbXrLog('Неизвестный протокол проигнорирован');return}const p=msg.payload||{};switch(msg.type){case'adapter.ready':rbXrStatus('Адаптер готов · '+(p.name||profile)+' · '+(p.version||'v1'));rbXrLog('Адаптер подтвердил готовность');break;case'device.status':rbXrStatus('Устройство: '+(p.state||'статус обновлён')+(p.device?' · '+p.device:''));rbXrLog('device.status получен');break;case'device.pose':rbXrLog('Телеметрия позы получена'+(p.device?' · '+p.device:''));break;case'controller.state':rbXrLog('Состояние контроллера получено'+(p.handedness?' · '+p.handedness:''));break;case'stream.status':rbXrLog('Поток '+(p.kind||'media')+': '+(p.state||'обновлён'));break;case'pong':rbXrLog('Ping подтверждён');break;case'error':rbXrStatus('Ошибка адаптера: '+(p.message||'unknown'));break;default:rbXrLog('Событие: '+msg.type)}});
+  socket.addEventListener('error',()=>{if(rbXrSocket===socket)rbXrStatus('Ошибка WebSocket · проверь URL, TLS и доступность хоста')});
+  socket.addEventListener('close',event=>{if(rbXrSocket!==socket)return;rbXrSocket=null;rbXrStatus('Отключено · код '+event.code);rbXrLog('WebSocket закрыт')});
+ }catch(e){rbXrSocket=null;rbXrStatus('Ошибка: '+(e.message||String(e)))}
+}
+function rbXrPing(){if(rbXrSend('ping',{clientTime:Date.now()}))rbXrLog('Ping отправлен')}
+
 const rbEl=id=>document.getElementById(id);
 function rbStatus(msg){if(rbEl('rbStatus'))rbEl('rbStatus').textContent=msg}
 function rbMcpStatus(msg){if(rbEl('rbMcpStatus'))rbEl('rbMcpStatus').textContent=msg}
@@ -2518,7 +2548,7 @@ async function rbConnectMcp(){
  }catch(e){rbMcpSession=null;rbMcpStatus('MCP: ошибка · '+(e.message||String(e))+'\\nПроверь CORS, HTTPS, endpoint, авторизацию и поддержку Streamable HTTP.')}
 }
 function rbDisconnectMcp(){rbMcpSession=null;rbMcpEndpoint='';rbMcpToken='';if(rbEl('rbMcpToken'))rbEl('rbMcpToken').value='';if(rbEl('rbTools'))rbEl('rbTools').textContent='Список инструментов появится после подключения.';rbMcpStatus('MCP: локальные данные сессии сброшены. Для закрытия серверной сессии endpoint должен поддерживать DELETE.');}
-rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEventListener('click',rbConnectVnc);rbEl('rbVncDisconnect')?.addEventListener('click',rbDisconnectVnc);rbEl('rbMcpConnect')?.addEventListener('click',rbConnectMcp);rbEl('rbMcpDisconnect')?.addEventListener('click',rbDisconnectMcp);
+rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbXrConnect')?.addEventListener('click',rbXrConnect);rbEl('rbXrDisconnect')?.addEventListener('click',rbXrDisconnect);rbEl('rbXrPing')?.addEventListener('click',rbXrPing);rbEl('rbVncConnect')?.addEventListener('click',rbConnectVnc);rbEl('rbVncDisconnect')?.addEventListener('click',rbDisconnectVnc);rbEl('rbMcpConnect')?.addEventListener('click',rbConnectMcp);rbEl('rbMcpDisconnect')?.addEventListener('click',rbDisconnectMcp);
 
 /* ---------- Старт ---------- */
 $('start').addEventListener('click',async()=>{
