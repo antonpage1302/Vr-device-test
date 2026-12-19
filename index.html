@@ -330,17 +330,18 @@ async function startSensors(){
 }
 
 /* ---------- Размер и камера ---------- */
-let outputMode='ar',renderK=1,vrRenderHeight=480;
+let outputMode='ar',renderK=1,vrRenderHeight=320;
+const ARSHONY_BUFFER_WIDTH=667,ARSHONY_BUFFER_HEIGHT=320;
 function resize(){
-  // Adaptive backing resolution: keep the full CSS viewport and scale only the canvas buffer.
-  const dpr=outputMode==='vr'
-    ? Math.min(vrRenderHeight/Math.max(1,innerHeight),1.25)
-    : Math.min(devicePixelRatio||1,1.15)*renderK;
-  canvas.width=Math.max(1,Math.round(innerWidth*dpr));
-  canvas.height=Math.max(1,Math.round(innerHeight*dpr));
+  // Keep one fixed internal resolution in AR, VR and camera passthrough.
+  // CSS size follows the viewport; only presentation scaling changes with the window.
+  canvas.width=ARSHONY_BUFFER_WIDTH;
+  canvas.height=ARSHONY_BUFFER_HEIGHT;
   canvas.style.width=innerWidth+'px';
   canvas.style.height=innerHeight+'px';
-  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const sx=ARSHONY_BUFFER_WIDTH/Math.max(1,innerWidth);
+  const sy=ARSHONY_BUFFER_HEIGHT/Math.max(1,innerHeight);
+  ctx.setTransform(sx,0,0,sy,0,0);
   ctx.imageSmoothingEnabled=true;
   ctx.imageSmoothingQuality='medium';
 }
@@ -2051,15 +2052,9 @@ function checkPerf(t){
   if(fps<48){badN++;goodN=0}
   else if(fps<55){badN++;goodN=0}
   else{badN=0;if(fps>=58)goodN++;else goodN=0}
-  if(badN>=1){
-    if(outputMode==='vr')vrRenderHeight=Math.max(320,vrRenderHeight-40);
-    else renderK=Math.max(0.55,renderK-0.10);
-    badN=0;goodN=0;resize();
-  }else if(goodN>=4){
-    if(outputMode==='vr')vrRenderHeight=Math.min(600,vrRenderHeight+24);
-    else renderK=Math.min(1.15,renderK+0.025);
-    goodN=0;resize();
-  }
+  // Resolution is intentionally fixed at 667×320 in every mode; no adaptive resize on FPS changes.
+  if(badN>=1){badN=0;goodN=0}
+  else if(goodN>=4){goodN=0}
 }
 window.ARSHonyPerformance={getStats:()=>({fps:lastMeasuredFps,mode:outputMode,renderScale:renderK,vrRenderHeight,handDetectionInterval:detGap})};
 
