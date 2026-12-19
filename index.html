@@ -2273,13 +2273,9 @@ function renderEye(x,w,h,e,t){
   ctx.globalAlpha=1;
   ctx.globalCompositeOperation='source-over';
   ctx.filter='none';
-  if(mode==='ar'&&ARSET.background==='passthrough')drawCamera(0,w,h);
-  else if(mode==='ar'){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);}
+  if(ARSET.background==='passthrough')drawCamera(0,w,h);
+  else{ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);}
   W=w;H=h;F=h*0.9;
-  if(mode==='vr'){
-    if(ARSET.background==='void'){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);}
-    else drawVR(e,w,h,t);
-  }
   drawObjects(e);
   drawLife(e);
   drawSpatialWindows(e);
