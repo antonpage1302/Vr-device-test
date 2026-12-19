@@ -13,6 +13,14 @@
 * Оптика Cardboard & 90 FPS: Стерео-рендер на два глаза с регулировкой межзрачкового расстояния (IPD) и аппаратным шейдером дисторсии («бочки») под двояковыпуклые линзы.
 * Встроенные 3D-приложения: Плавающее окно «AR Камера» для съёмки смешанной реальности.
 
+## 🥽 XR Compatibility Center (план)
+
+Плоское меню запуска и архитектура профилей Steam Frame (DroidDeck), iDroid (iOS guest), Virtual Master (Android guest) и Ray-Ban описаны в [docs/XR_COMPATIBILITY_CENTER.md](docs/XR_COMPATIBILITY_CENTER.md). Это план интеграции: iDroid не подтверждён как visionOS-эмулятор, а Virtual Master — как Quest/Horizon OS-эмулятор.
+
+## 🥽 SteamVR + Cardboard (экспериментально)
+
+Инструкция по подключению DroidDeck, проверке совместимости устройства, настройке Cardboard и плану будущего моста MediaPipe/6DoF: [docs/STEAMVR_CARDBOARD_SETUP.md](docs/STEAMVR_CARDBOARD_SETUP.md). Важно: передача MediaPipe и полноценной 6DoF-позы из ARSHony в DroidDeck пока не реализована.
+
 ## 🚀 Как запустить
 1. Откройте ссылку GitHub Pages вашего репозитория на смартфоне в современном браузере (Chrome / Safari / Firefox).
 2. Нажмите кнопку запуска полноэкранного режима и разрешите доступ к камере и датчикам движения.
