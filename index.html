@@ -634,7 +634,7 @@ function mkItem(id,label,mesh,col,p,o){
   return Object.assign({id,label,mesh,col,p0:p,p:p,R:Ry(0),by:-1,born:-1e9,gw:mesh.w||.3,gh:mesh.h||.2,gr:.4,hr:.3,fs:.07,w:.5,zf:.075,phase:Math.random()*6,gap:600,flash:-1e9,hoverScale:1},o||{});
 }
 const DOCK_ACT={
-  home:()=>{menuVisible=false;setApp('home',true)},
+  home:()=>{if(app==='home'){menuVisible=false;buildUI()}else setApp('home',true)},
   apps:()=>{menuVisible=!menuVisible;appPage=0;if(app==='home')buildUI()},
   teleport:()=>{if(!tp)tp={t0:performance.now(),sw:false}},
   settings:()=>setApp('settings',true)
