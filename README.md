@@ -35,3 +35,10 @@
 ## 📄 Лицензия
 Проект распространяется под открытой лицензией GNU General Public License v3.0 — подробности в файле [LICENSE](LICENSE).  
 *Для коммерческого использования и индивидуального лицензирования (Dual Licensing) свяжитесь с автором проекта.*
+
+## ARSHony OS Application Platform v4.0
+
+The OS now includes an in-browser package manager, per-app permissions, Ed25519 signature inspection, isolated app frames, and a runtime bridge. See [APP-PLATFORM-V3.md](APP-PLATFORM-V3.md) for package format, security boundaries, compatibility notes, and testing.
+
+
+Security Engine v4 adds package scanning, local Ed25519 developer keys and signatures, CSP-restricted app frames, host-mediated networking, and an app-scoped virtual filesystem. ROOT access to the host OS is intentionally not exposed. See [APP-PLATFORM-V3.md](APP-PLATFORM-V3.md).
