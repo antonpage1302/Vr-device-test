@@ -2388,5 +2388,87 @@ $('start').addEventListener('click',async()=>{
 </script>
 
 <script src="os-platform-v3.js" defer></script>
+<script src="arshony-system-runtime.js" defer></script>
+
+<script>
+(function(){
+"use strict";
+var DB="arshony-platform-v3",STORE="data",P="identity:",db,session=false,users=[],bridge={};
+var $=function(id){return document.getElementById(id)}, enc=new TextEncoder();
+function openDB(){return new Promise(function(ok,no){var r=indexedDB.open(DB,1);r.onsuccess=function(){db=r.result;ok()};r.onerror=function(){no(r.error)}})}
+function get(id){return new Promise(function(ok,no){var r=db.transaction(STORE).objectStore(STORE).get(P+id);r.onsuccess=function(){ok(r.result?r.result.value:null)};r.onerror=function(){no(r.error)}})}
+function put(id,v){return new Promise(function(ok,no){var r=db.transaction(STORE,"readwrite").objectStore(STORE).put({id:P+id,value:v,updatedAt:Date.now()});r.onsuccess=function(){ok()};r.onerror=function(){no(r.error)}})}
+function b64(v){return btoa(String.fromCharCode.apply(null,new Uint8Array(v)))}
+function un64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+function hash(p,s){return crypto.subtle.importKey("raw",enc.encode(p),"PBKDF2",false,["deriveBits"]).then(function(k){return crypto.subtle.deriveBits({name:"PBKDF2",salt:s,iterations:210000,hash:"SHA-256"},k,256)}).then(b64)}
+function credential(p){if(p.length<10)throw Error("Пароль должен содержать минимум 10 символов");var s=crypto.getRandomValues(new Uint8Array(16));return hash(p,s).then(function(h){return {salt:b64(s),hash:h,algorithm:"PBKDF2-SHA256",iterations:210000}})}
+function verify(p,c){return hash(p,un64(c.salt)).then(function(h){return c.algorithm==="PBKDF2-SHA256"&&h===c.hash})}
+function log(s){var e=$("arid-log");e.textContent+=s+"\n";e.scrollTop=e.scrollHeight}
+function status(s){$("arid-status").textContent=s}
+function root(){if(!session)throw Error("Permission denied: ROOT login required")}
+function safeName(s){return /^[a-z][a-z0-9_-]{1,23}$/.test(s)}
+function saveUsers(){return put("users",users).then(syncEtc).then(renderUsers)}
+function syncEtc(){
+ if(!window.ARSHonySystem||!session)return Promise.resolve();
+ var pw=users.map(function(u){return u.name+":x:"+u.uid+":"+u.gid+":"+u.name+":/home/"+u.name+":/bin/arshony-shell"}).join("\n")+"\n";
+ var sh=users.map(function(u){return u.name+":$"+u.credential.algorithm+"$"+u.credential.iterations+"$"+u.credential.salt+"$"+u.credential.hash+":restricted"}).join("\n")+"\n";
+ return window.ARSHonySystem.writeFile("/etc/passwd",pw).then(function(){return window.ARSHonySystem.writeFile("/etc/shadow",sh)}).catch(function(e){console.warn("etc sync:",e.message)});
+}
+function renderUsers(){root();$("arid-users").textContent=users.map(function(u){return u.name+"  UID="+u.uid+" GID="+u.gid+" role="+u.role+"\npassword: [HASHED, NEVER DISPLAYED]"}).join("\n\n")||"No users";return syncEtc()}
+function renderBridge(){$("arid-bridge").textContent="VRbridge ACTIVE (ARSHony virtual capabilities)\n"+Object.keys(bridge).map(function(id){return id+": "+bridge[id].join(", ")}).join("\n")}
+function createUI(){
+ var st=document.createElement("style");
+ st.textContent="#arid{position:fixed;z-index:100300;inset:0;overflow:auto;background:#050912f7;color:#eef4ff;font:14px Arial;padding:14px}#arid[hidden]{display:none}#arid .wrap{max-width:1000px;margin:2vh auto;background:#101d31;padding:18px;border:1px solid #ffffff30;border-radius:16px}#arid button,#arid input,#arid select{padding:9px;margin:3px;border-radius:8px;border:1px solid #67809d;background:#091423;color:white}#arid .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}#arid .pane{padding:12px;border:1px solid #ffffff30;border-radius:10px;min-width:0}#arid pre{white-space:pre-wrap;overflow:auto;background:#050d19;padding:10px;max-height:220px}#arid .muted{color:#aebed4;font-size:12px}@media(max-width:700px){#arid .grid{grid-template-columns:1fr}}";
+ document.head.append(st);
+ var p=document.createElement("section");p.id="arid";p.hidden=true;
+ p.innerHTML='<div class="wrap"><header><h2>ARSHony Users · ROOT · VRbridge</h2><button id="arid-close">Close</button><button id="arid-lock">Lock ROOT</button></header><p class="muted">Внутренние аккаунты ARSHony OS. Не Android-пользователи и не системные пароли Android.</p><div id="arid-setup" class="pane" hidden><h3>Создать ROOT</h3><input id="arid-p1" type="password" placeholder="ROOT password"><input id="arid-p2" type="password" placeholder="Repeat password"><button id="arid-create">Create ROOT</button></div><div id="arid-login" class="pane" hidden><h3>ROOT login</h3><input id="arid-loginpass" type="password" placeholder="ROOT password"><button id="arid-enter">Login</button></div><div id="arid-main" hidden><p id="arid-status">Locked</p><div class="grid"><section class="pane"><h3>Users</h3><pre id="arid-users"></pre><button id="arid-refresh">Refresh</button><button id="arid-add">Add user</button><button id="arid-pass">Change ROOT password</button><p class="muted">/etc/passwd: account metadata. /etc/shadow: password hashes only. Original passwords cannot be viewed.</p></section><section class="pane"><h3>VRbridge</h3><pre id="arid-bridge"></pre><input id="arid-app" placeholder="App ID"><select id="arid-cap"><option>arshony.fs.read</option><option>arshony.fs.write</option><option>arshony.apps.manage</option><option>arshony.ui.theme</option></select><button id="arid-grant">Grant</button><button id="arid-revoke">Revoke app</button></section></div><section class="pane"><h3>ROOT Terminal</h3><input id="arid-cmd" placeholder="help"><button id="arid-run">Run</button><pre id="arid-log">ARSHony Virtual ROOT Terminal\nOnly built-in allowlisted commands are supported.</pre></section><section class="pane"><h3>ROOT Tutorial</h3><ol><li>Create a strong ROOT password on first launch.</li><li>Log in to manage ARSHony accounts.</li><li>Add users and change their passwords.</li><li>Use VRbridge to grant app-scoped capabilities.</li><li>Revoke capabilities when no longer needed.</li></ol><p class="muted">This browser prototype cannot grant Android kernel ROOT. Native VRbridge requires a separately installed, user-approved Android system service.</p></section></div></div>';
+ document.body.append(p);
+ $("arid-close").onclick=function(){p.hidden=true};
+ $("arid-lock").onclick=function(){session=false;$("arid-main").hidden=true;$("arid-login").hidden=false;$("arid-loginpass").value="";status("ROOT locked")};
+ $("arid-create").onclick=async function(){try{if($("arid-p1").value!==$("arid-p2").value)throw Error("Passwords do not match");if(users.length)throw Error("ROOT already exists");var c=await credential($("arid-p1").value);users=[{name:"root",uid:0,gid:0,role:"root",credential:c}];await put("users",users);$("arid-setup").hidden=true;$("arid-login").hidden=false;status("ROOT created. Please log in.");$("arid-p1").value=$("arid-p2").value=""}catch(e){status(e.message)}};
+ $("arid-enter").onclick=async function(){try{var u=users.find(function(x){return x.name==="root"});if(!u||!await verify($("arid-loginpass").value,u.credential))throw Error("Invalid password");if(window.ARSHonySystem&&window.ARSHonySystem.requestRoot){var g=await window.ARSHonySystem.requestRoot({protocol:"RTOO",permissions:["system.fs.read","system.fs.write","system.apps.edit","system.ui.live"]});if(!g.accepted)throw Error("ARSHony virtual admin approval denied")}session=true;$("arid-loginpass").value="";$("arid-login").hidden=true;$("arid-main").hidden=false;status("ROOT ACTIVE · ARSHony virtual system");await renderUsers();renderBridge();log("Logged in as root. Scope: ARSHony virtual system.")}catch(e){status(e.message)}};
+ $("arid-refresh").onclick=function(){renderUsers().catch(function(e){status(e.message)})};
+ $("arid-add").onclick=async function(){try{root();var n=prompt("New username");if(!n)return;if(!safeName(n)||users.some(function(u){return u.name===n}))throw Error("Invalid or existing username");var p=prompt("New password (10+ characters)");if(!p)return;var c=await credential(p),uid=Math.max(999,...users.map(function(u){return u.uid}))+1;users.push({name:n,uid:uid,gid:uid,role:"user",credential:c});await saveUsers();log("Added user "+n)}catch(e){status(e.message)}};
+ $("arid-pass").onclick=function(){changePass("root")};
+ $("arid-grant").onclick=async function(){try{root();var id=$("arid-app").value.trim(),cap=$("arid-cap").value;if(!/^[a-zA-Z0-9._-]{2,80}$/.test(id))throw Error("Invalid app ID");bridge[id]=Array.from(new Set((bridge[id]||[]).concat([cap])));await put("vrbridge",bridge);renderBridge();log("Granted "+cap+" to "+id)}catch(e){status(e.message)}};
+ $("arid-revoke").onclick=async function(){try{root();delete bridge[$("arid-app").value.trim()];await put("vrbridge",bridge);renderBridge();log("Revoked app capabilities")}catch(e){status(e.message)}};
+ $("arid-run").onclick=runCommand;
+ $("arid-cmd").addEventListener("keydown",function(e){if(e.key==="Enter")runCommand()});
+}
+async function changePass(name){try{root();var u=users.find(function(x){return x.name===name});if(!u)throw Error("User not found");var p=prompt("New password for "+name+" (10+ chars)");if(!p)return;u.credential=await credential(p);await saveUsers();log("Password changed for "+name+"; plaintext is not stored")}catch(e){status(e.message)}}
+async function runCommand(){
+ var raw=$("arid-cmd").value.trim();$("arid-cmd").value="";if(!raw)return;log("root@arshony:~# "+raw);
+ try{root();var a=raw.split(/\s+/),cmd=a[0],arg=a[1];
+ if(cmd==="help")log("help | whoami | users | pwd | ls | bridge status | bridge list | passwd [USER] | useradd USER | userdel USER | tutorial | clear");
+ else if(cmd==="whoami")log("root (UID 0), virtual ARSHony admin");
+ else if(cmd==="users")log(users.map(function(u){return u.name+" uid="+u.uid+" role="+u.role}).join("\n"));
+ else if(cmd==="pwd")log("/root");
+ else if(cmd==="ls")log("/boot /etc /bin /system /apps /home /var /root");
+ else if(cmd==="bridge"&&a[1]==="status")log("VRbridge active; host Android bridge unavailable in browser mode");
+ else if(cmd==="bridge"&&a[1]==="list")renderBridge();
+ else if(cmd==="passwd")await changePass(arg||"root");
+ else if(cmd==="useradd"&&arg){if(!safeName(arg)||users.some(function(u){return u.name===arg}))throw Error("Invalid or existing username");var pw=prompt("Password for "+arg);if(!pw)throw Error("Password required");var cr=await credential(pw),uid=Math.max(999,...users.map(function(u){return u.uid}))+1;users.push({name:arg,uid:uid,gid:uid,role:"user",credential:cr});await saveUsers();log("User created: "+arg)}
+ else if(cmd==="userdel"&&arg){if(arg==="root")throw Error("Cannot delete built-in root");var count=users.length;users=users.filter(function(u){return u.name!==arg});if(count===users.length)throw Error("No such user");await saveUsers();log("Deleted "+arg)}
+ else if(cmd==="tutorial")log("Create ROOT password -> login -> manage users -> grant app-scoped VRbridge capabilities -> revoke when needed.");
+ else if(cmd==="clear")$("arid-log").textContent="";
+ else throw Error("Unknown or blocked command. Type help.");
+ }catch(e){log("ERROR: "+e.message)}
+}
+async function openPanel(){
+ $("arid").hidden=false;users=await get("users")||[];bridge=await get("vrbridge")||{};
+ if(!users.length){$("arid-setup").hidden=false;$("arid-login").hidden=true;$("arid-main").hidden=true}
+ else if(!session){$("arid-setup").hidden=true;$("arid-login").hidden=false;$("arid-main").hidden=true}
+ else{$("arid-setup").hidden=true;$("arid-login").hidden=true;$("arid-main").hidden=false;await renderUsers();renderBridge()}
+}
+async function init(){
+ try{await openDB();users=await get("users")||[];bridge=await get("vrbridge")||{};createUI();
+ var b=document.createElement("button");b.textContent="♙ Users / ROOT";b.style.cssText="position:fixed;z-index:99973;right:12px;top:158px;padding:10px 14px;border:1px solid #ffffff55;border-radius:12px;background:#17243ddd;color:white";b.onclick=function(){openPanel().catch(function(e){status(e.message)})};document.body.append(b);
+ window.ARSHonyIdentity=Object.freeze({version:"1.0",open:openPanel,lock:function(){session=false},users:function(){return users.map(function(u){return {name:u.name,uid:u.uid,gid:u.gid,role:u.role}})},bridge:{has:function(app,cap){return (bridge[app]||[]).includes(cap)},list:function(){return JSON.parse(JSON.stringify(bridge))}}});
+ }catch(e){console.error("ARSHony Identity:",e)}
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
+</script>
+
 </body>
 </html>

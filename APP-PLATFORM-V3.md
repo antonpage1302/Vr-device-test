@@ -40,3 +40,31 @@ There is no browser-level ROOT permission and no mechanism for a web app to elev
 5. Verify the exported signature and fingerprint on another browser profile.
 6. Confirm direct network calls from the app frame fail, while the granted host bridge works.
 7. Confirm virtual files persist for one app and remain unavailable to other apps.
+
+
+## ARSHony System Runtime v1.0
+
+`arshony-system-runtime.js` adds a Linux-style virtual filesystem and an owner/admin console to the browser runtime.
+
+### Virtual filesystem
+- Provides ARSHony-owned paths such as `/etc`, `/bin`, `/system`, `/apps`, `/home`, `/var`, and `/root`.
+- Files are stored in the existing ARSHony IndexedDB database under a separate `system:vfs:` namespace.
+- These paths are virtual and do not map to Android host files, partitions, or protected system directories.
+- `/root/root.js` is seeded with the `RTOO` protocol marker. The marker requests ARSHony virtual-admin integration; it is not an Android privilege escalation command.
+
+### Virtual ROOT / admin mode
+- The System console asks the user to explicitly approve ARSHony-scoped capabilities.
+- Capabilities cover virtual system file read/write, installed app source editing, and ARSHony UI theme updates.
+- Admin mode is an in-session owner tool. It does not grant Android/Linux kernel ROOT and cannot access the host filesystem.
+- The developer ID `Тимофа` is metadata only. Trust still depends on cryptographic key verification; a text label is never an authentication secret.
+
+### Live editing
+- The system editor can save virtual HTML/CSS/JS files.
+- `/system/ui/theme.css` is applied to the current ARSHony page immediately after saving.
+- Installed app HTML/CSS/JS can be edited through the App Platform API. If the app is running, its isolated iframe is rebuilt with the updated source without restarting the whole ARSHony shell.
+- Editing package source invalidates its previous package signature. The app must be signed again before it can be treated as an unmodified signed package.
+- The system JavaScript preview runs in a sandboxed iframe. Arbitrary system JS is not evaluated in the host page.
+
+### Limitations
+- This is a browser-based system runtime prototype. It does not implement an Android bootloader, native system daemon, kernel module, or real ROOT provider.
+- A real Android integration requires a native ARSHony service and a documented, user-approved interface to the underlying platform.
