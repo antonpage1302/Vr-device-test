@@ -2297,6 +2297,7 @@ function tap(){
   const gi=OBJ.findIndex(o=>o.by==='g');
   if(gi>=0){OBJ[gi].by=-1;return}
   if(gazedIdx<0){const gb=hitButton([0,0,-1]);if(gb){press(gb);return}}
+  if(app==='jsruntime'&&jsRuntimeRunning&&jsRuntimeFrame){jsRuntimeFrame.contentWindow.postMessage({type:'arsh-input',event:{type:'tap'}},'*');return}
   if(app==='life'&&gazedIdx<0&&lifeTap())return;
   if(gazedIdx>=0&&OBJ[gazedIdx].by===-1){
     if(OBJ[gazedIdx].pop){OBJ[gazedIdx].pop();return}
@@ -2375,18 +2376,18 @@ function jsRuntimeRunSelected(){
  const workerLines=[
   'const source=__SOURCE__;',
   'const canvas=new OffscreenCanvas(1024,640);const ctx=canvas.getContext("2d");',
-  'let startHandler=null,frameHandler=null,stopHandler=null;',
-  'const api={version:"1.0.0",canvas,ctx,display:{mode:"stereo"},log:(...v)=>postMessage({type:"log",text:v.map(x=>String(x)).join(" ")}),window:{setTitle:t=>postMessage({type:"title",title:String(t)})},app:{onStart:f=>{if(typeof f==="function")startHandler=f},onFrame:f=>{if(typeof f==="function")frameHandler=f},onStop:f=>{if(typeof f==="function")stopHandler=f}},stop:()=>{postMessage({type:"stopped"});close()}};',
+  'let startHandler=null,frameHandler=null,stopHandler=null,tapHandler=null;',
+  'const api={version:"1.0.0",canvas,ctx,display:{mode:"stereo"},log:(...v)=>postMessage({type:"log",text:v.map(x=>String(x)).join(" ")}),window:{setTitle:t=>postMessage({type:"title",title:String(t)})},app:{onStart:f=>{if(typeof f==="function")startHandler=f},onFrame:f=>{if(typeof f==="function")frameHandler=f},onStop:f=>{if(typeof f==="function")stopHandler=f}},input:{onTap:f=>{if(typeof f==="function")tapHandler=f}},stop:()=>{postMessage({type:"stopped"});close()}};',
   'try{new Function("ARSHony","canvas","ctx",source)(api,canvas,ctx);if(startHandler)startHandler();postMessage({type:"ready"})}catch(e){postMessage({type:"error",message:e.message,stack:e.stack})}',
-  'setInterval(()=>{try{if(frameHandler)frameHandler(performance.now(),.033);const bitmap=canvas.transferToImageBitmap();postMessage({type:"frame",bitmap},[bitmap])}catch(e){postMessage({type:"error",message:e.message})}},33);',
-  'self.onmessage=e=>{if(e.data&&e.data.type==="stop"){try{if(stopHandler)stopHandler()}catch(_){}close()}};'
+  'const tick=async()=>{try{if(frameHandler)frameHandler(performance.now(),.033);const bitmap=await createImageBitmap(canvas);postMessage({type:"frame",bitmap},[bitmap])}catch(e){postMessage({type:"error",message:e.message})}setTimeout(tick,33)};tick();',
+  'self.onmessage=e=>{if(e.data&&e.data.type==="stop"){try{if(stopHandler)stopHandler()}catch(_){}close()}else if(e.data&&e.data.type==="input"&&tapHandler){try{tapHandler(e.data.event)}catch(err){postMessage({type:"error",message:err.message})}}};'
  ];
  const workerSource=workerLines.join('\n').replace('__SOURCE__',safeSource);
  const bootstrap=[
   'const workerBlob=new Blob(['+JSON.stringify(workerSource)+'],{type:"text/javascript"});',
   'const worker=new Worker(URL.createObjectURL(workerBlob));',
   'worker.onmessage=e=>{const d=e.data||{};if(d.type==="frame"&&d.bitmap){parent.postMessage({type:"arsh-js-frame",bitmap:d.bitmap},"*",[d.bitmap]);return}parent.postMessage({type:"arsh-js-event",event:d},"*")};',
-  'addEventListener("message",e=>{if(e.source===parent&&e.data&&e.data.type==="arsh-stop")worker.postMessage({type:"stop"})});'
+  'addEventListener("message",e=>{if(e.source!==parent||!e.data)return;if(e.data.type==="arsh-stop")worker.postMessage({type:"stop"});else if(e.data.type==="arsh-input")worker.postMessage({type:"input",event:e.data.event})});'
  ].join('\n');
  frame.srcdoc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'; worker-src blob:; connect-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'"><script>'+bootstrap.replace(/<\/script/gi,'<\\/script')+'<\/script>';
  document.body.appendChild(frame);jsRuntimeFrame=frame;jsRuntimeRunning=true;jsRuntimeStatus('Запуск '+a.name+'…');jsRuntimeTitle=a.name;jsRuntimeCloseEditor();
