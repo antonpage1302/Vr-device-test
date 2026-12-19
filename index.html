@@ -43,6 +43,25 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
   <div><button id="rbMcpConnect">Подключить MCP и найти инструменты</button><button id="rbMcpDisconnect">Сбросить MCP</button></div>
   <div id="rbMcpStatus">MCP: не подключено</div><div id="rbTools">Список инструментов появится после успешного initialize и tools/list.</div>
   <p style="font-size:11px">Важно: сервер должен разрешать HTTPS/CORS для домена ARSHony. Не публикуй адреса, токены и коды сопряжения. MCP-инструменты пока только обнаруживаются, автоматический запуск команд не выполняется.</p>
+  <hr style="border-color:#ffffff20;margin:18px 0">
+  <h3 style="margin:0 0 6px">VRbridge · ADB / Shizuku / ROOT</h3>
+  <p>Единая панель провайдеров. Эта HTML-версия показывает документацию, но не может сама получить системные полномочия.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
+   <div style="padding:12px;border:1px solid #ffffff25;border-radius:12px"><b>ADB USB</b><div style="font-size:11px;color:#aebdd2;margin-top:5px">Доверенный компьютер и USB debugging</div></div>
+   <div style="padding:12px;border:1px solid #ffffff25;border-radius:12px"><b>ADB Wi-Fi</b><div style="font-size:11px;color:#aebdd2;margin-top:5px">Wireless debugging и pairing</div></div>
+   <div style="padding:12px;border:1px solid #ffffff25;border-radius:12px"><b>Shizuku</b><div style="font-size:11px;color:#aebdd2;margin-top:5px">Предоставленные Shizuku API</div></div>
+   <div style="padding:12px;border:1px solid #ffffff25;border-radius:12px"><b>ROOT provider</b><div style="font-size:11px;color:#aebdd2;margin-top:5px">Уже установленный root-провайдер</div></div>
+  </div>
+  <h3 style="margin:16px 0 4px">Туториал подключения</h3>
+  <ol style="color:#c7d5e8;line-height:1.55;padding-left:20px">
+   <li><b>ADB через компьютер:</b> включи параметры разработчика и USB debugging, подключи доверенный компьютер и подтверди ключ отладки на устройстве.</li>
+   <li><b>ADB по Wi-Fi:</b> открой Wireless debugging, выполни штатное сопряжение с доверенным компьютером в одной сети и проверь подключение.</li>
+   <li><b>Shizuku:</b> установи Shizuku из официального источника, активируй поддерживаемым способом и отдельно разреши доступ ARSHony-приложению.</li>
+   <li><b>ROOT:</b> используй только уже установленный доверенный root-провайдер. Подтверди запрос на устройстве; VRbridge не устанавливает root и не обходит защиту.</li>
+   <li><b>Проверка:</b> проверь статус провайдера. Выдавай каждому приложению отдельные разрешения и отзывай их, когда они больше не нужны.</li>
+  </ol>
+  <div style="padding:10px;border:1px solid #8a6b36;border-radius:10px;background:#3a2b1422;color:#f0d9a8;font-size:12px">Безопасность: /etc/shadow хранит только солёные хеши. Администратор может сбросить пароль, но не прочитать исходный. Не записывай пароли, pairing-коды и приватные ключи в логи.</div>
+
  </div>
 </section>
 
