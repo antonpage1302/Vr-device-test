@@ -259,7 +259,7 @@ function systemUptime(){const sec=Math.max(0,Math.floor((performance.now()-SYSTE
 function systemUpdateLabel(){return SYSTEM_UPDATE_LOG.map(x=>x.date+' · '+x.title).join(' | ')}
 
 let cameraReady=false,highQuality=false;
-const ARSET={eyeDwell:false,localSave:true,eyeDelay:1100,ipd:0.064};
+const ARSET={eyeDwell:false,localSave:true,eyeDelay:1100,ipd:0.064,colorMode:'rainbow',background:'passthrough',cardboard:true};
 try{const q=JSON.parse(localStorage.getItem('aros_settings')||'{}');if(q&&typeof q==='object')Object.assign(ARSET,q)}catch(e){}
 IPD=clamp(Number(ARSET.ipd)||0.064,0.052,0.074);
 function saveARSettings(){if(!ARSET.localSave)return;try{localStorage.setItem('aros_settings',JSON.stringify(ARSET))}catch(e){}}
@@ -492,6 +492,8 @@ function drawObject(o,e,active){
   ctx.save();ctx.lineJoin='round';ctx.lineWidth=active?2.0:0.8;
   ctx.strokeStyle=active?'#ffe36b':'rgba(255,255,255,.32)';
   const c=o.col;
+  const colorMode=ARSET.colorMode||'rainbow';
+  const tick=performance.now()*.00022;
   for(const it of list){
     const f=it.f,poly=projectPoly(f.idx);
     if(poly.length<3)continue;
@@ -505,7 +507,12 @@ function drawObject(o,e,active){
       ctx.closePath();
     }
     const l=Math.min(1.1,it.l+(f.cap?.15:0));
-    ctx.fillStyle=`rgb(${Math.min(255,c[0]*l|0)},${Math.min(255,c[1]*l|0)},${Math.min(255,c[2]*l|0)})`;
+    let faceColor;
+    if(colorMode==='rainbow') faceColor=`hsl(${(tick*360+it.d*34+f.idx*19)%360} 88% ${clamp(42+l*24,42,72)}%)`;
+    else if(colorMode==='heat') faceColor=`hsl(${clamp(8+(1-Math.min(1,it.d/7))*48,8,56)} 95% ${clamp(34+l*26,34,68)}%)`;
+    else if(colorMode==='collision'&&(active||performance.now()-(o.flash||-1e9)<420)) faceColor=`hsl(${(performance.now()*.22)%360} 100% 68%)`;
+    else faceColor=`rgb(${Math.min(255,c[0]*l|0)},${Math.min(255,c[1]*l|0)},${Math.min(255,c[2]*l|0)})`;
+    ctx.fillStyle=faceColor;
     ctx.fill('evenodd');ctx.stroke();
   }
   ctx.restore();
@@ -755,6 +762,12 @@ function buildUI(){
     UI.push(mk('set_info','Экспериментальные функции',M_PANEL,[60,75,110],2.2,0,-1.08,{hr:0,still:true,w:.84,fs:.05}));
     UI.push(mk('set_updates',()=> 'Последние обновления: '+systemUpdateLabel(),M_NOTE,[105,155,205],2.2,0,-1.25,{hr:0,still:true,w:1.35,fs:.043}));
     UI.push(mk('set_uptime',()=> 'Время с включения: '+systemUptime(),M_NOTE,[105,190,145],2.2,0,-1.42,{hr:0,still:true,w:1.2,fs:.05}));
+    UI.push(mk('set_color',()=> 'Цвет объектов: '+({rainbow:'Радужный поток',heat:'Тепловой / скоростной',collision:'При касании'}[ARSET.colorMode]||'Радужный поток'),M_CARD,[105,135,220],2.2,0,-1.62,{hr:0,still:true,w:1.15,fs:.05}));
+    UI.push(mk('set_color_btn','Сменить режим',M_GET,[105,135,220],2.2,.68,-1.62,{hr:.14,w:.3,fs:.047,act:()=>{ARSET.colorMode=ARSET.colorMode==='rainbow'?'heat':ARSET.colorMode==='heat'?'collision':'rainbow';saveARSettings();buildUI()}}));
+    UI.push(mk('set_bg',()=> 'Фон: '+(ARSET.background==='passthrough'?'Passthrough / камера':'Black Void'),M_CARD,[75,155,190],2.2,0,-1.84,{hr:0,still:true,w:1.15,fs:.05}));
+    UI.push(mk('set_bg_btn','Переключить фон',M_GET,[75,155,190],2.2,.68,-1.84,{hr:.14,w:.3,fs:.047,act:()=>{ARSET.background=ARSET.background==='passthrough'?'void':'passthrough';saveARSettings();buildUI()}}));
+    UI.push(mk('set_cardboard',()=> 'Cardboard стерео: '+(ARSET.cardboard?'ВКЛ':'ВЫКЛ'),M_CARD,[95,145,210],2.2,0,-2.06,{hr:0,still:true,w:1.15,fs:.05}));
+    UI.push(mk('set_cardboard_btn',()=>ARSET.cardboard?'Выключить':'Включить',M_GET,[95,145,210],2.2,.68,-2.06,{hr:.14,w:.3,fs:.047,act:()=>{ARSET.cardboard=!ARSET.cardboard;saveARSettings();resize();buildUI()}}));
   }else if(app==='multitask'){
     UI.push(mk('mt_title','Открытые приложения',M_KTEXT,[80,190,220],2.2,0,.82,{hr:0,still:true,w:1.3,fs:.08}));
     const list=RECENT_APPS.filter(id=>id!==app&&id!=='home').slice(0,5);
@@ -2260,9 +2273,13 @@ function renderEye(x,w,h,e,t){
   ctx.globalAlpha=1;
   ctx.globalCompositeOperation='source-over';
   ctx.filter='none';
-  if(mode==='ar')drawCamera(0,w,h);
+  if(mode==='ar'&&ARSET.background==='passthrough')drawCamera(0,w,h);
+  else if(mode==='ar'){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);}
   W=w;H=h;F=h*0.9;
-  if(mode==='vr')drawVR(e,w,h,t);
+  if(mode==='vr'){
+    if(ARSET.background==='void'){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);}
+    else drawVR(e,w,h,t);
+  }
   drawObjects(e);
   drawLife(e);
   drawSpatialWindows(e);
@@ -2407,10 +2424,13 @@ function render(t){
   }
 
   ctx.clearRect(0,0,w,h);
-  renderEye(0,half,h,-IPD/2,t);
-  renderEye(half,half,h,IPD/2,t);
-  ctx.fillStyle='#000';
-  ctx.fillRect(half-1,0,2,h);
+  if(ARSET.cardboard){
+    renderEye(0,half,h,-IPD/2,t);
+    renderEye(half,half,h,IPD/2,t);
+    ctx.fillStyle='#000';ctx.fillRect(half-1,0,2,h);
+  }else{
+    renderEye(0,w,h,0,t);
+  }
 
   drawAppTransition(t,w,h);
 
