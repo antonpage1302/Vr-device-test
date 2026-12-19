@@ -254,7 +254,7 @@
   function buildUI() {
     if ($("arshony-system-runtime")) return;
     const style = document.createElement("style");
-    style.textContent = \`
+    style.textContent = `
       #arshony-system-runtime{position:fixed;z-index:100100;inset:0;background:#050a13f5;color:#eef4ff;font:14px Arial;overflow:auto;padding:14px;touch-action:auto}
       #arshony-system-runtime[hidden]{display:none}
       #arshony-system-runtime .asr-shell{max-width:1100px;margin:2vh auto;padding:18px;background:#101d31;border:1px solid #ffffff30;border-radius:18px}
@@ -269,12 +269,12 @@
       #arshony-system-runtime .asr-muted{font-size:11px;color:#9eb0c8}
       #asr-status{padding:10px;background:#07101d;border-radius:9px;color:#b6d3ff;white-space:pre-wrap}
       @media(max-width:720px){#arshony-system-runtime .asr-grid{grid-template-columns:1fr}}
-    \`;
+    `;
     document.head.append(style);
     const panel = document.createElement("section");
     panel.id = "arshony-system-runtime";
     panel.hidden = true;
-    panel.innerHTML = \`
+    panel.innerHTML = `
       <div class="asr-shell">
         <header style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
           <div><h2>ARSHony System Runtime v1.0</h2><div id="asr-admin-state" class="asr-muted">ADMIN LOCKED</div></div>
@@ -309,7 +309,7 @@
           <p class="asr-muted">Изменения сохраняются в пакете ARSHony. Для активного приложения runtime пересоздаёт его изолированный iframe без перезапуска всей ARSHony OS.</p>
         </section>
         <div id="asr-status" style="margin-top:12px">Ожидание.</div>
-      </div>\`;
+      </div>`;
     document.body.append(panel);
 
     $("asr-close").onclick = close;
