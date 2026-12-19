@@ -21,6 +21,12 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #runtimeBridge input,#runtimeBridge textarea,#runtimeBridge select{width:100%;padding:11px 12px;border:1px solid #526987;border-radius:10px;background:#07101d;color:#fff;font:14px Arial;outline:none;touch-action:auto}
 #runtimeBridge button{margin:6px 6px 0 0;touch-action:manipulation}#rbScreen{width:100%;min-height:180px;max-height:42vh;overflow:hidden;background:#02050a;border:1px solid #ffffff25;border-radius:12px;margin-top:12px;display:flex;align-items:center;justify-content:center}#rbScreen canvas{max-width:100%;height:auto}
 #rbStatus,#rbMcpStatus{font-size:12px;color:#b9c9df;white-space:pre-wrap;overflow-wrap:anywhere}#rbTools{max-height:130px;overflow:auto;padding:8px;border-radius:10px;background:#060d18;color:#b9c9df;font:12px monospace;white-space:pre-wrap}
+#jsRuntimeEditor{position:fixed;z-index:95;inset:0;display:none;align-items:center;justify-content:center;padding:14px;background:#020611ef;color:#eef4ff;font:14px Arial,sans-serif;touch-action:auto}
+#jsRuntimeEditor .jr-card{width:min(900px,100%);height:min(92vh,760px);display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid #ffffff35;border-radius:22px;background:linear-gradient(145deg,#17253c,#09111f);box-shadow:0 22px 80px #000b}
+#jsRuntimeEditor input,#jsRuntimeEditor select,#jsRuntimeEditor textarea{width:100%;padding:10px 12px;border:1px solid #526987;border-radius:10px;background:#07101d;color:#fff;font:14px Arial;touch-action:auto}
+#jsRuntimeEditor textarea{flex:1;min-height:220px;resize:vertical;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre;tab-size:2}
+#jsRuntimeEditor .jr-actions{display:flex;gap:8px;flex-wrap:wrap}
+#jsRuntimeEditor button{touch-action:manipulation}
 </style>
 
 </head>
@@ -37,6 +43,15 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
   <div><button id="rbVncConnect">Подключить VNC</button><button id="rbVncDisconnect">Отключить VNC</button></div>
   <div id="rbScreen"><span style="color:#71839d">Экран VNC появится после подключения</span></div><div id="rbStatus">VNC: не подключено</div>
   <hr style="border-color:#ffffff20;margin:18px 0">
+  <h3 style="margin:0 0 4px">XR Link · Quest / Android / DroidDeck / SteamVR</h3>
+  <p>Подключение к внешнему XR-адаптеру на Android, DroidDeck или ПК со SteamVR. Адаптер должен поддерживать протокол ARSHony XR Bridge v1.</p>
+  <label for="rbXrProfile">Профиль устройства</label><select id="rbXrProfile"><option value="quest2">Meta Quest 2</option><option value="quest3">Meta Quest 3</option><option value="quest3s">Meta Quest 3S</option><option value="android">Android host</option><option value="droiddeck">DroidDeck</option><option value="steamvr">SteamVR host</option></select>
+  <label for="rbXrUrl">XR Bridge WebSocket URL</label><input id="rbXrUrl" placeholder="wss://host.example:8765/xr" autocomplete="off" inputmode="url">
+  <label for="rbXrToken">Ключ сопряжения (не сохраняется)</label><input id="rbXrToken" type="password" placeholder="Сессионный ключ" autocomplete="off">
+  <div><button id="rbXrConnect">Подключить XR Bridge</button><button id="rbXrDisconnect">Отключить</button><button id="rbXrPing">Проверить связь</button></div>
+  <div id="rbXrStatus" style="font-size:12px;color:#b9c9df">XR Bridge: не подключено</div><div id="rbXrEvents" style="max-height:100px;overflow:auto;padding:8px;background:#060d18;font:11px monospace;white-space:pre-wrap">События адаптера появятся здесь.</div>
+  <p style="font-size:11px">Протокол: arshony.hello, session.start, adapter.ready, device.status, device.pose, controller.state, stream.status. Это канал управления и телеметрии, а не готовый SteamVR-драйвер: для реального трекинга, видео и аудио требуется отдельный адаптер на хосте. Вне локальной сети используй wss://.</p>
+  <hr style="border-color:#ffffff20;margin:18px 0">
   <h3 style="margin:0 0 4px">MCP · инструменты рантайма</h3>
   <label for="rbMcpUrl">MCP HTTP endpoint (Streamable HTTP)</label><input id="rbMcpUrl" placeholder="https://host.example/mcp" autocomplete="off" inputmode="url">
   <label for="rbMcpToken">Bearer token (необязательно, не сохраняется)</label><input id="rbMcpToken" type="password" placeholder="Токен доступа" autocomplete="off">
@@ -46,6 +61,17 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
  </div>
 </section>
 
+<section id="jsRuntimeEditor" aria-label="JavaScript XR Editor">
+ <div class="jr-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2 style="margin:0">JS Runtime · XR App</h2><div style="color:#9eb2ce;font-size:12px">Отдельные .js-программы · изолированный runtime · stereo output</div></div><button id="jrClose">Закрыть</button></div>
+  <div class="jr-actions"><input id="jrFile" type="file" accept=".js,text/javascript,application/javascript" style="display:none"><button id="jrImport">Импорт .js</button><select id="jrApps" aria-label="Сохранённые программы" style="flex:1;min-width:160px"></select><button id="jrLoad">Открыть</button></div>
+  <input id="jrName" maxlength="80" placeholder="Название приложения.js">
+  <textarea id="jrCode" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="// Код JavaScript приложения ARSHony OS"></textarea>
+  <div class="jr-actions"><button id="jrSave">Сохранить</button><button id="jrSaveRun">Сохранить и запустить</button><button id="jrDelete">Удалить</button><button id="jrAudioToggle">Звук: вкл</button><button id="jrXRCheck">Проверить WebXR</button><span id="jrStatus" style="align-self:center;color:#aebdd2;font-size:12px" aria-live="polite">Готово к импорту</span></div>
+  <div id="jrXRStatus" style="color:#9ebce0;font-size:11px">WebXR: проверка не выполнена · Quest 2 / 3 / 3S доступны через совместимый WebXR-браузер или эмулятор</div><div style="color:#91a4bf;font-size:11px;line-height:1.4">Звук: Web Audio API, стереопанорама и HRTF-позиционирование через аудиовыход браузера. Код выполняется в sandbox Worker, сетевые подключения заблокированы.</div>
+ </div>
+</section>
+<input id="jsRuntimeFilePicker" type="file" accept=".js,text/javascript,application/javascript" hidden>
 <video id="video" autoplay muted playsinline></video>
 <canvas id="screen"></canvas>
 <button id="onlineOpen" style="position:fixed;z-index:20;top:12px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Онлайн</button>
@@ -537,6 +563,7 @@ function itemLabel(b){
 }
 function press(id){
   if(appTransition)return;
+  jsRuntimePlayUiClick();
   const it=ALL.find(b=>b.id===id);
   if(!it||!it.act)return;
   const now=performance.now();
@@ -562,12 +589,19 @@ function buildUI(){
   UI=[];
   if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]]
+      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]],['jsruntime','JS Runtime','jsruntime',[90,205,255]]]
         .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
       const rows=list.length>5?2:1,per=Math.ceil(list.length/rows);
       list.forEach((a,i)=>{const row=i/per|0,n=Math.min(per,list.length-row*per),ci=i-row*per;
         UI.push(mk('app_'+a[0],a[1],M_TILE,a[3],2.45,(ci-(n-1)/2)*.6,rows>1?.3-row*.62:.12,{hr:.3,fs:.065,w:.55,iconType:a[2],gap:800,act:()=>setApp(a[0],true)}))});
     }
+  }else if(app==='jsruntime'){
+    UI.push(mk('jr_title','JavaScript XR Runtime',M_PANEL,[70,150,220],2.2,0,.78,{hr:0,still:true,w:1.25,fs:.052}));
+    UI.push(mk('jr_import','Импорт .js',M_WIDE,[65,155,245],2.2,-.48,.38,{hr:.17,w:.42,fs:.055,act:jsRuntimePick}));
+    UI.push(mk('jr_editor','Редактор кода',M_WIDE,[125,110,235],2.2,.48,.38,{hr:.17,w:.42,fs:.055,act:jsRuntimeOpenEditor}));
+    UI.push(mk('jr_run','▶ Запустить',M_WIDE,[45,190,125],2.2,-.48,.08,{hr:.17,w:.42,fs:.055,act:jsRuntimeRunSelected}));
+    UI.push(mk('jr_stop','■ Остановить',M_WIDE,[235,85,100],2.2,.48,.08,{hr:.17,w:.42,fs:.055,act:jsRuntimeStop}));
+    UI.push(mk('jr_hint','Приложение отображается стереоскопически для обоих глаз',M_NOTE,[120,150,190],2.2,0,-.28,{hr:0,still:true,w:1.3,fs:.043}));
   }else if(app==='settings'){
     UI.push(mk('set_title','Настройки AR OS',M_KTEXT,[140,165,220],2.2,0,.82,{hr:0,still:true,w:1.3,fs:.08}));
     UI.push(mk('set_eye',()=> 'Управление глазами: '+(ARSET.eyeDwell?'ВКЛ':'ВЫКЛ'),M_CARD,[100,145,220],2.2,0,.52,{hr:0,still:true,w:.9,fs:.06}));
@@ -753,6 +787,8 @@ function applyApp(id){
   rememberApp(id);
   gazedIdx=-1;btnHover=null;app=id;appTick=null;
   OBJ=id==='world'?WORLD:id==='letters'?LETTERS:id==='assistant'?[assistantWindow]:[];
+  if(id!=='jsruntime'&&jsRuntimeRunning)jsRuntimeStop();
+  if(id==='jsruntime')jsRuntimeActivate();
   if(id==='assistant'){const psi=frontPose();assistantWindow.p=[head[0]+Math.sin(psi)*2.25,head[1],head[2]-Math.cos(psi)*2.25];assistantWindow.R=Ry(-psi);assistantWindow.p0=assistantWindow.p.slice();}
   assistantWindowVisible=true;
   if(id==='game'){game={st:'idle',score:0,t0:0,next:0,left:30};appTick=gameTick}
@@ -796,7 +832,7 @@ function setApp(id,animated=false){
   ,store:{type:'store',color:[255,95,125]}
   ,tasks:{type:'tasks',color:[60,200,160]}
   ,sysmon:{type:'sysmon',color:[230,90,170]}
-  ,life:{type:'life',color:[90,220,120]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]},emulatovr:{type:'emulatovr',color:[125,105,255]}
+  ,life:{type:'life',color:[90,220,120]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]},emulatovr:{type:'emulatovr',color:[125,105,255]},jsruntime:{type:'jsruntime',color:[90,205,255]}
   }[id]||(STORE.find(x=>x.id===id)?{type:id,color:STORE.find(x=>x.id===id).col}:{type:'home',color:[100,130,180]});
   appTransition={
     target:id,from:app,phase:'zoom',start:performance.now(),duration:360,
@@ -1372,6 +1408,7 @@ function drawLiquidIcon(cx,cy,size,type,color,hover=false,alpha=1){
 
 
 function drawSpatialWindows(e){
+  if(app==='jsruntime'){drawJsRuntimeWindow(e);return;}
   if(app!=='assistant'||!assistantWindowVisible)return;
   const o=assistantWindow;
   const ws=easeOutBack(clamp((performance.now()-winT)/520,0,1));
@@ -2270,6 +2307,7 @@ function tap(){
   const gi=OBJ.findIndex(o=>o.by==='g');
   if(gi>=0){OBJ[gi].by=-1;return}
   if(gazedIdx<0){const gb=hitButton([0,0,-1]);if(gb){press(gb);return}}
+  if(app==='jsruntime'&&jsRuntimeRunning&&jsRuntimeFrame){jsRuntimeFrame.contentWindow.postMessage({type:'arsh-input',event:{type:'tap'}},'*');return}
   if(app==='life'&&gazedIdx<0&&lifeTap())return;
   if(gazedIdx>=0&&OBJ[gazedIdx].by===-1){
     if(OBJ[gazedIdx].pop){OBJ[gazedIdx].pop();return}
@@ -2315,8 +2353,145 @@ addEventListener('keydown',e=>{
 
 setApp('home');
 
-/* ---------- Runtime Bridge: VNC + MCP ---------- */
+
+
+/* ---------- Browser audio + WebXR capability ---------- */
+let jsRuntimeAudioContext=null;
+let jsRuntimeAudioEnabled=true;
+function jsRuntimeGetAudio(){
+ if(!jsRuntimeAudioEnabled)return null;
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return null;
+ if(!jsRuntimeAudioContext)jsRuntimeAudioContext=new AC();
+ if(jsRuntimeAudioContext.state==='suspended')jsRuntimeAudioContext.resume().catch(()=>{});
+ return jsRuntimeAudioContext;
+}
+function jsRuntimePlayTone(opts={}){
+ const ac=jsRuntimeGetAudio();if(!ac)return false;
+ const frequency=Math.max(80,Math.min(2200,Number(opts.frequency)||660));
+ const duration=Math.max(.025,Math.min(1.5,Number(opts.duration)||.12));
+ const volume=Math.max(0,Math.min(.22,Number(opts.volume)||.045));
+ const osc=ac.createOscillator(),gain=ac.createGain();
+ osc.type=['sine','triangle','square','sawtooth'].includes(opts.waveform)?opts.waveform:'sine';
+ osc.frequency.setValueAtTime(frequency,ac.currentTime);
+ gain.gain.setValueAtTime(.0001,ac.currentTime);
+ gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),ac.currentTime+.008);
+ gain.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+duration);
+ const pos=Array.isArray(opts.position)?opts.position:[Math.max(-1,Math.min(1,Number(opts.pan)||0)),0,-1];
+ const panner=ac.createPanner();
+ panner.panningModel='HRTF';panner.distanceModel='inverse';panner.refDistance=1;panner.maxDistance=12;panner.rolloffFactor=1;
+ const xyz=pos.slice(0,3).map(v=>Math.max(-10,Math.min(10,Number(v)||0)));
+ if(panner.positionX){panner.positionX.setValueAtTime(xyz[0],ac.currentTime);panner.positionY.setValueAtTime(xyz[1],ac.currentTime);panner.positionZ.setValueAtTime(xyz[2],ac.currentTime)}
+ else panner.setPosition(xyz[0],xyz[1],xyz[2]);
+ osc.connect(gain);gain.connect(panner);panner.connect(ac.destination);
+ osc.start();osc.stop(ac.currentTime+duration+.02);
+ osc.onended=()=>{osc.disconnect();gain.disconnect();panner.disconnect()};
+ return true;
+}
+function jsRuntimePlayUiClick(){if(!jsRuntimeAudioEnabled)return;jsRuntimePlayTone({frequency:880,duration:.045,volume:.025,position:[0,0,-1]})}
+async function jsRuntimeCheckXR(){
+ const out=document.getElementById('jrXRStatus');if(!out)return;
+ if(!window.isSecureContext){out.textContent='WebXR: нужен HTTPS или localhost';return}
+ if(!navigator.xr||typeof navigator.xr.isSessionSupported!=='function'){out.textContent='WebXR: API не найден. Проверь WebXR-браузер и включение WebXR Emulator.';return}
+ out.textContent='WebXR: проверяем immersive-vr…';
+ try{
+  const supported=await navigator.xr.isSessionSupported('immersive-vr');
+  out.textContent=supported?'WebXR immersive-vr: доступен. Подключи Quest 2 / 3 / 3S или выбери устройство в WebXR Emulator.':'WebXR API есть, но immersive-vr сейчас не поддерживается. Проверь настройки браузера/эмулятора.';
+ }catch(e){out.textContent='WebXR: '+(e.message||'проверка не удалась')}
+}
+
+/* ---------- JavaScript XR Runtime ---------- */
+let jsRuntimeApps=[];
+let jsRuntimeSelected='';
+let jsRuntimeFrame=null;
+let jsRuntimeBitmap=null;
+let jsRuntimeRunning=false;
+let jsRuntimeTitle='JavaScript XR App';
+const jsRuntimeWindow={p:[0,0,-2.25],R:Ry(0),w:1.62,h:1.02};
+try{jsRuntimeApps=JSON.parse(localStorage.getItem('aros_js_apps')||'[]');if(!Array.isArray(jsRuntimeApps))jsRuntimeApps=[]}catch(e){jsRuntimeApps=[]}
+jsRuntimeSelected=jsRuntimeApps[0]?.id||'';
+const jsRuntimeCurrentApp=()=>jsRuntimeApps.find(x=>x.id===jsRuntimeSelected)||null;
+function jsRuntimeSaveAll(){try{localStorage.setItem('aros_js_apps',JSON.stringify(jsRuntimeApps))}catch(e){jsRuntimeStatus('Не удалось сохранить: хранилище переполнено')}}
+function jsRuntimeStatus(s){const el=document.getElementById('jrStatus');if(el)el.textContent=s}
+function jsRuntimeActivate(){const psi=frontPose();jsRuntimeWindow.p=[head[0]+Math.sin(psi)*2.25,head[1]+.05,head[2]-Math.cos(psi)*2.25];jsRuntimeWindow.R=Ry(-psi);jsRuntimeRefreshSelect();jsRuntimeCheckXR()}
+function jsRuntimeRefreshSelect(){const sel=document.getElementById('jrApps');if(!sel)return;sel.innerHTML='';jsRuntimeApps.forEach(a=>{const o=document.createElement('option');o.value=a.id;o.textContent=a.name;sel.appendChild(o)});if(jsRuntimeSelected&&jsRuntimeApps.some(a=>a.id===jsRuntimeSelected))sel.value=jsRuntimeSelected;else if(jsRuntimeApps.length){jsRuntimeSelected=jsRuntimeApps[0].id;sel.value=jsRuntimeSelected}}
+function jsRuntimeOpenEditor(){const p=document.getElementById('jsRuntimeEditor');if(!p)return;jsRuntimeRefreshSelect();const a=jsRuntimeCurrentApp();document.getElementById('jrName').value=a?.name||'My XR App.js';document.getElementById('jrCode').value=a?.code||"ARSHony.app.onStart(() => {\n  ARSHony.window.setTitle('My XR App');\n});\n\nARSHony.app.onFrame((time, dt) => {\n  const {ctx, canvas} = ARSHony;\n  ctx.fillStyle = '#101a30'; ctx.fillRect(0,0,canvas.width,canvas.height);\n  ctx.fillStyle = '#fff'; ctx.font = '48px sans-serif';\n  ctx.fillText('Hello ARSHony!', 80, 120);\n});";p.style.display='flex'}
+function jsRuntimeCloseEditor(){const p=document.getElementById('jsRuntimeEditor');if(p)p.style.display='none'}
+function jsRuntimeSaveEditor(){const name=(document.getElementById('jrName').value.trim()||'My XR App.js').replace(/[\\/:*?"<>|]/g,'_'),code=document.getElementById('jrCode').value;if(!code.trim()){jsRuntimeStatus('Код пустой');return false}if(new Blob([code]).size>512*1024){jsRuntimeStatus('Максимальный размер программы: 512 КБ');return false}let a=jsRuntimeCurrentApp();if(a){a.name=name.toLowerCase().endsWith('.js')?name:name+'.js';a.code=code}else{a={id:'js_'+Date.now().toString(36),name:name.toLowerCase().endsWith('.js')?name:name+'.js',code};jsRuntimeApps.push(a);jsRuntimeSelected=a.id}jsRuntimeSaveAll();jsRuntimeRefreshSelect();jsRuntimeStatus('Сохранено: '+a.name);return true}
+function jsRuntimeLoadSelected(){const a=jsRuntimeCurrentApp();if(!a){jsRuntimeOpenEditor();jsRuntimeStatus('Сначала импортируй .js-файл');return}document.getElementById('jrName').value=a.name;document.getElementById('jrCode').value=a.code;jsRuntimeStatus('Загружено: '+a.name)}
+function jsRuntimePick(){const f=document.getElementById('jsRuntimeFilePicker');if(f)f.click()}
+async function jsRuntimeImportFile(file){if(!file)return;if(!/\.js$/i.test(file.name)){jsRuntimeStatus('Поддерживаются только .js-файлы');return}if(file.size>512*1024){jsRuntimeStatus('Файл больше лимита 512 КБ');return}const code=await file.text(),id='js_'+Date.now().toString(36);jsRuntimeApps.push({id,name:file.name.slice(0,80),code});jsRuntimeSelected=id;jsRuntimeSaveAll();jsRuntimeRefreshSelect();jsRuntimeOpenEditor();jsRuntimeStatus('Импортировано: '+file.name)}
+function jsRuntimeDeleteSelected(){const a=jsRuntimeCurrentApp();if(!a)return;jsRuntimeApps=jsRuntimeApps.filter(x=>x.id!==a.id);jsRuntimeSelected=jsRuntimeApps[0]?.id||'';jsRuntimeSaveAll();jsRuntimeRefreshSelect();jsRuntimeLoadSelected();jsRuntimeStatus('Приложение удалено')}
+function jsRuntimeStop(){if(jsRuntimeFrame){try{jsRuntimeFrame.contentWindow.postMessage({type:'arsh-stop'},'*')}catch(e){}jsRuntimeFrame.remove();jsRuntimeFrame=null}jsRuntimeRunning=false;if(jsRuntimeBitmap){jsRuntimeBitmap.close();jsRuntimeBitmap=null}jsRuntimeStatus('Приложение остановлено')}
+function jsRuntimeRunSelected(){
+ if(document.getElementById('jsRuntimeEditor')?.style.display==='flex'&&!jsRuntimeSaveEditor())return;
+ const a=jsRuntimeCurrentApp();if(!a){jsRuntimeOpenEditor();jsRuntimeStatus('Импортируй или создай .js-программу');return}
+ jsRuntimeStop();
+ const frame=document.createElement('iframe');frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;left:-2000px;top:-2000px;width:1024px;height:640px;border:0;opacity:.001;pointer-events:none';
+ const safeSource=JSON.stringify(a.code).replace(/</g,'\\u003c');
+ const workerLines=[
+  'const source=__SOURCE__;',
+  'const canvas=new OffscreenCanvas(1024,640);const ctx=canvas.getContext("2d");',
+  'let startHandler=null,frameHandler=null,stopHandler=null,tapHandler=null;',
+  'const api={version:"1.0.0",canvas,ctx,display:{mode:"stereo"},audio:{playTone:opts=>postMessage({type:"audio-tone",options:opts||{}}),click:()=>postMessage({type:"audio-tone",options:{frequency:880,duration:.045,volume:.025}})},log:(...v)=>postMessage({type:"log",text:v.map(x=>String(x)).join(" ")}),window:{setTitle:t=>postMessage({type:"title",title:String(t)})},app:{onStart:f=>{if(typeof f==="function")startHandler=f},onFrame:f=>{if(typeof f==="function")frameHandler=f},onStop:f=>{if(typeof f==="function")stopHandler=f}},input:{onTap:f=>{if(typeof f==="function")tapHandler=f}},stop:()=>{postMessage({type:"stopped"});close()}};',
+  'try{new Function("ARSHony","canvas","ctx",source)(api,canvas,ctx);if(startHandler)startHandler();postMessage({type:"ready"})}catch(e){postMessage({type:"error",message:e.message,stack:e.stack})}',
+  'const tick=async()=>{try{if(frameHandler)frameHandler(performance.now(),.033);const bitmap=await createImageBitmap(canvas);postMessage({type:"frame",bitmap},[bitmap])}catch(e){postMessage({type:"error",message:e.message})}setTimeout(tick,33)};tick();',
+  'self.onmessage=e=>{if(e.data&&e.data.type==="stop"){try{if(stopHandler)stopHandler()}catch(_){}close()}else if(e.data&&e.data.type==="input"&&tapHandler){try{tapHandler(e.data.event)}catch(err){postMessage({type:"error",message:err.message})}}};'
+ ];
+ const workerSource=workerLines.join('\n').replace('__SOURCE__',safeSource);
+ const bootstrap=[
+  'const workerBlob=new Blob(['+JSON.stringify(workerSource)+'],{type:"text/javascript"});',
+  'const worker=new Worker(URL.createObjectURL(workerBlob));',
+  'worker.onmessage=e=>{const d=e.data||{};if(d.type==="frame"&&d.bitmap){parent.postMessage({type:"arsh-js-frame",bitmap:d.bitmap},"*",[d.bitmap]);return}parent.postMessage({type:"arsh-js-event",event:d},"*")};',
+  'addEventListener("message",e=>{if(e.source!==parent||!e.data)return;if(e.data.type==="arsh-stop")worker.postMessage({type:"stop"});else if(e.data.type==="arsh-input")worker.postMessage({type:"input",event:e.data.event})});'
+ ].join('\n');
+ frame.srcdoc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'; worker-src blob:; connect-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'"><script>'+bootstrap.replace(/<\/script/gi,'<\\/script')+'<\/script>';
+ document.body.appendChild(frame);jsRuntimeFrame=frame;jsRuntimeRunning=true;jsRuntimeStatus('Запуск '+a.name+'…');jsRuntimeTitle=a.name;jsRuntimeCloseEditor();
+}
+function drawJsRuntimeWindow(e){
+ const o=jsRuntimeWindow,w=o.w,h=o.h,local=[[-w/2,-h/2,0],[w/2,-h/2,0],[w/2,h/2,0],[-w/2,h/2,0]];
+ const pts=local.map(v=>{const r=mv(o.R,v);return pr(toCam([o.p[0]+r[0],o.p[1]+r[1],o.p[2]+r[2]],e))});if(pts.some(p=>!p))return;
+ const minX=Math.min(...pts.map(p=>p[0])),maxX=Math.max(...pts.map(p=>p[0])),minY=Math.min(...pts.map(p=>p[1])),maxY=Math.max(...pts.map(p=>p[1])),ww=maxX-minX,hh=maxY-minY;
+ ctx.save();ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<4;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.clip();ctx.fillStyle='rgba(5,12,25,.94)';ctx.fillRect(minX,minY,ww,hh);
+ if(jsRuntimeBitmap)ctx.drawImage(jsRuntimeBitmap,minX,minY,ww,hh);else{ctx.fillStyle='rgba(255,255,255,.9)';ctx.font=Math.max(12,hh*.055)+'px Arial';ctx.textAlign='center';ctx.fillText('Импортируй .js и нажми «Запустить»',minX+ww/2,minY+hh/2)}
+ ctx.fillStyle='rgba(5,12,25,.88)';ctx.fillRect(minX,minY,ww,Math.max(22,hh*.09));ctx.fillStyle='#eaf4ff';ctx.font='bold '+Math.max(11,hh*.035)+'px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(jsRuntimeTitle,minX+ww*.025,minY+Math.max(11,hh*.045),ww*.9);ctx.restore();
+ ctx.save();ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<4;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.lineWidth=1.5;ctx.strokeStyle='rgba(180,220,255,.75)';ctx.stroke();ctx.restore();
+}
+window.addEventListener('message',e=>{if(!jsRuntimeFrame||e.source!==jsRuntimeFrame.contentWindow)return;const d=e.data||{};if(d.type==='arsh-js-frame'&&d.bitmap){if(jsRuntimeBitmap)jsRuntimeBitmap.close();jsRuntimeBitmap=d.bitmap}else if(d.type==='arsh-js-event'&&d.event){const v=d.event;if(v.type==='title')jsRuntimeTitle=String(v.title||'JavaScript XR App').slice(0,80);else if(v.type==='error'){jsRuntimeStatus('Ошибка JS: '+(v.message||'unknown error'));console.error('ARSHony JS app:',v.stack||v.message)}else if(v.type==='audio-tone')jsRuntimePlayTone(v.options||{});else if(v.type==='log')jsRuntimeStatus(String(v.text||'').slice(0,180));else if(v.type==='ready')jsRuntimeStatus('Работает: '+jsRuntimeTitle);else if(v.type==='stopped'){jsRuntimeRunning=false;jsRuntimeStatus('Приложение завершило работу')}}});
+document.getElementById('jsRuntimeFilePicker')?.addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];jsRuntimeImportFile(f).catch(err=>jsRuntimeStatus('Ошибка импорта: '+err.message));e.target.value=''});
+document.getElementById('jrImport')?.addEventListener('click',jsRuntimePick);
+document.getElementById('jrClose')?.addEventListener('click',jsRuntimeCloseEditor);
+document.getElementById('jrSave')?.addEventListener('click',jsRuntimeSaveEditor);
+document.getElementById('jrSaveRun')?.addEventListener('click',jsRuntimeRunSelected);
+document.getElementById('jrDelete')?.addEventListener('click',jsRuntimeDeleteSelected);
+document.getElementById('jrAudioToggle')?.addEventListener('click',()=>{jsRuntimeAudioEnabled=!jsRuntimeAudioEnabled;document.getElementById('jrAudioToggle').textContent='Звук: '+(jsRuntimeAudioEnabled?'вкл':'выкл');if(jsRuntimeAudioEnabled)jsRuntimePlayUiClick()});
+document.getElementById('jrXRCheck')?.addEventListener('click',jsRuntimeCheckXR);
+document.getElementById('jrLoad')?.addEventListener('click',()=>{jsRuntimeSelected=document.getElementById('jrApps').value;jsRuntimeLoadSelected()});
+document.getElementById('jrApps')?.addEventListener('change',e=>{jsRuntimeSelected=e.target.value});
+
+/* ---------- Runtime Bridge: VNC + XR Link + MCP ---------- */
 let rbRfb=null,rbMcpSession=null,rbMcpId=0,rbMcpEndpoint='',rbMcpToken='';
+let rbXrSocket=null,rbXrSeq=0;
+const rbXrLog=message=>{const el=rbEl('rbXrEvents');if(el)el.textContent=(new Date().toLocaleTimeString()+' · '+String(message).slice(0,180)+'\\n'+el.textContent).slice(0,2000)};
+const rbXrStatus=message=>{const el=rbEl('rbXrStatus');if(el)el.textContent=message};
+function rbXrSend(type,payload={}){if(!rbXrSocket||rbXrSocket.readyState!==WebSocket.OPEN){rbXrStatus('XR Bridge: нет соединения');return false}rbXrSocket.send(JSON.stringify({protocol:'arshony-xr-bridge',version:1,id:++rbXrSeq,type,payload,ts:Date.now()}));return true}
+function rbXrDisconnect(){const socket=rbXrSocket;rbXrSocket=null;if(socket)try{socket.close(1000,'User disconnected')}catch(e){}if(rbEl('rbXrToken'))rbEl('rbXrToken').value='';rbXrStatus('XR Bridge: отключено');rbXrLog('Соединение закрыто')}
+function rbXrConnect(){
+ const url=rbEl('rbXrUrl')?.value.trim()||'',profile=rbEl('rbXrProfile')?.value||'quest3',token=rbEl('rbXrToken')?.value||'';
+ if(!url.startsWith('ws://')&&!url.startsWith('wss://')){rbXrStatus('Укажи ws:// или wss:// URL адаптера');return}
+ if(location.protocol==='https:'&&url.startsWith('ws://')){rbXrStatus('HTTPS блокирует ws://. Используй wss://');return}
+ rbXrDisconnect();
+ try{
+  rbXrStatus('XR Bridge: подключение к '+profile+'…');
+  const socket=new WebSocket(url);rbXrSocket=socket;
+  socket.addEventListener('open',()=>{if(rbXrSocket!==socket)return;rbXrSend('arshony.hello',{client:'ARSHony OS',clientVersion:'1.0',profile,token,capabilities:['device-status','pose-telemetry','controller-state','stream-status']});rbXrSend('session.start',{profile,requested:['tracking','controllers','video-status','audio-status']});rbXrStatus('WebSocket подключён · ожидание adapter.ready');rbXrLog('Канал открыт: '+profile)});
+  socket.addEventListener('message',event=>{if(rbXrSocket!==socket)return;let msg;try{msg=JSON.parse(event.data)}catch(e){rbXrLog('Некорректный JSON проигнорирован');return}if(!msg||msg.protocol!=='arshony-xr-bridge'||Number(msg.version)!==1){rbXrLog('Неизвестный протокол проигнорирован');return}const p=msg.payload||{};switch(msg.type){case'adapter.ready':rbXrStatus('Адаптер готов · '+(p.name||profile)+' · '+(p.version||'v1'));rbXrLog('Адаптер подтвердил готовность');break;case'device.status':rbXrStatus('Устройство: '+(p.state||'статус обновлён')+(p.device?' · '+p.device:''));rbXrLog('device.status получен');break;case'device.pose':rbXrLog('Телеметрия позы получена'+(p.device?' · '+p.device:''));break;case'controller.state':rbXrLog('Состояние контроллера получено'+(p.handedness?' · '+p.handedness:''));break;case'stream.status':rbXrLog('Поток '+(p.kind||'media')+': '+(p.state||'обновлён'));break;case'pong':rbXrLog('Ping подтверждён');break;case'error':rbXrStatus('Ошибка адаптера: '+(p.message||'unknown'));break;default:rbXrLog('Событие: '+msg.type)}});
+  socket.addEventListener('error',()=>{if(rbXrSocket===socket)rbXrStatus('Ошибка WebSocket · проверь URL, TLS и доступность хоста')});
+  socket.addEventListener('close',event=>{if(rbXrSocket!==socket)return;rbXrSocket=null;rbXrStatus('Отключено · код '+event.code);rbXrLog('WebSocket закрыт')});
+ }catch(e){rbXrSocket=null;rbXrStatus('Ошибка: '+(e.message||String(e)))}
+}
+function rbXrPing(){if(rbXrSend('ping',{clientTime:Date.now()}))rbXrLog('Ping отправлен')}
+
 const rbEl=id=>document.getElementById(id);
 function rbStatus(msg){if(rbEl('rbStatus'))rbEl('rbStatus').textContent=msg}
 function rbMcpStatus(msg){if(rbEl('rbMcpStatus'))rbEl('rbMcpStatus').textContent=msg}
@@ -2373,7 +2548,7 @@ async function rbConnectMcp(){
  }catch(e){rbMcpSession=null;rbMcpStatus('MCP: ошибка · '+(e.message||String(e))+'\\nПроверь CORS, HTTPS, endpoint, авторизацию и поддержку Streamable HTTP.')}
 }
 function rbDisconnectMcp(){rbMcpSession=null;rbMcpEndpoint='';rbMcpToken='';if(rbEl('rbMcpToken'))rbEl('rbMcpToken').value='';if(rbEl('rbTools'))rbEl('rbTools').textContent='Список инструментов появится после подключения.';rbMcpStatus('MCP: локальные данные сессии сброшены. Для закрытия серверной сессии endpoint должен поддерживать DELETE.');}
-rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEventListener('click',rbConnectVnc);rbEl('rbVncDisconnect')?.addEventListener('click',rbDisconnectVnc);rbEl('rbMcpConnect')?.addEventListener('click',rbConnectMcp);rbEl('rbMcpDisconnect')?.addEventListener('click',rbDisconnectMcp);
+rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbXrConnect')?.addEventListener('click',rbXrConnect);rbEl('rbXrDisconnect')?.addEventListener('click',rbXrDisconnect);rbEl('rbXrPing')?.addEventListener('click',rbXrPing);rbEl('rbVncConnect')?.addEventListener('click',rbConnectVnc);rbEl('rbVncDisconnect')?.addEventListener('click',rbDisconnectVnc);rbEl('rbMcpConnect')?.addEventListener('click',rbConnectMcp);rbEl('rbMcpDisconnect')?.addEventListener('click',rbDisconnectMcp);
 
 /* ---------- Старт ---------- */
 $('start').addEventListener('click',async()=>{
