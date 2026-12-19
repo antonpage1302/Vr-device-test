@@ -35,3 +35,7 @@
 ## 📄 Лицензия
 Проект распространяется под открытой лицензией GNU General Public License v3.0 — подробности в файле [LICENSE](LICENSE).  
 *Для коммерческого использования и индивидуального лицензирования (Dual Licensing) свяжитесь с автором проекта.*
+
+## ARSHony OS Application Platform v3.0
+
+The OS now includes an in-browser package manager, per-app permissions, Ed25519 signature inspection, isolated app frames, and a runtime bridge. See [APP-PLATFORM-V3.md](APP-PLATFORM-V3.md) for package format, security boundaries, compatibility notes, and testing.
