@@ -110,7 +110,9 @@ const defaults={
  '/etc/security.conf':'root_login=local-runtime-only\\npassword_storage=PBKDF2-SHA256\\nandroid_host_access=disabled\\n',
  '/root/root.js':'// ARSHony ROOT capability request marker\\nconst protocol = "RTOO";\\n',
  '/bin/arshony-shell':'#!/arshony/runtime\\n# Virtual shell placeholder; no host command execution.\\n',
- '/system/runtime.html':'<!doctype html><html><body><h1>ARSHony Runtime</h1></body></html>',
+ '/system/runtime.html':'<!doctype html><html><body><h1>ARSHony Runtime</h1><script src="./os-platform-v3.js"></script>
+<script src="./sdk/arshony-sdk-studio.js"></script>
+</body></html>',
  '/apps/welcome/index.html':'<!doctype html><html><body style="font:20px sans-serif"><h1>Welcome to ARSHony</h1><p>Editable demo app.</p></body></html>',
  '/apps/welcome/style.css':'body{background:#101b2d;color:white;padding:24px;font-family:Arial}',
  '/apps/welcome/app.js':'console.log("ARSHony demo app ready")',
