@@ -89,10 +89,10 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 <section id="webBrowserPanel" style="display:none;position:fixed;z-index:90;inset:0;background:#07101d;color:#eef4ff;font:14px Arial;touch-action:auto;flex-direction:column">
  <header style="display:flex;gap:8px;align-items:center;padding:10px;background:#101e32">
   <button id="webBack">←</button><button id="webReload">↻</button>
-  <input id="webAddress" value="https://example.com" placeholder="https://example.com" inputmode="url" style="flex:1;min-width:0;padding:11px;border:1px solid #526987;border-radius:10px;background:#07101d;color:white">
+  <button id="webNewTab" title="Новая вкладка">＋</button><input id="webAddress" value="https://example.com" placeholder="https://example.com" inputmode="url" style="flex:1;min-width:0;padding:11px;border:1px solid #526987;border-radius:10px;background:#07101d;color:white">
   <button id="webGo">Перейти</button><button id="webClose">✕</button>
  </header>
- <div style="padding:6px 12px;color:#aebdd2;font-size:11px">ARSHony WebView · сайты могут запрещать встраивание через iframe. Не вводи секреты на недоверенных страницах.</div>
+ <div id="webTabs" style="display:flex;gap:6px;overflow:auto;padding:7px 10px;background:#0b1525"></div><div style="padding:6px 12px;color:#aebdd2;font-size:11px">ARSHony WebView · сайты могут запрещать встраивание через iframe. Не вводи секреты на недоверенных страницах.</div>
  <iframe id="webFrame" title="ARSHony Browser" src="about:blank" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-downloads" style="border:0;flex:1;width:100%;background:white"></iframe>
 </section>
 \n
@@ -152,6 +152,25 @@ $('rootLogin').onclick=async()=>{const p=$('rootPass').value,a=accounts.root;if(
 }
 $('deskOpen').onclick=()=>{root.style.display='block';page('home')};$('deskClose').onclick=()=>root.style.display='none';root.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
 window.ARSHonyVirtualOS={version:'1.0',filesystem:fs,read:p=>fs[path(p)]??null,list,write:(p,v)=>{p=path(p);if(typeof v!=='string')throw Error('Text only');fs[p]=v;persist()},getMode:()=>currentUser};
+})();
+</script>
+
+<script>
+(()=>{'use strict';
+const panel=document.getElementById('webBrowserPanel'),frame=document.getElementById('webFrame'),address=document.getElementById('webAddress'),tabsEl=document.getElementById('webTabs');
+if(!panel||!frame||!address||!tabsEl)return;
+let tabs=[{id:1,url:'https://example.com',title:'Новая вкладка'}],active=1,next=2;
+const tab=()=>tabs.find(t=>t.id===active);
+function draw(){tabsEl.innerHTML='';tabs.forEach(t=>{const b=document.createElement('button');b.textContent=(t.id===active?'● ':'')+(t.title||'Вкладка');b.onclick=()=>activate(t.id);tabsEl.appendChild(b)});const close=document.createElement('button');close.textContent='×';close.title='Закрыть вкладку';close.onclick=closeTab;tabsEl.appendChild(close)}
+function activate(id){active=id;const t=tab();if(!t)return;address.value=t.url;frame.src=t.url;draw()}
+function go(){let raw=address.value.trim();if(!raw)return;if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw))raw='https://'+raw;let u;try{u=new URL(raw)}catch(e){return alert('Некорректный адрес')};if(!['http:','https:'].includes(u.protocol))return alert('Разрешены только HTTP и HTTPS');tab().url=u.href;tab().title=u.hostname;frame.src=u.href;draw()}
+function closeTab(){if(tabs.length===1){tabs[0]={id:next++,url:'about:blank',title:'Новая вкладка'};activate(tabs[0].id);return}tabs=tabs.filter(t=>t.id!==active);activate(tabs[Math.max(0,tabs.length-1)].id)}
+document.getElementById('webNewTab')?.addEventListener('click',()=>{const t={id:next++,url:'about:blank',title:'Новая вкладка'};tabs.push(t);activate(t.id)});
+document.getElementById('webGo')?.addEventListener('click',go);address.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+document.getElementById('webReload')?.addEventListener('click',()=>{frame.src=tab().url});
+document.getElementById('webBack')?.addEventListener('click',()=>{try{frame.contentWindow.history.back()}catch(e){alert('История недоступна для этого сайта')}});
+document.getElementById('webBrowserOpen')?.addEventListener('click',()=>{panel.style.display='flex';if(frame.src==='about:blank'&&tab().url!=='about:blank')frame.src=tab().url});
+draw();
 })();
 </script>
 \n<video id="video" autoplay muted playsinline></video>
