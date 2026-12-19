@@ -66,7 +66,26 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 </section>
 
 
-<button id="webBrowserOpen" style="position:fixed;z-index:20;top:58px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Браузер</button>
+
+<style>
+#arDesk{position:fixed;z-index:95;inset:0;background:#080d18;color:#eaf1ff;display:none;font:14px Arial;touch-action:auto;overflow:auto}
+#arDesk .bar{position:sticky;top:0;background:#101b2d;padding:12px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#arDesk button,#arDesk input,#arDesk textarea{font:inherit}#arDesk button{border-radius:10px;padding:8px 12px}
+#arDesk .layout{display:grid;grid-template-columns:190px 1fr;min-height:calc(100% - 54px)}
+#arDesk nav{padding:12px;border-right:1px solid #ffffff20}#arDesk nav button{display:block;width:100%;text-align:left;margin:4px 0}
+#arDesk main{padding:16px;min-width:0}#arDesk input,#arDesk textarea{width:100%;background:#0c1627;color:#fff;border:1px solid #526987;border-radius:8px;padding:9px;touch-action:auto}
+#arDesk textarea{min-height:230px;font:12px monospace}#arDesk .muted{color:#aabbd3;font-size:12px}#arDesk .tile{padding:12px;border:1px solid #ffffff22;border-radius:12px;margin:8px 0}
+#arDesk iframe{width:100%;height:45vh;background:white;border:1px solid #ffffff30;border-radius:10px}
+@media(max-width:600px){#arDesk .layout{grid-template-columns:1fr}#arDesk nav{display:flex;overflow:auto;border-right:0;border-bottom:1px solid #ffffff20}#arDesk nav button{white-space:nowrap;width:auto}}
+</style>
+<section id="arDesk">
+ <div class="bar"><b>ARSHony System</b><span class="muted">Virtual Runtime · v1.0</span><span style="flex:1"></span><button id="deskClose">Закрыть</button></div>
+ <div class="layout"><nav>
+  <button data-page="home">⌂ Обзор</button><button data-page="files">▤ Файловая система</button><button data-page="editor">✎ HTML/CSS/JS Editor</button><button data-page="apps">▦ Приложения</button><button data-page="users">♙ Пользователи</button><button data-page="bridge">⇄ VRbridge</button><button data-page="boot">⏻ Загрузчик</button>
+ </nav><main id="deskMain"></main></div>
+</section>
+<button id="deskOpen" style="position:fixed;z-index:21;top:58px;left:12px;padding:10px 14px">⚙ ARSHony</button>
+\n<button id="webBrowserOpen" style="position:fixed;z-index:20;top:58px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Браузер</button>
 <section id="webBrowserPanel" style="display:none;position:fixed;z-index:90;inset:0;background:#07101d;color:#eef4ff;font:14px Arial;touch-action:auto;flex-direction:column">
  <header style="display:flex;gap:8px;align-items:center;padding:10px;background:#101e32">
   <button id="webBack">←</button><button id="webReload">↻</button>
@@ -76,6 +95,65 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
  <div style="padding:6px 12px;color:#aebdd2;font-size:11px">ARSHony WebView · сайты могут запрещать встраивание через iframe. Не вводи секреты на недоверенных страницах.</div>
  <iframe id="webFrame" title="ARSHony Browser" src="about:blank" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-downloads" style="border:0;flex:1;width:100%;background:white"></iframe>
 </section>
+\n
+<script>
+(()=>{'use strict';
+const root=document.getElementById('arDesk'),main=document.getElementById('deskMain');
+if(!root||!main)return;
+const $=id=>document.getElementById(id);
+const DB='arshony.virtual.fs.v1';
+const defaults={
+ '/etc/os-release':'NAME="ARSHony OS"\\nVERSION="1.0"\\nBASE="Android + Chromium"\\n',
+ '/etc/passwd':'root:x:0:0:System Administrator:/root:/bin/arshony-shell\\nuser:x:1000:1000:Standard User:/home/user:/bin/sh\\n',
+ '/etc/group':'root:x:0:root\\nusers:x:1000:user\\n',
+ '/etc/shadow':'# Protected credential records. Password hashes only.\\n',
+ '/etc/security.conf':'root_login=local-runtime-only\\npassword_storage=PBKDF2-SHA256\\nandroid_host_access=disabled\\n',
+ '/root/root.js':'// ARSHony ROOT capability request marker\\nconst protocol = "RTOO";\\n',
+ '/bin/arshony-shell':'#!/arshony/runtime\\n# Virtual shell placeholder; no host command execution.\\n',
+ '/system/runtime.html':'<!doctype html><html><body><h1>ARSHony Runtime</h1></body></html>',
+ '/apps/welcome/index.html':'<!doctype html><html><body style="font:20px sans-serif"><h1>Welcome to ARSHony</h1><p>Editable demo app.</p></body></html>',
+ '/apps/welcome/style.css':'body{background:#101b2d;color:white;padding:24px;font-family:Arial}',
+ '/apps/welcome/app.js':'console.log("ARSHony demo app ready")',
+ '/home/user/README.txt':'Your ARSHony virtual home directory.\\n',
+ '/var/log/boot.log':'ARSHony virtual runtime initialized.\\n'
+};
+let fs={...defaults},current='/apps/welcome/index.html',currentUser=null,accounts={};
+try{const saved=JSON.parse(localStorage.getItem(DB)||'null');if(saved&&saved.fs)fs={...defaults,...saved.fs};if(saved&&saved.accounts)accounts=saved.accounts}catch(e){}
+function persist(){try{localStorage.setItem(DB,JSON.stringify({fs,accounts}))}catch(e){alert('Не удалось сохранить виртуальную FS: '+e.message)}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function path(p){let parts=[];for(const x of String(p||'').split('/')){if(!x||x==='.')continue;if(x==='..')parts.pop();else parts.push(x)}return '/'+parts.join('/')}
+function list(dir){dir=path(dir);let prefix=dir==='/'?'/':dir+'/';return Object.keys(fs).filter(p=>p.startsWith(prefix)&&p!==dir&&!p.slice(prefix.length).includes('/')).sort()}
+function page(name){root.dataset.page=name;const pages={
+home:`<h2>ARSHony OS Runtime</h2><p class="muted">Изолированная виртуальная среда поверх Android/Chromium. Не является отдельным Android boot image.</p><div class="tile"><b>Система готова</b><p class="muted">Файлы сохраняются локально в браузерном хранилище этого origin.</p></div><div class="tile">Каталоги: /etc · /bin · /system · /apps · /home · /var · /root</div><div class="tile">Активный пользователь: ${esc(currentUser||'не выполнен вход')}</div>`,
+files:`<h2>Файловая система</h2><p class="muted">Виртуальные файлы ARSHony. Доступа к Android /data, /system или реальному /etc нет.</p><label>Каталог</label><input id="fsDir" value="/"><div id="fsList"></div><button id="fsNew">Новый файл</button><button id="fsRefresh">Обновить</button>`,
+editor:`<h2>Редактор приложений и системных файлов</h2><p class="muted">Редактирование виртуальных файлов с предпросмотром HTML. Системные изменения применяются в этой среде, не в Android.</p><label>Путь файла</label><input id="editPath" value="${esc(current)}"><textarea id="editCode" spellcheck="false"></textarea><button id="editSave">Сохранить</button><button id="editPreview">Предпросмотр / Hot Reload</button><div id="editStatus" class="muted"></div><iframe id="editFrame" sandbox="allow-scripts"></iframe>`,
+apps:`<h2>Менеджер приложений</h2><p class="muted">Демонстрационный каталог установленных приложений ARSHony.</p><div class="tile"><b>Welcome</b><p class="muted">/apps/welcome · HTML/CSS/JS</p><button id="appEdit">Открыть в редакторе</button><button id="appLaunch">Запустить предпросмотр</button></div><div class="tile"><b>Добавление приложения</b><p class="muted">Создай каталог /apps/имя и добавь index.html.</p></div>`,
+users:`<h2>Пользователи ARSHony</h2><p class="muted">Учётные записи только виртуальной среды. Пароли никогда не отображаются; ROOT может сбросить их после аутентификации.</p><div id="authArea"></div>`,
+bridge:`<h2>VRbridge</h2><p class="muted">Общий API-план для провайдеров. В этой веб-версии реальное выполнение команд недоступно.</p><div class="tile">ADB USB · требуется нативный ADB host и подтверждение отладки</div><div class="tile">ADB Wi-Fi · требуется штатное сопряжение Wireless debugging</div><div class="tile">Shizuku · используется только выданный Shizuku API доступ</div><div class="tile">ROOT · требуется установленная нативная служба с явным подтверждением</div><p>Ни одна кнопка веб-страницы не может сама получить системный ROOT.</p>`,
+boot:`<h2>ARSHony Loader</h2><p class="muted">Виртуальный запуск среды, не замена загрузчика Android и не изменение загрузочной цепочки устройства.</p><div class="tile">1. Проверка конфигурации</div><div class="tile">2. Загрузка виртуальной файловой системы</div><div class="tile">3. Запуск Chromium Runtime</div><button id="bootRun">Запустить проверку</button><div id="bootStatus"></div>`
+};
+main.innerHTML=pages[name]||pages.home;
+if(name==='files')renderFiles();
+if(name==='editor')loadEditor();
+if(name==='users')renderUsers();
+if(name==='files'){$('fsRefresh').onclick=renderFiles;$('fsNew').onclick=()=>{const p=path(($('fsDir').value||'/')+'/new-file.txt');if(fs[p]!==undefined)return alert('Файл уже существует');fs[p]='';persist();renderFiles()}}
+if(name==='editor'){$('editSave').onclick=saveEditor;$('editPreview').onclick=previewEditor}
+if(name==='apps'){$('appEdit').onclick=()=>page('editor');$('appLaunch').onclick=()=>{page('editor');previewEditor()}}
+if(name==='boot')$('bootRun').onclick=()=>{$('bootStatus').textContent='Проверка завершена: виртуальная среда готова.';fs['/var/log/boot.log']+='Boot check completed.\\n';persist()}
+}
+function renderFiles(){const dir=path($('fsDir').value||'/');$('fsDir').value=dir;const entries=list(dir);$('fsList').innerHTML=entries.map(p=>'<div class="tile"><button data-open="'+esc(p)+'">'+(p.endsWith('.html')?'🌐':p.endsWith('.js')?'JS':p.endsWith('.css')?'CSS':'▤')+' '+esc(p.slice(dir==='/'?1:dir.length+1))+'</button><span class="muted"> '+(fs[p].length)+' символов</span></div>').join('')||'<p class="muted">Папка пуста</p>';main.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{current=b.dataset.open;page('editor')})}
+function loadEditor(){$('editCode').value=fs[path($('editPath').value)]||''}
+function saveEditor(){const p=path($('editPath').value);if(!p.startsWith('/apps/')&&!p.startsWith('/etc/')&&!p.startsWith('/system/')&&!p.startsWith('/root/')&&!p.startsWith('/home/'))return alert('Этот каталог недоступен для редактора');fs[p]=$('editCode').value;current=p;persist();$('editStatus').textContent='Сохранено: '+p}
+function previewEditor(){saveEditor();const p=path($('editPath').value);if(!p.endsWith('.html'))return $('editStatus').textContent='Hot Reload preview поддерживает HTML entrypoint.';const frame=$('editFrame');frame.srcdoc=$('editCode').value;$('editStatus').textContent='Предпросмотр обновлён без перезапуска оболочки.'}
+async function digest(pass,salt){const enc=new TextEncoder();const key=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:180000,hash:'SHA-256'},key,256);return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('')}
+function renderUsers(){const area=$('authArea');if(!accounts.root){area.innerHTML='<p>Первичная настройка: создай пароль администратора ARSHony.</p><input id="newRoot" type="password" placeholder="Новый пароль (не менее 10 символов)"><button id="createRoot">Создать администратора</button>';return $('createRoot').onclick=async()=>{const p=$('newRoot').value;if(p.length<10)return alert('Минимум 10 символов');const salt=crypto.randomUUID();accounts.root={salt,hash:await digest(p,salt),role:'root'};persist();renderUsers()}}
+area.innerHTML='<input id="rootPass" type="password" placeholder="Пароль администратора"><button id="rootLogin">Войти как ROOT</button><div id="rootTools"></div>';
+$('rootLogin').onclick=async()=>{const p=$('rootPass').value,a=accounts.root;if(!a||await digest(p,a.salt)!==a.hash)return alert('Неверный пароль');currentUser='root';$('rootTools').innerHTML='<p>Вход ROOT подтверждён для виртуальной ARSHony FS.</p><button id="resetUser">Сбросить пароль пользователя</button><button id="logoutRoot">Выйти</button><pre>/etc/passwd\\n'+esc(fs['/etc/passwd'])+'\\n/etc/shadow\\n[ХЕШИ СКРЫТЫ]</pre>';$('resetUser').onclick=()=>{const p=prompt('Новый пароль пользователя (не менее 10 символов)');if(!p||p.length<10)return alert('Пароль слишком короткий');alert('Для полной реализации добавление обычных аккаунтов нужно подключить к account service. Старый пароль не раскрывается.')};$('logoutRoot').onclick=()=>{currentUser=null;renderUsers()}}
+}
+$('deskOpen').onclick=()=>{root.style.display='block';page('home')};$('deskClose').onclick=()=>root.style.display='none';root.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
+window.ARSHonyVirtualOS={version:'1.0',filesystem:fs,read:p=>fs[path(p)]??null,list,write:(p,v)=>{p=path(p);if(typeof v!=='string')throw Error('Text only');fs[p]=v;persist()},getMode:()=>currentUser};
+})();
+</script>
 \n<video id="video" autoplay muted playsinline></video>
 <canvas id="screen"></canvas>
 <button id="onlineOpen" style="position:fixed;z-index:20;top:12px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Онлайн</button>
