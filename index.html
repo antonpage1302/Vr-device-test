@@ -579,7 +579,7 @@ function buildUI(){
   UI=[];
   if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]],['jsruntime','JS Runtime','jsruntime',[90,205,255]]
+      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]],['jsruntime','JS Runtime','jsruntime',[90,205,255]]]
         .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
       const rows=list.length>5?2:1,per=Math.ceil(list.length/rows);
       list.forEach((a,i)=>{const row=i/per|0,n=Math.min(per,list.length-row*per),ci=i-row*per;
