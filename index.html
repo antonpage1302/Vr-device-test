@@ -81,7 +81,7 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 <section id="arDesk">
  <div class="bar"><b>ARSHony System</b><span class="muted">Virtual Runtime · v1.0</span><span style="flex:1"></span><button id="deskClose">Закрыть</button></div>
  <div class="layout"><nav>
-  <button data-page="home">⌂ Обзор</button><button data-page="files">▤ Файловая система</button><button data-page="editor">✎ HTML/CSS/JS Editor</button><button data-page="apps">▦ Приложения</button><button data-page="users">♙ Пользователи</button><button data-page="bridge">⇄ VRbridge</button><button data-page="boot">⏻ Загрузчик</button>
+  <button data-page="home">⌂ Обзор</button><button data-page="tasks">▤ Диспетчер задач</button><button data-page="files">▤ Файловая система</button><button data-page="editor">✎ HTML/CSS/JS Editor</button><button data-page="apps">▦ Приложения</button><button data-page="users">♙ Пользователи</button><button data-page="bridge">⇄ VRbridge</button><button data-page="boot">⏻ Загрузчик</button>
  </nav><main id="deskMain"></main></div>
 </section>
 <button id="deskOpen" style="position:fixed;z-index:21;top:58px;left:12px;padding:10px 14px">⚙ ARSHony</button>
@@ -128,6 +128,7 @@ home:`<h2>ARSHony OS Runtime</h2><p class="muted">Изолированная в�
 files:`<h2>Файловая система</h2><p class="muted">Виртуальные файлы ARSHony. Доступа к Android /data, /system или реальному /etc нет.</p><label>Каталог</label><input id="fsDir" value="/"><div id="fsList"></div><button id="fsNew">Новый файл</button><button id="fsRefresh">Обновить</button>`,
 editor:`<h2>Редактор приложений и системных файлов</h2><p class="muted">Редактирование виртуальных файлов с предпросмотром HTML. Системные изменения применяются в этой среде, не в Android.</p><label>Путь файла</label><input id="editPath" value="${esc(current)}"><textarea id="editCode" spellcheck="false"></textarea><button id="editSave">Сохранить</button><button id="editPreview">Предпросмотр / Hot Reload</button><div id="editStatus" class="muted"></div><iframe id="editFrame" sandbox="allow-scripts"></iframe>`,
 apps:`<h2>Менеджер приложений</h2><p class="muted">Демонстрационный каталог установленных приложений ARSHony.</p><div class="tile"><b>Welcome</b><p class="muted">/apps/welcome · HTML/CSS/JS</p><button id="appEdit">Открыть в редакторе</button><button id="appLaunch">Запустить предпросмотр</button></div><div class="tile"><b>Добавление приложения</b><p class="muted">Создай каталог /apps/имя и добавь index.html.</p></div>`,
+tasks:`<h2>Диспетчер задач и монитор системы</h2><p class="muted">Плоская панель мониторинга ARSHony. Показатели относятся к этой вкладке браузера; Android-процессы и температура устройства браузеру недоступны.</p><div class="tile"><b id="tmSummary">Сбор показателей…</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px"><div class="tile"><b>FPS</b><div id="tmFps">—</div></div><div class="tile"><b>Время кадра</b><div id="tmFrame">—</div></div><div class="tile"><b>CPU вкладки</b><div id="tmCpu">—</div></div><div class="tile"><b>Качество рендера</b><div id="tmQuality">—</div></div></div><div class="tile"><b>Нагрузка рендера</b><div style="height:12px;background:#26354b;border-radius:8px;overflow:hidden;margin-top:8px"><div id="tmRenderBar" style="height:100%;width:0%;background:#55c9a5"></div></div><p class="muted" id="tmRenderText">—</p><b>Загрузка UI</b><div style="height:12px;background:#26354b;border-radius:8px;overflow:hidden;margin-top:8px"><div id="tmUiBar" style="height:100%;width:0%;background:#83a7ff"></div></div><p class="muted" id="tmUiText">—</p></div><div class="tile"><b>Службы</b><p id="tmCamera">Камера: —</p><p id="tmHands">Отслеживание рук: —</p><p id="tmSteps">Шаги: —</p><p id="tmGloves">Перчатки: —</p></div><div class="tile"><b>Управление</b><p><button id="tmRefresh">Обновить показатели</button> <button id="tmGloves">Отключить перчатки</button></p><p class="muted">Отключение перчаток скрывает визуальную модель перчаток, но не выключает распознавание рук и жесты.</p></div>`,
 users:`<h2>Пользователи ARSHony</h2><p class="muted">Учётные записи только виртуальной среды. Пароли никогда не отображаются; ROOT может сбросить их после аутентификации.</p><div id="authArea"></div>`,
 bridge:`<h2>VRbridge</h2><p class="muted">Общий API-план для провайдеров. В этой веб-версии реальное выполнение команд недоступно.</p><div class="tile">ADB USB · требуется нативный ADB host и подтверждение отладки</div><div class="tile">ADB Wi-Fi · требуется штатное сопряжение Wireless debugging</div><div class="tile">Shizuku · используется только выданный Shizuku API доступ</div><div class="tile">ROOT · требуется установленная нативная служба с явным подтверждением</div><p>Ни одна кнопка веб-страницы не может сама получить системный ROOT.</p>`,
 boot:`<h2>ARSHony Loader</h2><p class="muted">Виртуальный запуск среды, не замена загрузчика Android и не изменение загрузочной цепочки устройства.</p><div class="tile">1. Проверка конфигурации</div><div class="tile">2. Загрузка виртуальной файловой системы</div><div class="tile">3. Запуск Chromium Runtime</div><button id="bootRun">Запустить проверку</button><div id="bootStatus"></div>`
@@ -136,6 +137,25 @@ main.innerHTML=pages[name]||pages.home;
 if(name==='files')renderFiles();
 if(name==='editor')loadEditor();
 if(name==='users')renderUsers();
+if(name==='tasks'){
+ const $t=id=>document.getElementById(id);
+ const refresh=()=>{
+  $t('tmSummary').textContent='ARSHony Runtime · '+(SYS.fps||0).toFixed(1)+' FPS';
+  $t('tmFps').textContent=(SYS.fps||0).toFixed(1);
+  $t('tmFrame').textContent=(SYS.busyMs||0).toFixed(1)+' мс';
+  $t('tmCpu').textContent=(SYS.cpu||0).toFixed(1)+'%';
+  $t('tmQuality').textContent=Math.round((renderK||0)*100)+'%';
+  const rb=Math.min(100,(SYS.task.render||0)*2);$t('tmRenderBar').style.width=rb+'%';$t('tmRenderText').textContent=(SYS.task.render||0).toFixed(1)+' мс на вызов';
+  const ub=Math.min(100,(SYS.task.ui||0)*2);$t('tmUiBar').style.width=ub+'%';$t('tmUiText').textContent=(SYS.task.ui||0).toFixed(1)+' мс на вызов';
+  $t('tmCamera').textContent='Камера: '+(!cameraReady?'нет доступа':sysCamOn()?'работает '+video.videoWidth+'×'+video.videoHeight:'на паузе');
+  $t('tmHands').textContent='Отслеживание рук: '+(SYS.off.hands?'остановлено':hand.loading?'загрузка…':handLandmarker?'работает':'не загружено');
+  $t('tmSteps').textContent='Шаги: '+(stepsOn?'работают':'остановлены');
+  $t('tmGloves').textContent=gloveOn?'Отключить перчатки':'Включить перчатки';
+ };
+ $t('tmRefresh').onclick=refresh;
+ $t('tmGloves').onclick=()=>{gloveOn=!gloveOn;refresh()};
+ refresh();
+}
 if(name==='files'){$('fsRefresh').onclick=renderFiles;$('fsNew').onclick=()=>{const p=path(($('fsDir').value||'/')+'/new-file.txt');if(fs[p]!==undefined)return alert('Файл уже существует');fs[p]='';persist();renderFiles()}}
 if(name==='editor'){$('editSave').onclick=saveEditor;$('editPreview').onclick=previewEditor}
 if(name==='apps'){$('appEdit').onclick=()=>page('editor');$('appLaunch').onclick=()=>{page('editor');previewEditor()}}
@@ -822,23 +842,7 @@ function buildUI(){
     UI.push(mk('die',()=>{if(performance.now()<die.until)die.v=1+Math.random()*6|0;return String(die.v)},M_BIG,[60,150,255],2.2,0,.4,{hr:0,w:1.0,fs:.2,still:true}));
     UI.push(mk('roll','Бросить',M_WIDE,[60,150,255],2.2,0,.0,{hr:.2,w:.42,gap:300,act:()=>{die.until=performance.now()+700}}));
   }
-  if(app==='tasks'){
-    const C=[60,200,160],f1=SYS_f1;
-    UI.push(mk('tk_t','Диспетчер задач',M_KTEXT,C,2.2,-.2,.82,{hr:0,still:true,w:1.3,fs:.08}));
-    UI.push(mk('tk_sys','Система',M_GET,[230,90,170],2.2,.62,.82,{hr:.1,w:.26,fs:.055,gap:500,act:()=>setApp('sysmon',true)}));
-    UI.push(mk('tk_sum',()=>'CPU вкладки '+Math.round(SYS.cpu)+'%  ·  '+Math.round(SYS.fps)+' FPS  ·  кадр '+f1(SYS.busyMs)+' мс',M_KTEXT,[40,60,90],2.2,0,.64,{hr:0,still:true,w:1.3,fs:.06}));
-    const rows=[
-      [()=>'Камера  ·  '+(!cameraReady?'нет доступа':sysCamOn()?'работает '+video.videoWidth+'×'+video.videoHeight:'на паузе'),()=>sysCamOn()?'Пауза':'Пуск',sysCamToggle],
-      [()=>'Руки (MediaPipe)  ·  '+(SYS.off.hands?'остановлены':hand.loading?'загрузка…':handLandmarker?'работают  '+f1(SYS.task.hands)+' мс':'не загружены'),()=>SYS.off.hands?'Пуск':'Стоп',sysHandsToggle],
-      [()=>'Шаги  ·  '+(stepsOn?'работают  '+f1(SYS.task.steps)+' мс':'остановлены'),()=>stepsOn?'Стоп':'Пуск',()=>DOCK_ACT.steps()],
-      [()=>'Перчатка  ·  '+(gloveOn?'включена':'выключена'),()=>gloveOn?'Выкл':'Вкл',()=>{gloveOn=!gloveOn}]
-    ];
-    rows.forEach((r,i)=>{const u=.4-i*.2;
-      UI.push(mk('tk_c'+i,r[0],M_CARD,C,2.2,-.15,u,{hr:0,still:true,w:.86,fs:.055}));
-      UI.push(mk('tk_b'+i,r[1],M_GET,C,2.2,.6,u,{hr:.1,w:.26,fs:.055,gap:500,act:r[2]}));
-    });
-    UI.push(mk('tk_r',()=>'Рендер '+f1(SYS.task.render)+' мс  ·  UI '+f1(SYS.task.ui)+' мс  ·  качество '+Math.round(renderK*100)+'%',M_NOTE,[40,60,90],2.2,0,-.37,{hr:0,still:true,w:1.1,fs:.05}));
-  }
+
   if(app==='life'){
     const f=LIFE;
     UI.push(mk('lf_st',()=>'Поколение '+f.gen+'  ·  живых '+lifeCount()+'  ·  '+(f.run?'идёт':'пауза'),M_KTEXT,[40,70,60],2.2,0,.86,{hr:0,still:true,w:1.3,fs:.065}));
@@ -854,21 +858,7 @@ function buildUI(){
     B('lf_new','Новое поле',.48,.24,[200,90,90],lifeNewField);
     f.uiAnchor=[head[0],head[2]];
   }
-  if(app==='sysmon'){
-    const C=[230,90,170],f1=SYS_f1,nz=v=>v==null?'—':Math.round(v);
-    sysStartSensors();sysGpu();
-    UI.push(mk('sm_t','Система  ·  CPU · GPU · датчики',M_KTEXT,C,2.2,0,.92,{hr:0,still:true,w:1.3,fs:.08}));
-    [
-      ()=>'CPU: '+(navigator.hardwareConcurrency||'?')+' ядер  ·  нагрузка вкладки '+Math.round(SYS.cpu)+'%',
-      ()=>'GPU: '+String(SYS.gpu).replace(/^ANGLE \(|\)$/g,'').slice(0,46),
-      ()=>'Кадр: '+Math.round(SYS.fps)+' FPS  ·  '+f1(SYS.busyMs)+' мс  ·  '+canvas.width+'×'+canvas.height+'  ·  лаги '+SYS.long,
-      ()=>{const m=performance.memory;return 'ОЗУ: '+(navigator.deviceMemory?'≥'+navigator.deviceMemory+' ГБ':'н/д')+'  ·  куча JS '+(m?Math.round(m.usedJSHeapSize/1048576)+' МБ':'н/д')+'  ·  бат. '+(batt?Math.round(batt.level*100)+'%'+(batt.charging?' ⚡':''):'н/д')},
-      ()=>'Ориентация: α'+(sensor?nz(oa/DEG):'—')+'° β'+(sensor?nz(ob/DEG):'—')+'° γ'+(sensor?nz(og/DEG):'—')+'°',
-      ()=>'Акселерометр: '+(SYS.acc?f1(SYS.acc.x)+'  '+f1(SYS.acc.y)+'  '+f1(SYS.acc.z)+' м/с²':'нет данных'),
-      ()=>'Гироскоп: '+(SYS.rot?f1(SYS.rot.alpha)+'  '+f1(SYS.rot.beta)+'  '+f1(SYS.rot.gamma)+' °/с':'нет данных'),
-      ()=>'Магнитометр: '+(SYS.mag?SYS.mag.map(f1).join('  ')+' мкТл':'н/д')+'  ·  свет: '+(SYS.lux==null?'н/д':Math.round(SYS.lux)+' лк')
-    ].forEach((fn,i)=>UI.push(mk('sm'+i,fn,M_NOTE,C,2.2,0,.75-i*.15,{hr:0,still:true,w:1.1,fs:.05})));
-  }
+
   if(app==='assistant'&&kb.open)UI=[];
   if(kb.open)kbKeys(mk);
   ALL=DOCK.concat(UI);
@@ -913,6 +903,11 @@ function captureAppOrigin(id){
 }
 
 function setApp(id,animated=false){
+  if(id==='tasks'||id==='sysmon'){
+    const open=document.getElementById('deskOpen');if(open)open.click();
+    const nav=document.querySelector('#arDesk [data-page="tasks"]');if(nav)nav.click();
+    return;
+  }
   if(appTransition)return;
   if(id===app&&UI.length)return;
   if(!animated){applyApp(id);return;}
