@@ -278,12 +278,12 @@ async function startSensors(){
 }
 
 /* ---------- Размер и камера ---------- */
-let outputMode='ar',renderK=1;
+let outputMode='ar',renderK=1,vrRenderHeight=480;
 function resize(){
-  // AR: обычная плотность экрана. VR: ограничиваем внутренний рендер высотой 480 px.
+  // Adaptive backing resolution: keep the full CSS viewport and scale only the canvas buffer.
   const dpr=outputMode==='vr'
-    ? Math.min(420/Math.max(1,innerHeight),1)
-    : Math.min(devicePixelRatio||1,1.0)*renderK;
+    ? Math.min(vrRenderHeight/Math.max(1,innerHeight),1.25)
+    : Math.min(devicePixelRatio||1,1.15)*renderK;
   canvas.width=Math.max(1,Math.round(innerWidth*dpr));
   canvas.height=Math.max(1,Math.round(innerHeight*dpr));
   canvas.style.width=innerWidth+'px';
@@ -298,7 +298,7 @@ async function startCamera(){
   try{
     const stream=await navigator.mediaDevices.getUserMedia({
       audio:false,
-      video:{facingMode:{ideal:'environment'},width:{ideal:640,max:640},height:{ideal:360,max:360},frameRate:{ideal:30,max:30}}
+      video:{facingMode:{ideal:'environment'},width:{ideal:960,max:1280},height:{ideal:540,max:720},frameRate:{ideal:30,max:30}}
     });
     video.srcObject=stream;
     await video.play();
@@ -577,7 +577,7 @@ const soft=(v,dz)=>Math.sign(v)*Math.max(0,Math.abs(v)-dz);
 function trackMotion(){
   if(heavyRan||!stepsOn||!cameraReady||video.readyState<2||!video.videoWidth)return;
   const now=performance.now();
-  if(video.currentTime===lastMV||now-lastMT<90)return;
+  if(video.currentTime===lastMV||now-lastMT<125)return;
   const gap=now-lastMT;
   lastMV=video.currentTime;
   lastMT=now;
@@ -1661,7 +1661,7 @@ function vidToView(nx,ny,w,h){
 }
 
 
-let detGap=75;
+let detGap=110;
 function detectHands(){
   if(!handLandmarker||!cameraReady||video.readyState<2)return false;
   const now=performance.now();
@@ -1669,7 +1669,7 @@ function detectHands(){
   lastVT=video.currentTime;lastDet=now;
   try{
     const r=handLandmarker.detectForVideo(video,now),seen=[null,null];
-    detGap=clamp((performance.now()-now)*2.6,70,150);   // чем дольше считает модель, тем реже её зовём
+    detGap=clamp((performance.now()-now)*3.0,110,190);   // adapt inference cadence to device load
     (r.landmarks||[]).forEach((lm,i)=>{
       const c=r.handedness&&r.handedness[i]&&r.handedness[i][0];
       let k=c&&c.categoryName==='Left'?0:1;
@@ -1966,18 +1966,32 @@ function ragTick(t,dt){
 
 /* ---------- Рендер ---------- */
 let mode='ar',tp=null,lastFrame=0;
-let perfN=0,perfT=0;
-let goodN=0;
-function checkPerf(t){   // держим ~60 FPS: при просадке снижаем разрешение, при запасе возвращаем
+let perfN=0,perfT=0,goodN=0,badN=0,lastMeasuredFps=0,perfHud=null,lastHudAt=0;
+function updatePerfHud(t){
+  if(!perfHud){perfHud=document.createElement('div');perfHud.id='arshonyPerfHud';perfHud.style.cssText='position:fixed;z-index:70;right:8px;bottom:8px;padding:5px 8px;border:1px solid #ffffff30;border-radius:8px;background:#07101dcc;color:#eaf1ff;font:11px/1.35 monospace;pointer-events:none;backdrop-filter:none';document.body.appendChild(perfHud)}
+  if(t-lastHudAt<500)return;lastHudAt=t;
+  const px=canvas.width+'×'+canvas.height;
+  perfHud.textContent=(lastMeasuredFps?Math.round(lastMeasuredFps):'…')+' FPS · '+(mode==='vr'?'VR':'AR')+' · '+px+' · hands '+(handLandmarker?'ON':'OFF');
+}
+function checkPerf(t){
   perfN++;
   if(!perfT){perfT=t;return}
-  if(t-perfT<1500)return;
-  const fps=perfN*1000/(t-perfT);perfN=0;perfT=t;
-  if(outputMode!=='ar')return;
-  if(fps<55&&renderK>0.55){renderK=Math.max(0.55,renderK-0.15);goodN=0;resize()}
-  else if(fps>=59&&renderK<1){if(++goodN>=5){renderK=Math.min(1,renderK+0.025);goodN=0;resize()}}
-  else goodN=0;
+  if(t-perfT<2000)return;
+  const fps=perfN*1000/(t-perfT);perfN=0;perfT=t;lastMeasuredFps=fps;
+  if(fps<48){badN++;goodN=0}
+  else if(fps<55){badN++;goodN=0}
+  else{badN=0;if(fps>=58)goodN++;else goodN=0}
+  if(badN>=1){
+    if(outputMode==='vr')vrRenderHeight=Math.max(320,vrRenderHeight-40);
+    else renderK=Math.max(0.55,renderK-0.10);
+    badN=0;goodN=0;resize();
+  }else if(goodN>=4){
+    if(outputMode==='vr')vrRenderHeight=Math.min(600,vrRenderHeight+24);
+    else renderK=Math.min(1.15,renderK+0.025);
+    goodN=0;resize();
+  }
 }
+window.ARSHonyPerformance={getStats:()=>({fps:lastMeasuredFps,mode:outputMode,renderScale:renderK,vrRenderHeight,handDetectionInterval:detGap})};
 
 
 /* ARSHONY_WEBRTC_HOST_V1 — Host-authoritative WebRTC, custom WebSocket signaling */
@@ -2324,12 +2338,12 @@ function drawAppTransition(t,w,h){
 
 let lastRender=0,frameNo=0;
 function render(t){
-  if(t-lastRender<1000/60){requestAnimationFrame(render);return}
+  if(document.hidden){lastFrame=t;requestAnimationFrame(render);return}
   lastRender=t;frameNo++;
   if(outputMode!==mode){outputMode=mode;resize();}
   const w=innerWidth,h=innerHeight,half=w/2;
   const dt=Math.min(0.1,(t-(lastFrame||t))/1000);lastFrame=t;
-  checkPerf(t);
+  checkPerf(t);updatePerfHud(t);
 
   updateCam();
   trackMotion();
