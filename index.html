@@ -2442,7 +2442,7 @@ rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEvent
  const out=document.getElementById('rbTools');
  if(out)out.textContent='VRbridge providers\\n'+providers.map(p=>p.name+' — не подключён\\n'+p.detail).join('\\n\\n');
 })();
-\n/* ---------- Старт ---------- */
+/* ---------- Старт ---------- */
 $('start').addEventListener('click',async()=>{
   $('start').disabled=true;
   try{const fp=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fp&&fp.catch)fp.catch(()=>{})}catch(e){}
