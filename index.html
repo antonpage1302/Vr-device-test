@@ -99,6 +99,17 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #arDesk iframe{border-radius:16px}
 #arDesk #tmFps,#arDesk #tmFrame,#arDesk #tmCpu,#arDesk #tmQuality{font-size:27px;font-weight:700;letter-spacing:-1px;margin-top:7px}
 #arDesk #tmRenderBar,#arDesk #tmUiBar{border-radius:20px;transition:width .25s}
+/* macOS-inspired desktop window and navigation */
+#arDesk{inset:clamp(8px,2.2vw,26px);border:1px solid #ffffff24;border-radius:22px;box-shadow:0 24px 90px #0009;overflow:auto;backdrop-filter:blur(28px) saturate(1.35);-webkit-backdrop-filter:blur(28px) saturate(1.35)}
+#arDesk .bar{min-height:58px;padding:12px 18px 12px 82px;background:linear-gradient(180deg,#202b3deF,#111b2beF);border-bottom:1px solid #ffffff20}
+#arDesk .bar:before{content:"";position:absolute;left:20px;top:21px;width:11px;height:11px;border-radius:50%;background:#ff6259;box-shadow:18px 0 #ffbd44,36px 0 #35c96b}
+#arDesk .layout{grid-template-columns:clamp(176px,20vw,230px) minmax(0,1fr);min-height:calc(100% - 58px)}
+#arDesk nav{padding:18px 11px;background:linear-gradient(180deg,#111d30dd,#0a1322c9);border-right:1px solid #ffffff18}
+#arDesk nav button{display:flex;align-items:center;gap:9px;min-height:42px;padding:10px 13px;border:1px solid transparent;border-radius:11px;background:transparent;box-shadow:none;color:#c2cee0}
+#arDesk nav button:hover,#arDesk nav button:focus-visible{background:#ffffff10;border-color:#ffffff18;color:#fff}
+#arDesk[data-page="home"] nav [data-page="home"],#arDesk[data-page="apps"] nav [data-page="apps"],#arDesk[data-page="online"] nav [data-page="online"],#arDesk[data-page="settings"] nav [data-page="settings"],#arDesk[data-page="wifi"] nav [data-page="wifi"],#arDesk[data-page="tasks"] nav [data-page="tasks"],#arDesk[data-page="files"] nav [data-page="files"],#arDesk[data-page="editor"] nav [data-page="editor"],#arDesk[data-page="users"] nav [data-page="users"],#arDesk[data-page="bridge"] nav [data-page="bridge"],#arDesk[data-page="boot"] nav [data-page="boot"]{background:#7da5ff24;border-color:#9bbaff35;color:#fff;box-shadow:inset 3px 0 #91b4ff}
+#arDesk main{padding:clamp(18px,3vw,38px)}
+@media(max-width:600px){#arDesk{inset:5px;border-radius:17px}#arDesk .bar{padding-left:78px}#arDesk .layout{grid-template-columns:1fr}#arDesk nav{display:flex;gap:5px;overflow-x:auto;border-right:0;border-bottom:1px solid #ffffff20;padding:9px}#arDesk nav button{flex:0 0 auto;white-space:nowrap;width:auto;min-height:38px;padding:8px 11px}#arDesk main{padding:17px}}
 #deskOpen{top:12px!important;left:12px!important;right:auto!important;z-index:121!important;border-radius:18px!important;background:rgba(255,255,255,.075)!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important;backdrop-filter:blur(22px) saturate(1.55);-webkit-backdrop-filter:blur(22px) saturate(1.55);box-shadow:0 8px 30px #0003,inset 0 1px 0 #ffffff35!important}#webBrowserOpen,#onlineOpen{display:none!important}
 @media(max-width:700px){#arDesk .layout{grid-template-columns:1fr}#arDesk nav{padding:8px;gap:5px}#arDesk nav button{min-width:max-content;width:auto;padding:9px 12px}#arDesk main{padding:15px}}
 </style>
@@ -700,9 +711,9 @@ const DOCK_ACT={
   teleport:()=>{if(!tp)tp={t0:performance.now(),sw:false}},
   settings:()=>setApp('settings',true)
 };
-const DOCK=['home','apps','teleport','settings'].map((id,i)=>mkItem(id,'',M_DOCK,
-  [[90,100,125],[90,155,245],[165,105,245],[140,150,175]][i],
-  [(i-1.5)*.58,-.72,-2.55-Math.abs(i-1.5)*.045],{dock:true,hr:.34,fs:.065,w:.6,gap:450,act:DOCK_ACT[id]}));
+const DOCK=['home','teleport','settings'].map((id,i)=>mkItem(id,'',M_DOCK,
+  [[90,100,125],[165,105,245],[140,150,175]][i],
+  [(i-1)*.62,-.72,-2.55-Math.abs(i-1)*.045],{dock:true,hr:.34,fs:.065,w:.6,gap:450,act:DOCK_ACT[id]}));
 let ALL=DOCK.slice();
 
 function itemLabel(b){
