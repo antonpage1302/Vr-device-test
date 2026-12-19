@@ -1,0 +1,31 @@
+{
+  "magic": "ARSHSDK_V3",
+  "sdk_version": "4.0.0",
+  "built_at": "2026-12-19T00:00:00.000Z",
+  "meta": {
+    "app_name": "Hello ARSHony",
+    "app_id": "com.anton.hello",
+    "version": "1.0.0",
+    "developer": "ARSHony SDK Studio"
+  },
+  "permissions": {
+    "declared": {
+      "filesystem": false,
+      "internet": false,
+      "p2p_online": false,
+      "ar_6dof": false,
+      "stereo_cardboard": false,
+      "mcp_tools": false,
+      "local_storage": true
+    }
+  },
+  "arshony_capabilities": {
+    "sdk": "ARSHony Application Platform v4",
+    "runtime": "sandboxed-iframe"
+  },
+  "payload": {
+    "body_markup": "<main><h1>Hello ARSHony!</h1><p>My first ARSHony app.</p><button id=\"hello\">Tap me</button><p id=\"output\"></p></main>",
+    "styles_css": "body{font:16px Arial;background:#101827;color:#eef4ff;padding:24px}button{padding:10px 16px;border:0;border-radius:10px;background:#8daeff}",
+    "logic_js": "document.getElementById('hello').addEventListener('click',()=>document.getElementById('output').textContent='It works!');"
+  }
+}
