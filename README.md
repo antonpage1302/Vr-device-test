@@ -35,3 +35,11 @@
 ## 📄 Лицензия
 Проект распространяется под открытой лицензией GNU General Public License v3.0 — подробности в файле [LICENSE](LICENSE).  
 *Для коммерческого использования и индивидуального лицензирования (Dual Licensing) свяжитесь с автором проекта.*
+
+## 🧩 ARSHony SDK Studio & Virtual System Tools
+
+The main `index.html` now loads the ARSHony Application Platform v4 and the on-device SDK Studio. Open the ARSHony desktop panel and choose **SDK Studio** to create HTML/CSS/JS apps, preview them, and export `.ARshsdk` packages compatible with `ARSHSDK_V3`. The app manager provides package scanning, optional Ed25519 signing, and per-launch permissions.
+
+Included mini-tools: Paint (PNG export), a virtual cat, a simulated terminal, and System Tools for virtual processes, demo services, quick settings, and logs. Virtual ROOT is limited to ARSHony's own sandbox. It is not Android ROOT and cannot access Android accounts, passwords, partitions, or arbitrary host commands.
+
+Documentation: [SDK Studio guide](sdk/README.md) · [Sample package](sdk/templates/hello.ARshsdk).
