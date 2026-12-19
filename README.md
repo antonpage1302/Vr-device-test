@@ -42,3 +42,14 @@ The OS now includes an in-browser package manager, per-app permissions, Ed25519 
 
 
 Security Engine v4 adds package scanning, local Ed25519 developer keys and signatures, CSP-restricted app frames, host-mediated networking, and an app-scoped virtual filesystem. ROOT access to the host OS is intentionally not exposed. See [APP-PLATFORM-V3.md](APP-PLATFORM-V3.md).
+
+
+## ARSHony System Runtime v1.0
+
+A Linux-style virtual system layer is now included in the runtime:
+- ARSHony-owned virtual paths (`/etc`, `/bin`, `/system`, `/apps`, `/home`, `/var`, `/root`).
+- Explicitly approved virtual admin mode using the `RTOO` protocol marker.
+- Live system theme editing and isolated preview.
+- Installed app HTML/CSS/JS editing with in-runtime iframe hot reload.
+
+This browser prototype does not grant Android ROOT or access Android host files. Details and limitations are documented in [APP-PLATFORM-V3.md](APP-PLATFORM-V3.md).
