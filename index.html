@@ -109,6 +109,27 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #arDesk nav button:hover,#arDesk nav button:focus-visible{background:#ffffff10;border-color:#ffffff18;color:#fff}
 #arDesk[data-page="home"] nav [data-page="home"],#arDesk[data-page="apps"] nav [data-page="apps"],#arDesk[data-page="online"] nav [data-page="online"],#arDesk[data-page="settings"] nav [data-page="settings"],#arDesk[data-page="wifi"] nav [data-page="wifi"],#arDesk[data-page="tasks"] nav [data-page="tasks"],#arDesk[data-page="files"] nav [data-page="files"],#arDesk[data-page="editor"] nav [data-page="editor"],#arDesk[data-page="users"] nav [data-page="users"],#arDesk[data-page="bridge"] nav [data-page="bridge"],#arDesk[data-page="boot"] nav [data-page="boot"]{background:#7da5ff24;border-color:#9bbaff35;color:#fff;box-shadow:inset 3px 0 #91b4ff}
 #arDesk main{padding:clamp(18px,3vw,38px)}
+/* macOS-style sidebar controls and rounded icon tiles */
+#arDesk nav{display:flex;flex-direction:column;gap:5px;padding:17px 12px}
+#arDesk nav button{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;margin:0;padding:6px 10px;border:1px solid transparent;border-radius:13px;background:transparent;color:#c6d0e1;font-size:13px;font-weight:500;text-align:left;box-shadow:none;transition:background .18s,border-color .18s,transform .18s}
+#arDesk nav button>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#arDesk nav button .nav-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#ffffff25,#ffffff09);border:1px solid #ffffff22;color:#f4f7ff;font-size:18px;font-weight:600;box-shadow:inset 0 1px #ffffff20,0 3px 9px #0003;transition:border-radius .18s,background .18s,transform .18s}
+#arDesk nav button:hover .nav-icon{transform:translateY(-1px);border-radius:12px;background:linear-gradient(145deg,#ffffff35,#ffffff12)}
+#arDesk nav button:active{transform:scale(.985)}
+#arDesk nav button:focus-visible{outline:2px solid #91b4ff;outline-offset:2px}
+#arDesk[data-page="home"] nav [data-page="home"] .nav-icon{background:linear-gradient(145deg,#6f9fff,#426bd0)}
+#arDesk[data-page="apps"] nav [data-page="apps"] .nav-icon{background:linear-gradient(145deg,#b28aff,#7553c8)}
+#arDesk[data-page="online"] nav [data-page="online"] .nav-icon{background:linear-gradient(145deg,#54d6b0,#238b78)}
+#arDesk[data-page="settings"] nav [data-page="settings"] .nav-icon{background:linear-gradient(145deg,#9ba9c0,#5d6c85)}
+#arDesk[data-page="wifi"] nav [data-page="wifi"] .nav-icon{background:linear-gradient(145deg,#65c9ff,#347ebd)}
+#arDesk[data-page="tasks"] nav [data-page="tasks"] .nav-icon{background:linear-gradient(145deg,#ffbd69,#d77a37)}
+#arDesk[data-page="files"] nav [data-page="files"] .nav-icon{background:linear-gradient(145deg,#f6d477,#ba8a32)}
+#arDesk[data-page="editor"] nav [data-page="editor"] .nav-icon{background:linear-gradient(145deg,#76d6cb,#328f8a)}
+#arDesk[data-page="users"] nav [data-page="users"] .nav-icon{background:linear-gradient(145deg,#e89bd2,#a34f91)}
+#arDesk[data-page="bridge"] nav [data-page="bridge"] .nav-icon{background:linear-gradient(145deg,#a89bff,#6556bd)}
+#arDesk[data-page="boot"] nav [data-page="boot"] .nav-icon{background:linear-gradient(145deg,#ff8585,#bf454c)}
+@media(max-width:600px){#arDesk nav{flex-direction:row;align-items:center;gap:6px}#arDesk nav button{flex:0 0 auto;width:auto;min-height:42px;padding:5px 9px;gap:7px}#arDesk nav button .nav-icon{flex-basis:30px;width:30px;height:30px;border-radius:10px;font-size:16px}#arDesk nav button>span:last-child{max-width:125px}}
+
 @media(max-width:600px){#arDesk{inset:5px;border-radius:17px}#arDesk .bar{padding-left:78px}#arDesk .layout{grid-template-columns:1fr}#arDesk nav{display:flex;gap:5px;overflow-x:auto;border-right:0;border-bottom:1px solid #ffffff20;padding:9px}#arDesk nav button{flex:0 0 auto;white-space:nowrap;width:auto;min-height:38px;padding:8px 11px}#arDesk main{padding:17px}}
 #deskOpen{top:12px!important;left:12px!important;right:auto!important;z-index:121!important;border-radius:18px!important;background:rgba(255,255,255,.075)!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important;backdrop-filter:blur(22px) saturate(1.55);-webkit-backdrop-filter:blur(22px) saturate(1.55);box-shadow:0 8px 30px #0003,inset 0 1px 0 #ffffff35!important}#webBrowserOpen,#onlineOpen{display:none!important}
 @media(max-width:700px){#arDesk .layout{grid-template-columns:1fr}#arDesk nav{padding:8px;gap:5px}#arDesk nav button{min-width:max-content;width:auto;padding:9px 12px}#arDesk main{padding:15px}}
@@ -116,7 +137,7 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 <section id="arDesk">
  <div class="bar"><b>ARSHony System</b><span class="muted">Virtual Runtime · v1.0</span><span style="flex:1"></span><button id="deskClose">Закрыть</button></div>
  <div class="layout"><nav>
-  <button data-page="home">⌂ Обзор</button><button data-page="apps">▦ Приложения</button><button data-page="online">◎ ARSHony Online</button><button data-page="settings">⚙ Настройки</button><button data-page="wifi">◉ Wi‑Fi</button><button data-page="tasks">▤ Диспетчер задач</button><button data-page="files">▤ Файловая система</button><button data-page="editor">✎ HTML/CSS/JS Editor</button><button data-page="users">♙ Пользователи</button><button data-page="bridge">⇄ VRbridge</button><button data-page="boot">⏻ Загрузчик</button>
+  <button data-page="home"><span class="nav-icon">⌂</span><span>Обзор</span></button><button data-page="apps"><span class="nav-icon">▦</span><span>Приложения</span></button><button data-page="online"><span class="nav-icon">◎</span><span>ARSHony Online</span></button><button data-page="settings"><span class="nav-icon">☷</span><span>Настройки</span></button><button data-page="wifi"><span class="nav-icon">⌁</span><span>Wi-Fi</span></button><button data-page="tasks"><span class="nav-icon">▥</span><span>Диспетчер задач</span></button><button data-page="files"><span class="nav-icon">▰</span><span>Файловая система</span></button><button data-page="editor"><span class="nav-icon">‹›</span><span>HTML/CSS/JS Editor</span></button><button data-page="users"><span class="nav-icon">♙</span><span>Пользователи</span></button><button data-page="bridge"><span class="nav-icon">⇄</span><span>VRbridge</span></button><button data-page="boot"><span class="nav-icon">⏻</span><span>Загрузчик</span></button>
  </nav><main id="deskMain"></main></div>
 </section>
 <button id="deskOpen" aria-label="Открыть ARSHony OS" style="position:fixed;z-index:121;top:12px;left:12px;padding:10px 14px">⌘ ARSHony OS</button>
