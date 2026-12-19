@@ -46,7 +46,18 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
  </div>
 </section>
 
-<video id="video" autoplay muted playsinline></video>
+
+<button id="webBrowserOpen" style="position:fixed;z-index:20;top:58px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Браузер</button>
+<section id="webBrowserPanel" style="display:none;position:fixed;z-index:90;inset:0;background:#07101d;color:#eef4ff;font:14px Arial;touch-action:auto;flex-direction:column">
+ <header style="display:flex;gap:8px;align-items:center;padding:10px;background:#101e32">
+  <button id="webBack">←</button><button id="webReload">↻</button>
+  <input id="webAddress" value="https://example.com" placeholder="https://example.com" inputmode="url" style="flex:1;min-width:0;padding:11px;border:1px solid #526987;border-radius:10px;background:#07101d;color:white">
+  <button id="webGo">Перейти</button><button id="webClose">✕</button>
+ </header>
+ <div style="padding:6px 12px;color:#aebdd2;font-size:11px">ARSHony WebView · сайты могут запрещать встраивание через iframe. Не вводи секреты на недоверенных страницах.</div>
+ <iframe id="webFrame" title="ARSHony Browser" src="about:blank" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-downloads" style="border:0;flex:1;width:100%;background:white"></iframe>
+</section>
+\n<video id="video" autoplay muted playsinline></video>
 <canvas id="screen"></canvas>
 <button id="onlineOpen" style="position:fixed;z-index:20;top:12px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Онлайн</button>
 <section id="onlinePanel" style="display:none;position:fixed;z-index:30;inset:0;background:#050914ed;color:white;font:14px Arial;align-items:center;justify-content:center;padding:18px">
@@ -2375,7 +2386,44 @@ async function rbConnectMcp(){
 function rbDisconnectMcp(){rbMcpSession=null;rbMcpEndpoint='';rbMcpToken='';if(rbEl('rbMcpToken'))rbEl('rbMcpToken').value='';if(rbEl('rbTools'))rbEl('rbTools').textContent='Список инструментов появится после подключения.';rbMcpStatus('MCP: локальные данные сессии сброшены. Для закрытия серверной сессии endpoint должен поддерживать DELETE.');}
 rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEventListener('click',rbConnectVnc);rbEl('rbVncDisconnect')?.addEventListener('click',rbDisconnectVnc);rbEl('rbMcpConnect')?.addEventListener('click',rbConnectMcp);rbEl('rbMcpDisconnect')?.addEventListener('click',rbDisconnectMcp);
 
-/* ---------- Старт ---------- */
+
+/* ---------- ARSHony embedded web browser ---------- */
+(()=>{
+ const el=id=>document.getElementById(id);
+ const panel=el('webBrowserPanel'),frame=el('webFrame'),address=el('webAddress');
+ function navigate(){
+  let raw=address.value.trim();if(!raw)return;
+  if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw))raw='https://'+raw;
+  let u;try{u=new URL(raw)}catch(e){return}
+  if(!['http:','https:'].includes(u.protocol)){alert('Разрешены только HTTP и HTTPS');return}
+  address.value=u.href;frame.src=u.href;
+ }
+ el('webBrowserOpen')?.addEventListener('click',()=>{panel.style.display='flex';if(frame.src==='about:blank')navigate()});
+ el('webClose')?.addEventListener('click',()=>panel.style.display='none');
+ el('webGo')?.addEventListener('click',navigate);
+ address?.addEventListener('keydown',e=>{if(e.key==='Enter')navigate()});
+ el('webReload')?.addEventListener('click',()=>{try{frame.contentWindow.location.reload()}catch(e){frame.src=address.value}});
+ el('webBack')?.addEventListener('click',()=>{try{frame.contentWindow.history.back()}catch(e){}});
+})();
+
+/* ---------- VRbridge provider dashboard (browser-safe shell) ---------- */
+(()=>{
+ const providers=[
+  {id:'adb-usb',name:'ADB · USB / Computer',detail:'Требуется сопряжённый компьютер и нативный ADB host.'},
+  {id:'adb-wifi',name:'ADB · Wireless',detail:'Требуется включённая Wireless debugging и подтверждение сопряжения.'},
+  {id:'shizuku',name:'Shizuku',detail:'Использует только API и полномочия, предоставленные Shizuku.'},
+  {id:'root',name:'Native ROOT provider',detail:'Работает только при наличии установленного и авторизованного ROOT-провайдера.'}
+ ];
+ window.ARSHonyVRBridge={
+  version:'1.0',
+  providers,
+  status(){return providers.map(p=>({...p,connected:false,mode:'provider required'}))},
+  request(providerId){const p=providers.find(x=>x.id===providerId);if(!p)throw Error('Unknown provider');return {accepted:false,provider:p.id,reason:'Нужен нативный host/provider. Браузер не может самостоятельно запускать ADB, Shizuku или ROOT.'}}
+ };
+ const out=document.getElementById('rbTools');
+ if(out)out.textContent='VRbridge providers\\n'+providers.map(p=>p.name+' — не подключён\\n'+p.detail).join('\\n\\n');
+})();
+\n/* ---------- Старт ---------- */
 $('start').addEventListener('click',async()=>{
   $('start').disabled=true;
   try{const fp=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fp&&fp.catch)fp.catch(()=>{})}catch(e){}
