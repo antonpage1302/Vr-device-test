@@ -12,6 +12,21 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:
 button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a8c9ff12 45%,#101a3299);color:white;border-radius:22px;padding:11px 17px;font-size:13px;backdrop-filter:blur(18px) saturate(1.5);box-shadow:inset 0 1px 0 #ffffff66,0 8px 28px #0008}
 #message{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px;background:radial-gradient(ellipse at 50% 20%,#20395f 0%,#0b1426 48%,#03060d 100%);z-index:10;flex-direction:column;gap:15px;backdrop-filter:blur(28px)}
 #message button{background:linear-gradient(145deg,#8fbaffdd,#1769ffcc 55%,#0a3fb5dd);border:1px solid #ffffff99;padding:13px 38px;font-size:15px}
+#message .welcome-card{width:min(470px,100%);padding:30px 26px 24px;gap:14px;align-items:stretch;text-align:left;border:1px solid #ffffff28;border-radius:28px;background:linear-gradient(155deg,#17263deF,#0b1425f5);box-shadow:0 28px 90px #0009,inset 0 1px #ffffff20}
+#message .welcome-mark{align-self:center;display:grid;place-items:center;width:66px;height:66px;border-radius:21px;background:linear-gradient(145deg,#b8a0ff,#7254c9 55%,#43318c);font-size:42px;font-weight:800;box-shadow:0 12px 34px #7254c955,inset 0 1px #ffffff70}
+#message .welcome-card h1{margin:2px 0 0;text-align:center;font-size:30px;letter-spacing:-1px}
+#message .welcome-subtitle{margin:0 0 5px;text-align:center;color:#aebed8;font-size:13px;line-height:1.5}
+#message .welcome-os-button{width:100%;display:flex;justify-content:center;align-items:center;gap:9px;padding:14px 18px;border-radius:16px;background:linear-gradient(145deg,#ffffff28,#ffffff0d);border:1px solid #ffffff38;box-shadow:inset 0 1px #ffffff30,0 8px 22px #0004;font-weight:650}
+#message .welcome-system{margin-top:5px;padding:14px;border-radius:18px;background:#ffffff08;border:1px solid #ffffff18}
+#message .welcome-section-title{display:flex;align-items:center;gap:10px;margin:0 2px 10px;color:#9eafca;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase}
+#message .welcome-line{height:1px;flex:1;background:#ffffff20}
+#message .welcome-start{width:100%;display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;background:#ffffff0c;border:1px solid #ffffff1c;box-shadow:none;text-align:left}
+#message .welcome-start-icon{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:12px;background:linear-gradient(145deg,#62d6a0,#238a69);font-size:15px}
+#message .welcome-start b{display:block;font-size:14px}
+#message .welcome-start small{display:block;margin-top:3px;color:#aebed8;font-size:11px;font-weight:400}
+#message .welcome-chevron{margin-left:auto;font-size:25px;color:#aebed8}
+#message .welcome-note{margin-top:2px;color:#91a3bf;font-size:10px;line-height:1.5;text-align:center}
+
 .card{display:flex;flex-direction:column;gap:15px;align-items:center;padding:34px 30px;max-width:520px;border-radius:38px;background:linear-gradient(145deg,#ffffff3d,#8fb4ff14 50%,#0a143055);border:1px solid #ffffff66;box-shadow:inset 0 1px 0 #ffffffaa,inset 0 -1px 0 #ffffff22,0 30px 80px #000a;backdrop-filter:blur(30px) saturate(1.8)}
 
 #runtimeBridge{position:fixed;z-index:80;inset:0;display:none;align-items:center;justify-content:center;padding:14px;background:#030712ed;color:#eef4ff;font:14px Arial,sans-serif;touch-action:auto;overflow:auto}
@@ -234,7 +249,7 @@ function renderUsers(){const area=$('authArea');if(!accounts.root){area.innerHTM
 area.innerHTML='<input id="rootPass" type="password" placeholder="Пароль администратора"><button id="rootLogin">Войти как ROOT</button><div id="rootTools"></div>';
 $('rootLogin').onclick=async()=>{const p=$('rootPass').value,a=accounts.root;if(!a||await digest(p,a.salt)!==a.hash)return alert('Неверный пароль');currentUser='root';$('rootTools').innerHTML='<p>Вход ROOT подтверждён для виртуальной ARSHony FS.</p><button id="resetUser">Сбросить пароль пользователя</button><button id="logoutRoot">Выйти</button><pre>/etc/passwd\\n'+esc(fs['/etc/passwd'])+'\\n/etc/shadow\\n[ХЕШИ СКРЫТЫ]</pre>';$('resetUser').onclick=()=>{const p=prompt('Новый пароль пользователя (не менее 10 символов)');if(!p||p.length<10)return alert('Пароль слишком короткий');alert('Для полной реализации добавление обычных аккаунтов нужно подключить к account service. Старый пароль не раскрывается.')};$('logoutRoot').onclick=()=>{currentUser=null;renderUsers()}}
 }
-$('deskOpen').onclick=()=>{root.style.display='block';page('home')};$('deskClose').onclick=()=>root.style.display='none';root.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
+$('deskOpen').onclick=()=>{root.style.display='block';page('home')};$('welcomeDeskOpen')?.addEventListener('click',()=>{root.style.display='block';page('home')});$('deskClose').onclick=()=>root.style.display='none';root.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
 window.ARSHonyVirtualOS={version:'1.0',filesystem:fs,read:p=>fs[path(p)]??null,list,write:(p,v)=>{p=path(p);if(typeof v!=='string')throw Error('Text only');fs[p]=v;persist()},getMode:()=>currentUser};
 })();
 </script>
@@ -272,11 +287,16 @@ draw();
 
 
 
-<div id="message"><div class="card">
-  <h2>AR OS</h2>
-  <div>Пространственные приложения · жесты рук · стерео Cardboard<br>MediaPipe загружается отдельно после запуска.</div>
-  <button id="start">Начать</button>
-  <small>Нужны HTTPS, разрешение камеры и интернет для загрузки MediaPipe. 6DoF по камере экспериментальный и может дрейфовать.</small>
+<div id="message"><div class="card welcome-card">
+  <div class="welcome-mark">A</div>
+  <h1>ARSHony OS</h1>
+  <p class="welcome-subtitle">Пространственная оболочка · приложения · Cardboard VR</p>
+  <button id="welcomeDeskOpen" class="welcome-os-button">⌘ Открыть ARSHony OS</button>
+  <section class="welcome-system" aria-label="Система">
+    <div class="welcome-section-title"><span>Система</span><span class="welcome-line"></span></div>
+    <button id="start" class="welcome-start"><span class="welcome-start-icon">▶</span><span><b>Старт</b><small>Запустить камеру и пространственный режим</small></span><span class="welcome-chevron">›</span></button>
+  </section>
+  <small class="welcome-note">Для пространственного режима нужны HTTPS, разрешение камеры и интернет для загрузки MediaPipe. 6DoF по камере экспериментальный.</small>
 </div></div>
 
 <script>
@@ -728,7 +748,6 @@ function mkItem(id,label,mesh,col,p,o){
 }
 const DOCK_ACT={
   home:()=>{if(app==='home'){menuVisible=false;buildUI()}else setApp('home',true)},
-  apps:()=>{menuVisible=!menuVisible;appPage=0;if(app==='home')buildUI()},
   teleport:()=>{if(!tp)tp={t0:performance.now(),sw:false}},
   settings:()=>setApp('settings',true)
 };
@@ -741,7 +760,6 @@ function itemLabel(b){
   if(b.dock){
     switch(b.id){
       case 'home':return 'Домой';
-      case 'apps':return menuVisible?'Скрыть меню':'Приложения';
       case 'teleport':return mode==='ar'?'В VR-мир':'Назад в AR';
       case 'glove':return gloveOn?'Перчатка':'Свои руки';
       case 'steps':return stepsOn?'Шаги: вкл':'Шаги: выкл';
@@ -969,7 +987,7 @@ function buildUI(){
   }
   if(app==='assistant'&&kb.open)UI=[];
   if(kb.open)kbKeys(mk);
-  ALL=DOCK.concat(UI);
+  ALL=DOCK.concat(UI).filter(b=>b.id!=='apps'&&!(typeof b.label==='string'&&b.label.trim()==='Приложения'));
 }
 function applyApp(id){
   HANDS.forEach(release);
