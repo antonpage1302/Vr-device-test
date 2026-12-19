@@ -2411,7 +2411,7 @@ function saveUsers(){return put("users",users).then(syncEtc).then(renderUsers)}
 function syncEtc(){
  if(!window.ARSHonySystem||!session)return Promise.resolve();
  var pw=users.map(function(u){return u.name+":x:"+u.uid+":"+u.gid+":"+u.name+":/home/"+u.name+":/bin/arshony-shell"}).join("\n")+"\n";
- var sh=users.map(function(u){return u.name+":$PBKDF2-SHA256$[HASH STORED]:restricted"}).join("\n")+"\n";
+ var sh=users.map(function(u){return u.name+":$"+u.credential.algorithm+"$"+u.credential.iterations+"$"+u.credential.salt+"$"+u.credential.hash+":restricted"}).join("\n")+"\n";
  return window.ARSHonySystem.writeFile("/etc/passwd",pw).then(function(){return window.ARSHonySystem.writeFile("/etc/shadow",sh)}).catch(function(e){console.warn("etc sync:",e.message)});
 }
 function renderUsers(){root();$("arid-users").textContent=users.map(function(u){return u.name+"  UID="+u.uid+" GID="+u.gid+" role="+u.role+"\npassword: [HASHED, NEVER DISPLAYED]"}).join("\n\n")||"No users";return syncEtc()}
