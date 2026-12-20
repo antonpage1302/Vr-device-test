@@ -261,7 +261,7 @@ if(name==='spectrance'){
  const scatter=(x=W*.5,y=H*.58,power=850)=>{for(const p of parts){const dx=p.x-x,dy=p.y-y,d=Math.max(12,Math.hypot(dx,dy)),k=power/(1+d*.025);p.vx+=dx/d*k+rand(-90,90);p.vy+=dy/d*k- Math.abs(k)*.24}};
  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(c);resize();seed();
  const pointerAt=e=>{const r=c.getBoundingClientRect();pointer={x:e.clientX-r.left,y:e.clientY-r.top,kind:'push',active:true,source:'touch'}};
- c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pointerAt(e);pointer.kind=e.button===2?'pull':'push';});
+ c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pointerAt(e);pointer.kind=e.button===2?'pull':'push';if(e.button!==2)scatter(pointer.x,pointer.y,520)});
  c.addEventListener('pointermove',e=>{if(pointer&&e.buttons)pointerAt(e)});
  c.addEventListener('pointerup',()=>{if(pointer)pointer.active=false});
  c.addEventListener('contextmenu',e=>e.preventDefault());
@@ -286,7 +286,7 @@ if(name==='spectrance'){
   const dt=Math.min(.025,(t-last)/1000||.016);last=t;
   const hand=handControl();if(hand){hand.source='hand';pointer=hand}else if(pointer&&pointer.source==='hand')pointer=null;
   if(running){
-   const gravity=mode==='float'?0:Number($('spGravity').value),friction=Number($('spFriction').value)/100,force=Number($('spForce').value);
+   const gravity=mode==='float'?0:Number($('spGravity').value),friction=mode==='float'?.012:Number($('spFriction').value)/100,force=Number($('spForce').value);
    if(pointer&&pointer.active&&pointer.kind==='add'&&Math.random()<.45)add(2,pointer.x,pointer.y);
    const cell=9,grid=new Map(),key=(x,y)=>Math.floor(x/cell)+','+Math.floor(y/cell);
    for(let i=0;i<parts.length;i++){const p=parts[i],k=key(p.x,p.y);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i)}
@@ -303,7 +303,12 @@ if(name==='spectrance'){
     const gx=Math.floor(p.x/cell),gy=Math.floor(p.y/cell);
     for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++)for(const j of (grid.get((gx+ox)+','+(gy+oy))||[])){
      if(j<=i)continue;const q=parts[j],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),min=p.r+q.r;
-     if(d>0&&d<min){const nx=dx/d,ny=dy/d,over=(min-d)*.52;p.x-=nx*over;p.y-=ny*over;q.x+=nx*over;q.y+=ny*over;
+     if(d>0&&mode==='fluid'&&d<cell*1.8){
+      // Упрощённая SPH-подобная плотность: мягкое давление и вязкостное смешивание соседей.
+      const nx=dx/d,ny=dy/d,k=(1-d/(cell*1.8))*.34;
+      p.vx-=nx*k*dt*150;q.vx+=nx*k*dt*150;p.vy-=ny*k*dt*150;q.vy+=ny*k*dt*150;
+      const mix=.018*(1-d/(cell*1.8));const vx=(q.vx-p.vx)*mix,vy=(q.vy-p.vy)*mix;p.vx+=vx;p.vy+=vy;q.vx-=vx;q.vy-=vy;
+     }else if(d>0&&d<min){const nx=dx/d,ny=dy/d,over=(min-d)*.52;p.x-=nx*over;p.y-=ny*over;q.x+=nx*over;q.y+=ny*over;
       const rel=(q.vx-p.vx)*nx+(q.vy-p.vy)*ny;if(rel<0){const impulse=-rel*(mode==='fluid'?.18:.42);p.vx-=nx*impulse;p.vy-=ny*impulse;q.vx+=nx*impulse;q.vy+=ny*impulse}
      }
     }
