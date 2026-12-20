@@ -152,7 +152,7 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 <section id="arDesk">
  <div class="bar"><b>ARSHony System</b><span class="muted">Virtual Runtime · v1.0</span><span style="flex:1"></span><button id="deskClose">Закрыть</button></div>
  <div class="layout"><nav>
-  <button data-page="home"><span class="nav-icon" aria-hidden="true">🏠</span><span>Обзор</span></button><button data-page="apps"><span class="nav-icon" aria-hidden="true">🧩</span><span>Приложения</span></button><button data-page="online"><span class="nav-icon" aria-hidden="true">🌐</span><span>ARSHony Online</span></button><button data-page="settings"><span class="nav-icon" aria-hidden="true">⚙️</span><span>Настройки</span></button><button data-page="wifi"><span class="nav-icon" aria-hidden="true">📶</span><span>Wi-Fi</span></button><button data-page="tasks"><span class="nav-icon" aria-hidden="true">📊</span><span>Диспетчер задач</span></button><button data-page="files"><span class="nav-icon" aria-hidden="true">📁</span><span>Файловая система</span></button><button data-page="editor"><span class="nav-icon" aria-hidden="true">⌨️</span><span>HTML/CSS/JS Editor</span></button><button data-page="users"><span class="nav-icon" aria-hidden="true">👤</span><span>Пользователи</span></button><button data-page="bridge"><span class="nav-icon" aria-hidden="true">🔗</span><span>VRbridge</span></button><button data-page="boot"><span class="nav-icon" aria-hidden="true">⏻</span><span>Загрузчик</span></button><button data-page="spectrance"><span class="nav-icon" aria-hidden="true">🌈</span><span>Spectrance</span></button><button data-page="games"><span class="nav-icon" aria-hidden="true">♟️</span><span>Игры и миры</span></button><button data-page="computer"><span class="nav-icon" aria-hidden="true">🖥️</span><span>Компьютер</span></button><button data-page="studio"><span class="nav-icon" aria-hidden="true">🛠️</span><span>App Studio</span></button>
+  <button data-page="home"><span class="nav-icon" aria-hidden="true">🏠</span><span>Обзор</span></button><button data-page="apps"><span class="nav-icon" aria-hidden="true">🧩</span><span>Приложения</span></button><button data-page="online"><span class="nav-icon" aria-hidden="true">🌐</span><span>ARSHony Online</span></button><button data-page="settings"><span class="nav-icon" aria-hidden="true">⚙️</span><span>Настройки</span></button><button data-page="wifi"><span class="nav-icon" aria-hidden="true">📶</span><span>Wi-Fi</span></button><button data-page="tasks"><span class="nav-icon" aria-hidden="true">📊</span><span>Диспетчер задач</span></button><button data-page="files"><span class="nav-icon" aria-hidden="true">📁</span><span>Файловая система</span></button><button data-page="editor"><span class="nav-icon" aria-hidden="true">⌨️</span><span>HTML/CSS/JS Editor</span></button><button data-page="users"><span class="nav-icon" aria-hidden="true">👤</span><span>Пользователи</span></button><button data-page="bridge"><span class="nav-icon" aria-hidden="true">🔗</span><span>VRbridge</span></button><button data-page="boot"><span class="nav-icon" aria-hidden="true">⏻</span><span>Загрузчик</span></button><button data-page="games"><span class="nav-icon" aria-hidden="true">♟️</span><span>Игры и миры</span></button><button data-page="computer"><span class="nav-icon" aria-hidden="true">🖥️</span><span>Компьютер</span></button><button data-page="studio"><span class="nav-icon" aria-hidden="true">🛠️</span><span>App Studio</span></button>
  </nav><main id="deskMain"></main></div>
 </section>
 <button id="deskOpen" aria-label="Открыть ARSHony OS" style="position:fixed;z-index:121;top:12px;left:12px;padding:10px 14px">⌘ ARSHony OS</button>
@@ -199,7 +199,7 @@ function page(name){if(window.__spStop){window.__spStop();}root.dataset.page=nam
 home:`<h2>ARSHony OS Runtime</h2><p class="muted">Изолированная виртуальная среда поверх Android/Chromium. Не является отдельным Android boot image.</p><div class="tile"><b>Система готова</b><p class="muted">Файлы сохраняются локально в браузерном хранилище этого origin.</p></div><div class="tile">Каталоги: /etc · /bin · /system · /apps · /home · /var · /root</div><div class="tile">Активный пользователь: ${esc(currentUser||'не выполнен вход')}</div>`,
 files:`<h2>Файловая система</h2><p class="muted">Виртуальные файлы ARSHony. Доступа к Android /data, /system или реальному /etc нет.</p><label>Каталог</label><input id="fsDir" value="/"><div id="fsList"></div><button id="fsNew">Новый файл</button><button id="fsRefresh">Обновить</button>`,
 editor:`<h2>Редактор приложений и системных файлов</h2><p class="muted">Редактирование виртуальных файлов с предпросмотром HTML. Системные изменения применяются в этой среде, не в Android.</p><label>Путь файла</label><input id="editPath" value="${esc(current)}"><textarea id="editCode" spellcheck="false"></textarea><button id="editSave">Сохранить</button><button id="editPreview">Предпросмотр / Hot Reload</button><div id="editStatus" class="muted"></div><iframe id="editFrame" sandbox="allow-scripts"></iframe>`,
-browser:`<h2>ARSHony Browser</h2><p class="muted">Встроенный браузер ARSHony OS. WebXR зависит от поддержки браузера, устройства и разрешений; сайты могут блокировать работу во встроенном окне.</p><div class="tile"><b>Веб-приложения и WebXR</b><p class="muted">Открывай сайты в отдельном окне. Для WebXR может потребоваться полноэкранный режим и разрешения камеры/движения.</p><button id="deskBrowserLaunch">Открыть браузер</button></div>`,online:`<h2>ARSHony Online</h2><p class="muted">Сетевые комнаты ARSHony OS и совместимых приложений.</p><div class="tile"><b>Общие комнаты</b><p class="muted">Создание комнаты и подключение по коду через настроенный Relay-сервер.</p><button id="deskOnlineLaunch">Открыть ARSHony Online</button><p class="muted">Relay-сервер должен быть доступен; оболочка не создаёт сервер автоматически.</p></div>`,settings:`<h2>Настройки ARSHony OS</h2><div class="tile"><b>Интерфейс</b><p class="muted">Основные настройки оболочки и приложений находятся здесь.</p><button id="settingsWifiOpen">Настройки Wi‑Fi</button></div><div class="tile"><b>Звук и стерео</b><p class="muted">Системные щелчки, запуск приложений и навигация. Панорамирование эффектов распределяется между левым и правым каналом.</p><button id="audioToggle">Загрузка…</button><p id="audioStatus" class="muted"></p><label for="audioRoomPreset">Акустика зала</label><select id="audioRoomPreset"><option value="concert">Concert Hall · большой зал</option><option value="theatre">Theatre · театр</option><option value="studio">Studio · сухой звук</option></select><label for="audioRoomMix">Глубина реверберации</label><input id="audioRoomMix" type="range" min="0" max="0.75" step="0.01" value="0.34"><p id="audioRoomStatus" class="muted">Объёмный звук HRTF для системных эффектов.</p></div><div class="tile"><b>Экранная статистика</b><p class="muted">Показывает текущий FPS, режим AR/VR и фактическое разрешение canvas.</p><button id="perfHudToggle">Загрузка…</button><p id="perfHudStatus" class="muted"></p></div><div class="tile"><b>Системные ограничения</b><p class="muted">Веб-версия не может менять системные параметры Android без отдельного нативного приложения и разрешений.</p></div>`,wifi:`<h2>Wi‑Fi</h2><div class="tile"><b>Состояние: не работает — макет</b><p class="muted">Это только интерфейс. Список сетей, включение/выключение Wi‑Fi и подключение к точкам доступа пока не реализованы. Для этого нужен нативный Android-компонент с системными разрешениями.</p><button disabled style="opacity:.5;cursor:not-allowed">Wi‑Fi · не работает</button><button disabled style="opacity:.5;cursor:not-allowed">Поиск сетей · не работает</button></div>`,apps:`<h2>Приложения ARSHony</h2><p class="muted">Запуск встроенных приложений системы.</p><div class="tile"><b>🌈 Spectrance · Kinetic Sand Lab</b><p class="muted">Отдельная физическая песочница с кинетическим песком, столкновениями, гравитацией и управлением жестами.</p><button id="deskSpectranceLaunch">Запустить Spectrance</button></div><div class="tile"><b>🌐 ARSHony Browser · Meta Quest 2 WebXR</b><p class="muted">Браузерное приложение с профилем совместимости Quest 2. WebXR зависит от поддержки XR реальным браузером и устройством; веб-страница не создаёт настоящий Quest runtime.</p><button id="deskBrowserLaunch">Открыть ARSHony Browser</button></div><div class="tile"><b>Welcome</b><p class="muted">/apps/welcome · HTML/CSS/JS</p><button id="appEdit">Открыть в редакторе</button><button id="appLaunch">Запустить предпросмотр</button></div><div class="tile"><b>Добавление приложения</b><p class="muted">Создай каталог /apps/имя и добавь index.html.</p></div>`,
+browser:`<h2>ARSHony Browser</h2><p class="muted">Встроенный браузер ARSHony OS. WebXR зависит от поддержки браузера, устройства и разрешений; сайты могут блокировать работу во встроенном окне.</p><div class="tile"><b>Веб-приложения и WebXR</b><p class="muted">Открывай сайты в отдельном окне. Для WebXR может потребоваться полноэкранный режим и разрешения камеры/движения.</p><button id="deskBrowserLaunch">Открыть браузер</button></div>`,online:`<h2>ARSHony Online</h2><p class="muted">Сетевые комнаты ARSHony OS и совместимых приложений.</p><div class="tile"><b>Общие комнаты</b><p class="muted">Создание комнаты и подключение по коду через настроенный Relay-сервер.</p><button id="deskOnlineLaunch">Открыть ARSHony Online</button><p class="muted">Relay-сервер должен быть доступен; оболочка не создаёт сервер автоматически.</p></div>`,settings:`<h2>Настройки ARSHony OS</h2><div class="tile"><b>Интерфейс</b><p class="muted">Основные настройки оболочки и приложений находятся здесь.</p><button id="settingsWifiOpen">Настройки Wi‑Fi</button></div><div class="tile"><b>Звук и стерео</b><p class="muted">Системные щелчки, запуск приложений и навигация. Панорамирование эффектов распределяется между левым и правым каналом.</p><button id="audioToggle">Загрузка…</button><p id="audioStatus" class="muted"></p><label for="audioRoomPreset">Акустика зала</label><select id="audioRoomPreset"><option value="concert">Concert Hall · большой зал</option><option value="theatre">Theatre · театр</option><option value="studio">Studio · сухой звук</option></select><label for="audioRoomMix">Глубина реверберации</label><input id="audioRoomMix" type="range" min="0" max="0.75" step="0.01" value="0.34"><p id="audioRoomStatus" class="muted">Объёмный звук HRTF для системных эффектов.</p></div><div class="tile"><b>Экранная статистика</b><p class="muted">Показывает текущий FPS, режим AR/VR и фактическое разрешение canvas.</p><button id="perfHudToggle">Загрузка…</button><p id="perfHudStatus" class="muted"></p></div><div class="tile"><b>Системные ограничения</b><p class="muted">Веб-версия не может менять системные параметры Android без отдельного нативного приложения и разрешений.</p></div>`,wifi:`<h2>Wi‑Fi</h2><div class="tile"><b>Состояние: не работает — макет</b><p class="muted">Это только интерфейс. Список сетей, включение/выключение Wi‑Fi и подключение к точкам доступа пока не реализованы. Для этого нужен нативный Android-компонент с системными разрешениями.</p><button disabled style="opacity:.5;cursor:not-allowed">Wi‑Fi · не работает</button><button disabled style="opacity:.5;cursor:not-allowed">Поиск сетей · не работает</button></div>`,apps:`<h2>Приложения ARSHony</h2><p class="muted">Запуск встроенных приложений системы.</p><div class="tile"><b>🌐 ARSHony Browser · Meta Quest 2 WebXR</b><p class="muted">Браузерное приложение с профилем совместимости Quest 2. WebXR зависит от поддержки XR реальным браузером и устройством; веб-страница не создаёт настоящий Quest runtime.</p><button id="deskBrowserLaunch">Открыть ARSHony Browser</button></div><div class="tile"><b>Welcome</b><p class="muted">/apps/welcome · HTML/CSS/JS</p><button id="appEdit">Открыть в редакторе</button><button id="appLaunch">Запустить предпросмотр</button></div><div class="tile"><b>Добавление приложения</b><p class="muted">Создай каталог /apps/имя и добавь index.html.</p></div>`,
 tasks:`<h2>Диспетчер задач и монитор системы</h2><p class="muted">Плоская панель мониторинга ARSHony. Показатели относятся к этой вкладке браузера; Android-процессы и температура устройства браузеру недоступны.</p><div class="tile"><b id="tmSummary">Сбор показателей…</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px"><div class="tile"><b>FPS</b><div id="tmFps">—</div></div><div class="tile"><b>Время кадра</b><div id="tmFrame">—</div></div><div class="tile"><b>CPU вкладки</b><div id="tmCpu">—</div></div><div class="tile"><b>Качество рендера</b><div id="tmQuality">—</div></div></div><div class="tile"><b>Нагрузка рендера</b><div style="height:12px;background:#26354b;border-radius:8px;overflow:hidden;margin-top:8px"><div id="tmRenderBar" style="height:100%;width:0%;background:#55c9a5"></div></div><p class="muted" id="tmRenderText">—</p><b>Загрузка UI</b><div style="height:12px;background:#26354b;border-radius:8px;overflow:hidden;margin-top:8px"><div id="tmUiBar" style="height:100%;width:0%;background:#83a7ff"></div></div><p class="muted" id="tmUiText">—</p></div><div class="tile"><b>Службы</b><p id="tmCamera">Камера: —</p><p id="tmHands">Отслеживание рук: —</p><p id="tmSteps">Шаги: —</p><p id="tmGloves">Перчатки: —</p></div><div class="tile"><b>Управление</b><p><button id="tmRefresh">Обновить показатели</button> <button id="tmGloves">Отключить перчатки</button></p><p class="muted">Отключение перчаток скрывает визуальную модель перчаток, но не выключает распознавание рук и жесты.</p></div>`,
 users:`<h2>Пользователи ARSHony</h2><p class="muted">Учётные записи только виртуальной среды. Пароли никогда не отображаются; ROOT может сбросить их после аутентификации.</p><div id="authArea"></div>`,
 bridge:`<h2>VRbridge</h2><p class="muted">Общий API-план для провайдеров. В этой веб-версии реальное выполнение команд недоступно.</p><div class="tile">ADB USB · требуется нативный ADB host и подтверждение отладки</div><div class="tile">ADB Wi-Fi · требуется штатное сопряжение Wireless debugging</div><div class="tile">Shizuku · используется только выданный Shizuku API доступ</div><div class="tile">ROOT · требуется установленная нативная служба с явным подтверждением</div><p>Ни одна кнопка веб-страницы не может сама получить системный ROOT.</p>`,
@@ -246,7 +246,7 @@ if(name==='tasks'){
 }
 if(name==='files'){$('fsRefresh').onclick=renderFiles;$('fsNew').onclick=()=>{const p=path(($('fsDir').value||'/')+'/new-file.txt');if(fs[p]!==undefined)return alert('Файл уже существует');fs[p]='';persist();renderFiles()}}
 if(name==='editor'){$('editSave').onclick=saveEditor;$('editPreview').onclick=previewEditor}
-if(name==='apps'){$('deskSpectranceLaunch').onclick=()=>page('spectrance');$('appEdit').onclick=()=>page('editor');$('appLaunch').onclick=()=>{page('editor');previewEditor()}}
+if(name==='apps'){$('appEdit').onclick=()=>page('editor');$('appLaunch').onclick=()=>{page('editor');previewEditor()}}
 if(name==='boot'){
  const flags=['--usefrontcam','--safe','--no-videocore','--cardboard'];
  $('bootStatus').textContent='Активные флаги: '+(BOOT_FLAGS.join(' ')||'нет')+' · '+(SAFE_MODE?'Safe Mode':'обычный режим');
@@ -1017,7 +1017,15 @@ function buildUI(){
   const at=(d,r,u)=>[head[0]+Math.sin(psi)*d+Math.cos(psi)*r,head[1]+u,head[2]-Math.cos(psi)*d+Math.sin(psi)*r];
   const mk=(id,label,mesh,col,d,r,u,o)=>mkItem(id,label,mesh,col,at(d,r,u),Object.assign({ry,R:Ry(ry)},o||{}));
   UI=[];
-  if(app==='home'){
+  if(app==='spectrance'){
+    UI.push(mk('sp_title','SPECTRANCE · VR SANDBOX',M_KTEXT,[170,135,255],2.35,0,.88,{hr:0,still:true,w:1.5,fs:.075}));
+    UI.push(mk('sp_add','＋ Песок',M_CARD,[105,190,255],2.25,-.78,.48,{hr:.25,w:.65,fs:.06,act:()=>spectrance3DAdd(90)}));
+    UI.push(mk('sp_burst','Импульс',M_CARD,[255,145,90],2.25,0,.48,{hr:.25,w:.65,fs:.06,act:()=>spectrance3DBurst()}));
+    UI.push(mk('sp_rain','Дождь',M_CARD,[90,210,190],2.25,.78,.48,{hr:.25,w:.65,fs:.06,act:()=>spectrance3DAdd(180,true)}));
+    UI.push(mk('sp_pause',()=>SPECTRANCE3D.paused?'Продолжить':'Пауза',M_CARD,[190,150,255],2.25,-.42,-.02,{hr:.25,w:.65,fs:.06,act:()=>{SPECTRANCE3D.paused=!SPECTRANCE3D.paused;buildUI()}}));
+    UI.push(mk('sp_clear','Очистить',M_CARD,[255,105,135],2.25,.42,-.02,{hr:.25,w:.65,fs:.06,act:()=>{SPECTRANCE3D.parts=[]}}));
+    UI.push(mk('sp_hint','Жесты рук · взгляд · касание',M_NOTE,[180,200,230],2.3,0,-.48,{hr:0,still:true,w:1.25,fs:.05}));
+  }else if(app==='home'){
     if(menuVisible){
       const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','The Life Game','life',[90,220,120]],['therag','Gorwor','therag',[255,90,110]],['blocks','Rbase','blocks',[105,155,245]],['spectrance','Spectrance','spectrance',[145,105,255]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]]]
         .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
@@ -1026,7 +1034,7 @@ function buildUI(){
       const visible=list.slice(appPage*pageSize,(appPage+1)*pageSize);
       visible.forEach((a,i)=>{
         const col=i%2,row=i>>1;
-        const launch=()=>{if(a[0]==='spectrance'){document.getElementById('deskOpen')?.click();setTimeout(()=>document.querySelector('#arDesk [data-page="spectrance"]')?.click(),0)}else setApp(a[0],true)};
+        const launch=()=>setApp(a[0],true);
         UI.push(mk('app_'+a[0],a[1],M_APP_TILE,a[3],2.35,(col-.5)*.78,.34-row*.72,{hr:.39,fs:.066,w:.68,iconType:a[2],gap:650,act:launch}));
       });
       UI.push(mk('app_prev','‹',M_WIDE,[100,150,220],2.3,-.72,-.62,{hr:.22,w:.28,fs:.12,act:()=>{appPage=(appPage-1+pageCount)%pageCount;buildUI()}}));
@@ -1239,6 +1247,7 @@ function applyApp(id){
   if(id==='game'){game={st:'idle',score:0,t0:0,next:0,left:30};appTick=gameTick}
   if(id==='life'){lifeOpen();appTick=lifeTick}
   if(id==='blocks')blocks3DInit();
+  if(id==='spectrance')spectrance3DInit();
   if(id==='therag'){ragStart();appTick=ragTick}
   if(id==='calc')calc={cur:'0',acc:null,op:null,fresh:true};
   if(id==='notes')noteKb();
@@ -1295,6 +1304,7 @@ function updateApp(t,dt){
     const hp=(t-(b.hop||-1e9))/800;   // три затухающих прыжка, как у иконки в Dock
     if(hp>=0&&hp<1)b.p=[b.p[0],b.p[1]+Math.abs(Math.sin(hp*Math.PI*3))*.16*(1-hp),b.p[2]];
   }
+  if(app==='spectrance')spectrance3DTick(t,dt);
   if(appTick)appTick(t,dt);
 }
 
@@ -2773,6 +2783,54 @@ function drawBlocks3D(e){
  for(const o of objs)drawObject(o,e,false);
 }
 
+/* Spectrance: standalone stereoscopic 3D particle sandbox. */
+const SPECTRANCE3D={parts:[],paused:false,last:0,mode:'sand',floor:null,walls:null};
+function spectrance3DAdd(n=80,rain=false){
+ const S=SPECTRANCE3D;
+ for(let i=0;i<n&&S.parts.length<850;i++)S.parts.push({
+  x:(Math.random()-.5)*2.35,y:rain?1.8+Math.random()*1.4:.25+Math.random()*.8,z:(Math.random()-.5)*1.7,
+  vx:(Math.random()-.5)*.8,vy:(Math.random()-.5)*.25,vz:(Math.random()-.5)*.65,
+  size:.025+Math.random()*.026,h:Math.floor(260+Math.random()*75),phase:Math.random()*6.28
+ });
+}
+function spectrance3DInit(){
+ const S=SPECTRANCE3D;S.parts=[];S.paused=false;S.last=0;S.mode='sand';
+ if(!S.floor)S.floor=mergedMesh([{mesh:cube,sc:[3.3,.12,2.65],p:[0,-.12,0]}]);
+ if(!S.walls)S.walls=mergedMesh([
+  {mesh:cube,sc:[3.3,.9,.08],p:[0,.32,-1.32]},
+  {mesh:cube,sc:[.08,.9,2.65],p:[-1.65,.32,0]},
+  {mesh:cube,sc:[.08,.9,2.65],p:[1.65,.32,0]}
+ ]);
+ spectrance3DAdd(430);
+}
+function spectrance3DBurst(){
+ const S=SPECTRANCE3D;
+ for(const p of S.parts){const d=Math.hypot(p.x,p.y-.25,p.z)+.18;p.vx+=p.x/d*2.8;p.vy+=p.y/d*2.2+.7;p.vz+=p.z/d*2.8}
+}
+function spectrance3DTick(t,dt){
+ const S=SPECTRANCE3D;if(S.paused)return;
+ const step=Math.min(.035,dt||.016);
+ for(const p of S.parts){
+  p.phase+=step*2.2;p.vy-=S.mode==='float'?-.15:2.7*step;
+  p.vx*=.997;p.vz*=.997;
+  p.x+=p.vx*step;p.y+=p.vy*step;p.z+=p.vz*step;
+  if(p.y<p.size){p.y=p.size;p.vy=Math.abs(p.vy)*.32;p.vx*=.94;p.vz*=.94}
+  if(p.y>3.2){p.y=3.2;p.vy=-Math.abs(p.vy)*.4}
+  if(Math.abs(p.x)>1.52){p.x=Math.sign(p.x)*1.52;p.vx*=-.48}
+  if(Math.abs(p.z)>1.18){p.z=Math.sign(p.z)*1.18;p.vz*=-.48}
+ }
+}
+function drawSpectrance3D(e){
+ if(app!=='spectrance')return;
+ const S=SPECTRANCE3D;
+ if(S.floor)drawObject({mesh:S.floor,col:[32,48,75],p:[0,0,0],R:Ry(0),sc:1},e,false);
+ if(S.walls)drawObject({mesh:S.walls,col:[55,75,112],p:[0,0,0],R:Ry(0),sc:1},e,false);
+ const parts=S.parts;
+ if(parts.length){
+  const mesh=mergedMesh(parts.map(p=>({mesh:gem,sc:[p.size,p.size,p.size],p:[p.x,p.y,p.z],rot:Ry(p.phase)})));
+  drawObject({mesh,col:[165,125,255],p:[0,0,0],R:Ry(0),sc:1},e,false);
+ }
+}
 function renderEye(x,w,h,e,t){
   ctx.save();
   ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();
@@ -2794,6 +2852,7 @@ function renderEye(x,w,h,e,t){
   drawLife(e);
   drawChess(e);
   drawBlocks3D(e);
+  drawSpectrance3D(e);
   drawSpatialWindows(e);
   drawHand(w,h);
   drawNetAvatars(w,h);
