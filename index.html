@@ -205,7 +205,7 @@ users:`<h2>Пользователи ARSHony</h2><p class="muted">Учётные 
 bridge:`<h2>VRbridge</h2><p class="muted">Общий API-план для провайдеров. В этой веб-версии реальное выполнение команд недоступно.</p><div class="tile">ADB USB · требуется нативный ADB host и подтверждение отладки</div><div class="tile">ADB Wi-Fi · требуется штатное сопряжение Wireless debugging</div><div class="tile">Shizuku · используется только выданный Shizuku API доступ</div><div class="tile">ROOT · требуется установленная нативная служба с явным подтверждением</div><p>Ни одна кнопка веб-страницы не может сама получить системный ROOT.</p>`,
 boot:`<h2>ARSHony Loader</h2><p class="muted">Виртуальный запуск среды, не замена загрузчика Android и не изменение загрузочной цепочки устройства.</p><div class="tile">1. Проверка конфигурации</div><div class="tile">2. Загрузка виртуальной файловой системы</div><div class="tile">3. Запуск Chromium Runtime</div><button id="bootRun">Запустить проверку</button><div id="bootStatus"></div>`,
 spectrance:`<h2>Spectrance · Kinetic Sand Lab</h2><p class="muted">Отдельная физическая песочница: песок сыплется, собирается в кучи, сталкивается и разлетается от импульса. Управление касанием, мышью и отслеживанием рук.</p><div class="tile" style="padding:8px"><div id="spSpatialStage" style="position:relative;overflow:hidden;border:1px solid #ffffff35;border-radius:18px;background:radial-gradient(ellipse at 50% 0%,#243d60,#080d18 78%);box-shadow:0 18px 50px #0008,inset 0 1px #ffffff25"><div style="position:absolute;z-index:2;top:9px;left:10px;padding:5px 9px;border-radius:10px;background:#07101dcc;color:#c9e8ff;font-size:11px;pointer-events:none">◉ SPECTRANCE · STEREO SPATIAL</div><canvas id="spCanvas" style="position:relative;display:block;width:100%;height:min(58vh,520px);min-height:280px;background:transparent;touch-action:none"></canvas></div><div style="display:flex;gap:7px;flex-wrap:wrap;padding:9px 2px"><button id="spStereo">👓 Стерео 3D: ВКЛ</button><button id="spAdd">＋ Добавить песок</button><button id="spScatter">💥 Удар / разбросать</button><button id="spRain">🌧️ Дождь</button><button id="spClear">Очистить</button><button id="spPause">Пауза</button></div><p id="spStatus" class="muted">Запуск физики…</p></div><div class="tile"><b>Физика</b><label>Количество частиц <input id="spCount" type="range" min="100" max="1200" step="50" value="500"></label><label>Гравитация <input id="spGravity" type="range" min="0" max="1800" step="50" value="900"></label><label>Вязкость / трение <input id="spFriction" type="range" min="0" max="100" value="35"></label><label>Сила жеста <input id="spForce" type="range" min="1" max="12" value="6"></label><p class="muted">Жесты: раскрытая ладонь отталкивает песок · кулак притягивает · щипок добавляет струю песка · два поднятых пальца закручивают вихрь · указательный палец двигает точку воздействия.</p></div><div class="tile"><b>Режимы</b><p><button data-spmode="sand">Кинетический песок</button> <button data-spmode="fluid">Текучая масса</button> <button data-spmode="float">Невесомость</button></p><p class="muted">Это локальная 2D физическая симуляция, не реальный тактильный двигатель. Стерео-режим и визуальные эффекты не подменяют физическую отдачу.</p></div>`,
-games:`<h2>Игры и миры</h2><p class="muted">Локальные прототипы, не подключённые к Roblox и не запускающие чужие игры.</p><div class="tile"><h3>♟️ Шахматы · пространственная 3D-доска</h3><p class="muted">Объёмная доска находится перед тобой в мировом пространстве и рендерится отдельно для левого и правого глаза. Наведи центральный прицел на фигуру или клетку и нажми.</p><div id="chessTurn">Ход белых · выбери фигуру</div><p class="muted">Управление: взгляд + тап по экрану. Доска остаётся на месте, когда поворачиваешь голову.</p><button id="chessReset">Новая партия</button></div><div class="tile"><h3>🧱 ARSHony Blocks · псевдо-Roblox</h3><p class="muted">Строй простую сцену из блоков, двигай аватар и сохраняй постройку локально.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="rbLeft">←</button><button id="rbForward">↑</button><button id="rbBack">↓</button><button id="rbRight">→</button><button id="rbBlock">＋ Блок</button><button id="rbClear">Очистить</button></div><div id="blockWorld" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:420px;margin:12px auto"></div><p id="blockStatus" class="muted">Аватар: центр · блоков: 0</p></div>`,
+games:`<h2>Игры и миры</h2><p class="muted">Пространственные игры ARSHony OS. Сцены рендерятся отдельно для левого и правого глаза.</p><div class="tile"><h3>♟️ Шахматы · 3D</h3><p class="muted">Объёмная доска закреплена в мировом пространстве. Выбирай фигуры и клетки взглядом и нажатием.</p><button id="chessReset">Новая партия</button></div><div class="tile"><h3>🧱 Rbase · 3D sandbox</h3><p class="muted">Полноценная объёмная площадка с блочным аватаром, платформой и строительством. Это самостоятельный прототип, не настоящий Roblox.</p><button id="rbaseLaunch">Запустить Rbase в 3D</button></div><div class="tile"><h3>🌿 The Life Game · 3D</h3><p class="muted">Живое поле и объёмные клетки уже отображаются в стереорежиме.</p></div><div class="tile"><h3>🦍 Gorwor · 3D</h3><p class="muted">Пространственный мир с блочными платформами и перемещением руками.</p></div>`,
 computer:`<h2>Virtual Computer</h2><p class="muted">Псевдо-эмулятор рабочего стола: окна и терминал работают внутри браузера. Это не запуск Windows/Linux и не виртуальная машина.</p><div class="tile" style="background:#101827"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>● ● ●</b><span>ARSHony PC</span><span style="margin-left:auto">Local session</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:18px"><button data-pc="files">📁 Files</button><button data-pc="terminal">⌨️ Terminal</button><button data-pc="browser">🌐 Browser</button><button data-pc="about">ℹ️ About</button></div><pre id="pcOutput" style="white-space:pre-wrap;min-height:110px;padding:12px;background:#050a12;border-radius:10px;color:#9fe8c4">ARSHony PC shell ready.\nType a demo command or open an app.</pre><input id="pcCommand" placeholder="help, date, ls, clear"><button id="pcRun">Выполнить</button></div>`,
 studio:`<h2>App Studio · пользовательские приложения</h2><p class="muted">Создавай HTML-приложения, запускай локальный предпросмотр и экспортируй пакет для передачи другим пользователям.</p><div class="tile"><label>Название приложения</label><input id="studioName" placeholder="My ARSHony App"><label>HTML-код</label><textarea id="studioHtml" style="min-height:170px" placeholder="<!doctype html><html><body><h1>Hello ARSHony</h1></body></html>"></textarea><button id="studioSave">Сохранить локально</button><button id="studioPreview">Предпросмотр</button><button id="studioExport">Экспорт пакета JSON</button><label>Импорт пакета JSON</label><textarea id="studioImport" style="min-height:80px" placeholder="Вставь экспортированный JSON"></textarea><button id="studioImportBtn">Импортировать</button><div id="studioStatus" class="muted"></div></div><div class="tile"><b>Публикация для всех</b><p class="muted">Общего сервера магазина в проекте пока нет. Экспортированный JSON можно передать другим людям; глобальная публикация появится после подключения backend с модерацией и хранилищем.</p></div>`
 };
@@ -346,9 +346,7 @@ if(name==='spectrance'){
 }
 if(name==='games'){
  CHESS.reset();$('chessReset').onclick=()=>CHESS.reset();
- let pos=24,blocks=new Set();const renderWorld=()=>{const w=$('blockWorld');w.innerHTML='';for(let i=0;i<49;i++){const b=document.createElement('button');b.style.cssText='aspect-ratio:1;padding:0;border-radius:7px;background:'+(i===pos?'#54c9ff':blocks.has(i)?'#8b79e8':'#24334b');b.textContent=i===pos?'🧍':blocks.has(i)?'🧱':'';b.onclick=()=>{if(i!==pos){blocks.has(i)?blocks.delete(i):blocks.add(i);renderWorld()}};w.appendChild(b)}$('blockStatus').textContent='Аватар: '+(pos%7+1)+', '+(Math.floor(pos/7)+1)+' · блоков: '+blocks.size};
- const move=(dx,dy)=>{pos=Math.max(0,Math.min(48,pos+dx+dy*7));renderWorld()};
- $('rbLeft').onclick=()=>move(-1,0);$('rbRight').onclick=()=>move(1,0);$('rbForward').onclick=()=>move(0,-1);$('rbBack').onclick=()=>move(0,1);$('rbBlock').onclick=()=>{blocks.add(pos);renderWorld()};$('rbClear').onclick=()=>{blocks.clear();renderWorld()};renderWorld();
+ $('rbaseLaunch').onclick=()=>{$('deskClose')?.click();setApp('blocks',true)};
 }
 if(name==='computer'){
  const out=$('pcOutput'),run=()=>{const c=$('pcCommand').value.trim().toLowerCase();const answers={help:'help · date · ls · uname · clear',ls:'/home\n/apps\n/documents',uname:'ARSHony Virtual Computer · browser sandbox',date:new Date().toLocaleString()};out.textContent=c==='clear'?'':(answers[c]||'Команда не найдена. Введи help.');$('pcCommand').value=''};
@@ -982,7 +980,7 @@ function buildUI(){
   UI=[];
   if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['spectrance','Spectrance','spectrance',[145,105,255]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]]]
+      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','The Life Game','life',[90,220,120]],['therag','Gorwor','therag',[255,90,110]],['blocks','Rbase','blocks',[105,155,245]],['spectrance','Spectrance','spectrance',[145,105,255]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]]]
         .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
       const pageSize=4,pageCount=Math.max(1,Math.ceil(list.length/pageSize));
       appPage=clamp(appPage,0,pageCount-1);
@@ -1022,8 +1020,18 @@ function buildUI(){
     if(!list.length)UI.push(mk('mt_empty','Пока нет недавних приложений',M_NOTE,[120,140,170],2.2,0,.35,{hr:0,still:true,w:1.1,fs:.055}));
     list.forEach((id,i)=>{const u=.52-i*.22;UI.push(mk('mt_'+i,appName(id),M_CARD,[70,130+i*12,190],2.2,-.12,u,{hr:0,still:true,w:.86,fs:.06}));UI.push(mk('mt_go'+i,'Открыть',M_GET,[60,190,210],2.2,.58,u,{hr:.12,w:.26,fs:.055,act:()=>setApp(id,true)}))});
     UI.push(mk('mt_note','Переключение между недавними приложениями',M_NOTE,[100,115,145],2.2,0,-.68,{hr:0,still:true,w:1.2,fs:.047}));
+  }else if(app==='blocks'){
+    UI.push(mk('rbase_title','RBASE · 3D SANDBOX',M_PANEL,[55,105,185],2.2,0,.82,{hr:0,still:true,w:.92,fs:.065}));
+    UI.push(mk('rbase_stats',()=> 'Аватар: '+(BLOCKS3D.player.x+1)+', '+(BLOCKS3D.player.z+1)+' · блоков: '+BLOCKS3D.blocks.length,M_NOTE,[125,175,225],2.2,0,.57,{hr:0,still:true,w:1.05,fs:.05}));
+    UI.push(mk('rbase_forward','↑',M_GET,[75,155,235],2.2,0,.23,{hr:.14,w:.22,fs:.09,act:()=>blocks3DMove(0,-1)}));
+    UI.push(mk('rbase_left','←',M_GET,[75,155,235],2.2,-.27,-.02,{hr:.14,w:.22,fs:.09,act:()=>blocks3DMove(-1,0)}));
+    UI.push(mk('rbase_right','→',M_GET,[75,155,235],2.2,.27,-.02,{hr:.14,w:.22,fs:.09,act:()=>blocks3DMove(1,0)}));
+    UI.push(mk('rbase_back','↓',M_GET,[75,155,235],2.2,0,-.27,{hr:.14,w:.22,fs:.09,act:()=>blocks3DMove(0,1)}));
+    UI.push(mk('rbase_place','＋ Блок',M_WIDE,[65,185,125],2.2,-.38,-.62,{hr:.16,w:.34,fs:.055,act:blocks3DPlace}));
+    UI.push(mk('rbase_remove','− Убрать',M_WIDE,[205,115,100],2.2,.38,-.62,{hr:.16,w:.34,fs:.055,act:blocks3DRemove}));
+    UI.push(mk('rbase_reset','Сброс мира',M_WIDE,[135,145,180],2.2,0,-.91,{hr:.15,w:.38,fs:.055,act:blocks3DReset}));
   }else if(app==='therag'){
-    UI.push(mk('rag_title',()=>ragState.started?'THE RAG · '+(ragState.mode==='infect'?'Заражение':'Обби')+' · '+ragState.score+' очков':ragState.won?'Раунд завершён · '+ragState.score+' очков':'THE RAG · Gorilla-перемещение + блочный obby',M_PANEL,[75,55,80],2.2,0,.78,{hr:0,still:true,w:.84,fs:.055}));
+    UI.push(mk('rag_title',()=>ragState.started?'GORWOR · '+(ragState.mode==='infect'?'Заражение':'Обби')+' · '+ragState.score+' очков':ragState.won?'Раунд завершён · '+ragState.score+' очков':'GORWOR · Gorilla-перемещение + блочный obby',M_PANEL,[75,55,80],2.2,0,.78,{hr:0,still:true,w:.84,fs:.055}));
     UI.push(mk('rag_start',()=>ragState.started?'Перезапуск':'Начать',M_WIDE,[255,105,115],2.2,-.3,.42,{hr:.18,w:.42,act:ragStart}));
     UI.push(mk('rag_mode',()=>ragState.mode==='infect'?'Режим: заражение':'Режим: обби',M_WIDE,[155,95,230],2.2,.3,.42,{hr:.18,w:.42,act:()=>{ragState.mode=ragState.mode==='infect'?'obby':'infect';ragStart()}}));
     UI.push(mk('rag_help','Сожми и отпусти руку, отводя её назад: толчок переместит игрока.',M_NOTE,[80,100,145],2.2,0,.08,{hr:0,still:true,w:1.1,fs:.05}));
@@ -1191,6 +1199,7 @@ function applyApp(id){
   assistantWindowVisible=true;
   if(id==='game'){game={st:'idle',score:0,t0:0,next:0,left:30};appTick=gameTick}
   if(id==='life'){lifeOpen();appTick=lifeTick}
+  if(id==='blocks')blocks3DInit();
   if(id==='therag'){ragStart();appTick=ragTick}
   if(id==='calc')calc={cur:'0',acc:null,op:null,fresh:true};
   if(id==='notes')noteKb();
@@ -2658,6 +2667,73 @@ function drawChess(e){
  }
 }
 
+/* Rbase: spatial voxel sandbox. All geometry is world-space and rendered per eye. */
+const RBASE_BASE=mergedMesh([{mesh:cube,sc:[3.12,.12,3.12]}]);
+const RBASE_GRID=mergedMesh(Array.from({length:8},(_,i)=>[
+ {mesh:cube,sc:[.009,.012,3.04],p:[(i-3.5)*.84,.067,0]},
+ {mesh:cube,sc:[3.04,.012,.009],p:[0,.067,(i-3.5)*.84]}
+]).flat());
+const RBASE_AVATAR=mergedMesh([
+ {mesh:cube,sc:[.22,.29,.14],p:[0,.02,0]},
+ {mesh:cube,sc:[.17,.17,.17],p:[0,.43,0]},
+ {mesh:cube,sc:[.085,.25,.085],p:[-.29,.01,0]},
+ {mesh:cube,sc:[.085,.25,.085],p:[.29,.01,0]},
+ {mesh:cube,sc:[.10,.28,.11],p:[-.12,-.34,0]},
+ {mesh:cube,sc:[.10,.28,.11],p:[.12,-.34,0]}
+]);
+const BLOCKS3D={anchor:null,right:[1,0,0],forward:[0,0,-1],baseY:0,player:{x:3,z:3},facing:{x:0,z:-1},blocks:[]};
+function blocks3DPoint(x,z,y=0){
+ const dx=(x-3)*.84,dz=(z-3)*.84,a=BLOCKS3D.anchor;
+ return [a[0]+BLOCKS3D.right[0]*dx+BLOCKS3D.forward[0]*dz,
+         BLOCKS3D.baseY+y,
+         a[2]+BLOCKS3D.right[2]*dx+BLOCKS3D.forward[2]*dz];
+}
+function blocks3DSave(){try{localStorage.setItem('arshony_rbase_blocks',JSON.stringify(BLOCKS3D.blocks))}catch(e){}}
+function blocks3DInit(){
+ const f=mv(Rc,[0,0,-1]),r=mv(Rc,[1,0,0]),fl=Math.hypot(f[0],f[2])||1,rl=Math.hypot(r[0],r[2])||1;
+ BLOCKS3D.forward=[f[0]/fl,0,f[2]/fl];BLOCKS3D.right=[r[0]/rl,0,r[2]/rl];
+ BLOCKS3D.anchor=[head[0]+BLOCKS3D.forward[0]*3.2,0,head[2]+BLOCKS3D.forward[2]*3.2];
+ BLOCKS3D.baseY=head[1]-1.05;BLOCKS3D.player={x:3,z:3};BLOCKS3D.facing={x:0,z:-1};
+ let saved=[];try{saved=JSON.parse(localStorage.getItem('arshony_rbase_blocks')||'[]')}catch(e){}
+ BLOCKS3D.blocks=Array.isArray(saved)?saved.filter(b=>b&&Number.isInteger(b.x)&&Number.isInteger(b.z)&&b.x>=0&&b.x<7&&b.z>=0&&b.z<7&&Number.isInteger(b.h)&&b.h>=0&&b.h<8&&Array.isArray(b.col)&&b.col.length===3).slice(0,100):[];
+ if(!BLOCKS3D.blocks.length)BLOCKS3D.blocks=[{x:1,z:1,h:0,col:[85,145,235]},{x:5,z:1,h:0,col:[120,100,225]},{x:1,z:5,h:0,col:[65,185,155]},{x:5,z:5,h:0,col:[235,165,65]}];
+ blocks3DSave();
+}
+function blocks3DMove(dx,dz){
+ const p=BLOCKS3D.player,nx=p.x+dx,nz=p.z+dz;
+ if(nx<0||nx>6||nz<0||nz>6)return;
+ p.x=nx;p.z=nz;BLOCKS3D.facing={x:dx,z:dz};window.ARSHonyAudio?.play('tap',dx*.45);buildUI();
+}
+function blocks3DPlace(){
+ const x=BLOCKS3D.player.x+BLOCKS3D.facing.x,z=BLOCKS3D.player.z+BLOCKS3D.facing.z;
+ if(x<0||x>6||z<0||z>6)return;
+ const stack=BLOCKS3D.blocks.filter(b=>b.x===x&&b.z===z),h=stack.length?Math.max(...stack.map(b=>b.h))+1:0;
+ if(h>7||BLOCKS3D.blocks.length>=100)return;
+ BLOCKS3D.blocks.push({x,z,h,col:[[80,155,245],[130,105,235],[65,190,150],[245,165,70]][(x+z+h)%4]});blocks3DSave();buildUI();window.ARSHonyAudio?.play('launch',.2);
+}
+function blocks3DRemove(){
+ const x=BLOCKS3D.player.x+BLOCKS3D.facing.x,z=BLOCKS3D.player.z+BLOCKS3D.facing.z;
+ let at=-1;for(let i=0;i<BLOCKS3D.blocks.length;i++)if(BLOCKS3D.blocks[i].x===x&&BLOCKS3D.blocks[i].z===z&&(at<0||BLOCKS3D.blocks[i].h>BLOCKS3D.blocks[at].h))at=i;
+ if(at>=0){BLOCKS3D.blocks.splice(at,1);blocks3DSave();buildUI();window.ARSHonyAudio?.play('close',-.2)}
+}
+function blocks3DReset(){
+ BLOCKS3D.blocks=[];BLOCKS3D.player={x:3,z:3};BLOCKS3D.facing={x:0,z:-1};blocks3DSave();buildUI();
+}
+function drawBlocks3D(e){
+ if(app!=='blocks'||!BLOCKS3D.anchor)return;
+ const base=blocks3DPoint(3,3,0),objs=[
+  {mesh:RBASE_BASE,col:[28,45,72],p:[base[0],BLOCKS3D.baseY-.09,base[2]],R:Ry(0),sc:1},
+  {mesh:RBASE_GRID,col:[85,125,175],p:[base[0],BLOCKS3D.baseY,base[2]],R:Ry(0),sc:1}
+ ];
+ for(const b of BLOCKS3D.blocks){const p=blocks3DPoint(b.x,b.z,.40+b.h*.80);objs.push({mesh:cube,col:b.col,p,R:Ry(0),sc:1})}
+ const p=blocks3DPoint(BLOCKS3D.player.x,BLOCKS3D.player.z,.62);
+ const yaw=Math.atan2(BLOCKS3D.right[0]*BLOCKS3D.facing.z+BLOCKS3D.forward[0]*BLOCKS3D.facing.x,
+                      BLOCKS3D.right[2]*BLOCKS3D.facing.z+BLOCKS3D.forward[2]*BLOCKS3D.facing.x);
+ objs.push({mesh:RBASE_AVATAR,col:[65,175,245],p,R:Ry(yaw),sc:1});
+ objs.sort((a,b)=>-toCam(b.p,e)[2]-(-toCam(a.p,e)[2]));
+ for(const o of objs)drawObject(o,e,false);
+}
+
 function renderEye(x,w,h,e,t){
   ctx.save();
   ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();
@@ -2678,6 +2754,7 @@ function renderEye(x,w,h,e,t){
   drawPuffPet(e,w,h,t);
   drawLife(e);
   drawChess(e);
+  drawBlocks3D(e);
   drawSpatialWindows(e);
   drawHand(w,h);
   drawNetAvatars(w,h);
