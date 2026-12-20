@@ -888,9 +888,9 @@ const DOCK_ACT={
   home:()=>{if(app==='home'){menuVisible=false;buildUI()}else setApp('home',true)},
   apps:()=>{if(app!=='home')applyApp('home');menuVisible=true;buildUI()},
   teleport:()=>{if(!tp)tp={t0:performance.now(),sw:false}},
-  settings:()=>setApp('settings',true)
+  center:()=>recenter()
 };
-const DOCK=['home','apps','teleport','settings'].map((id,i)=>mkItem(id,'',M_DOCK,
+const DOCK=['home','apps','teleport','center'].map((id,i)=>mkItem(id,'',M_DOCK,
   [[90,100,125],[105,175,235],[165,105,245],[140,150,175]][i],
   [(i-1.5)*.52,-.72,-2.55-Math.abs(i-1.5)*.035],{dock:true,hr:.32,fs:.065,w:.6,gap:450,act:DOCK_ACT[id]}));
 let ALL=DOCK.slice();
