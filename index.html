@@ -852,7 +852,7 @@ const EMU_SYSTEMS={vision:{name:'Vision Pro OS',subtitle:'Пространств
 function emuChoose(id){if(!EMU_SYSTEMS[id])return;emuSystem=id;emuView='details';buildUI()}
 function emuHome(){emuView='overview';buildUI()}
 const RECENT_APPS=[];function rememberApp(id){if(!id||id==='multitask'||id==='home')return;const i=RECENT_APPS.indexOf(id);if(i>=0)RECENT_APPS.splice(i,1);RECENT_APPS.unshift(id);RECENT_APPS.length=Math.min(RECENT_APPS.length,8)}
-const APP_NAMES={therag:'The Rag',settings:'Настройки',multitask:'Многозадачность',emulatovr:'EmulatoVr'};const appName=id=>APP_NAMES[id]||STORE.find(x=>x.id===id)?.name||({letters:'Буквы',world:'AR мир',game:'Игра',calc:'Калькулятор',assistant:'AI Assistant',store:'Магазин',tasks:'Диспетчер',sysmon:'Система',life:'Жизнь'}[id]||id);
+const APP_NAMES={therag:'The Rag',spectrance:'Spectrance',settings:'Настройки',multitask:'Многозадачность',emulatovr:'EmulatoVr'};const appName=id=>APP_NAMES[id]||STORE.find(x=>x.id===id)?.name||({letters:'Буквы',world:'AR мир',game:'Игра',calc:'Калькулятор',assistant:'AI Assistant',store:'Магазин',tasks:'Диспетчер',sysmon:'Система',life:'Жизнь'}[id]||id);
 let winT=0,appTransition=null,menuVisible=false,appPage=0,assistantWindowVisible=true;
 let assistantMessages=[{role:'system',text:'AR OS AI готов. Подключи совместимый AI endpoint, чтобы начать диалог.'}];
 let aiEndpoint='',aiModel='gpt-4o-mini',aiToken='',aiBusy=false;
@@ -913,14 +913,15 @@ function buildUI(){
   UI=[];
   if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]]]
+      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','Жизнь','life',[90,220,120]],['therag','The Rag','therag',[255,90,110]],['spectrance','Spectrance','spectrance',[145,105,255]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]]]
         .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
       const pageSize=4,pageCount=Math.max(1,Math.ceil(list.length/pageSize));
       appPage=clamp(appPage,0,pageCount-1);
       const visible=list.slice(appPage*pageSize,(appPage+1)*pageSize);
       visible.forEach((a,i)=>{
         const col=i%2,row=i>>1;
-        UI.push(mk('app_'+a[0],a[1],M_APP_TILE,a[3],2.35,(col-.5)*.78,.34-row*.72,{hr:.39,fs:.066,w:.68,iconType:a[2],gap:650,act:()=>setApp(a[0],true)}));
+        const launch=()=>{if(a[0]==='spectrance'){document.getElementById('deskOpen')?.click();setTimeout(()=>document.querySelector('#arDesk [data-page="spectrance"]')?.click(),0)}else setApp(a[0],true)};
+        UI.push(mk('app_'+a[0],a[1],M_APP_TILE,a[3],2.35,(col-.5)*.78,.34-row*.72,{hr:.39,fs:.066,w:.68,iconType:a[2],gap:650,act:launch}));
       });
       UI.push(mk('app_prev','‹',M_WIDE,[100,150,220],2.3,-.72,-.62,{hr:.22,w:.28,fs:.12,act:()=>{appPage=(appPage-1+pageCount)%pageCount;buildUI()}}));
       UI.push(mk('app_next','›',M_WIDE,[100,150,220],2.3,.72,-.62,{hr:.22,w:.28,fs:.12,act:()=>{appPage=(appPage+1)%pageCount;buildUI()}}));
