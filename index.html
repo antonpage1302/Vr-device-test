@@ -260,7 +260,7 @@ if(name==='spectrance'){
  const seed=()=>{parts=[];add(500,W*.5,H*.2)};
  const scatter=(x=W*.5,y=H*.58,power=850)=>{for(const p of parts){const dx=p.x-x,dy=p.y-y,d=Math.max(12,Math.hypot(dx,dy)),k=power/(1+d*.025);p.vx+=dx/d*k+rand(-90,90);p.vy+=dy/d*k- Math.abs(k)*.24}};
  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(c);resize();seed();
- const pointerAt=e=>{const r=c.getBoundingClientRect();pointer={x:e.clientX-r.left,y:e.clientY-r.top,kind:'push',active:true}};
+ const pointerAt=e=>{const r=c.getBoundingClientRect();pointer={x:e.clientX-r.left,y:e.clientY-r.top,kind:'push',active:true,source:'touch'}};
  c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pointerAt(e);pointer.kind=e.button===2?'pull':'push';});
  c.addEventListener('pointermove',e=>{if(pointer&&e.buttons)pointerAt(e)});
  c.addEventListener('pointerup',()=>{if(pointer)pointer.active=false});
@@ -284,7 +284,7 @@ if(name==='spectrance'){
   if(!document.getElementById('spCanvas')){resizeObserver.disconnect();return}
   raf=requestAnimationFrame(frame);
   const dt=Math.min(.025,(t-last)/1000||.016);last=t;
-  const hand=handControl();if(hand)pointer=hand;else if(pointer&&pointer.kind!=='push'&&pointer.kind!=='pull')pointer=null;
+  const hand=handControl();if(hand){hand.source='hand';pointer=hand}else if(pointer&&pointer.source==='hand')pointer=null;
   if(running){
    const gravity=mode==='float'?0:Number($('spGravity').value),friction=Number($('spFriction').value)/100,force=Number($('spForce').value);
    if(pointer&&pointer.active&&pointer.kind==='add'&&Math.random()<.45)add(2,pointer.x,pointer.y);
@@ -1961,8 +1961,9 @@ function updHand(hd,t,w,h,dt){
   const indexExtended=d(lm[8],lm[6])>Math.max(8,d(lm[6],lm[5])*1.22);
   if(kb.open){
     // VR-клавиатура: прямой указательный палец работает как воздушный стилус.
-    // Сгибание -> выпрямление считается отдельным касанием поверхности.
-    if(indexExtended&&!hd.indexPrev&&hb&&!tp)press(hb);
+    // Сначала согни палец, затем выпрями его над клавишей для отдельного тапа.
+    if(!indexExtended)hd.kbReady=true;
+    if(indexExtended&&hd.kbReady&&!hd.indexPrev&&hb&&!tp){press(hb);hd.kbReady=false}
     hd.indexPrev=indexExtended;
     hd.pinch=false;
     if(hd.held>=0)release(hd);
