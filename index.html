@@ -1948,7 +1948,8 @@ function updHand(hd,t,w,h,dt){
   const d=(a,b)=>Math.hypot((a.x-b.x)*vw,(a.y-b.y)*vh);
   const size=Math.max(1,d(lm[0],lm[9]));
   const ratio=d(lm[4],lm[8])/size;
-  const pt=vidToView(lm[8].x,lm[8].y,w,h);
+  const pt=vidToView((lm[4].x+lm[8].x)/2,(lm[4].y+lm[8].y)/2,w,h);
+  const indexPt=vidToView(lm[8].x,lm[8].y,w,h);
   hd.pts=lm.map(l=>vidToView(l.x,l.y,w,h));
   const Rn=handFrame(lm,vw,vh);
   if(!hd.ptr){hd.ptr=pt;hd.size=size;hd.Rh=Rn}
@@ -1966,12 +1967,15 @@ function updHand(hd,t,w,h,dt){
   const hb=hitButton(r);
   const indexExtended=d(lm[8],lm[6])>Math.max(8,d(lm[6],lm[5])*1.22);
   if(kb.open){
-    // VR-клавиатура: держи прямой указательный палец над клавишей короткий момент.
-    // Клавиша срабатывает один раз, без щипка; для следующего ввода наведи палец заново.
-    if(!indexExtended||!hb){hd.kbKey=null;hd.kbSince=0;hd.kbDone=false}
+    // В режиме клавиатуры луч идёт от кончика прямого указательного пальца.
+    // В остальных режимах сохраняется прежнее управление щипком.
+    hd.ptr=indexPt;
+    const kbRay=nrm([(indexPt[0]-w/2)/f,-(indexPt[1]-h/2)/f,-1]);
+    const kbButton=hitButton(kbRay);
+    if(!indexExtended||!kbButton){hd.kbKey=null;hd.kbSince=0;hd.kbDone=false}
     else{
-      if(hd.kbKey!==hb){hd.kbKey=hb;hd.kbSince=performance.now();hd.kbDone=false}
-      if(!hd.kbDone&&performance.now()-hd.kbSince>320&&!tp){press(hb);hd.kbDone=true}
+      if(hd.kbKey!==kbButton){hd.kbKey=kbButton;hd.kbSince=performance.now();hd.kbDone=false}
+      if(!hd.kbDone&&performance.now()-hd.kbSince>320&&!tp){press(kbButton);hd.kbDone=true}
     }
     hd.indexPrev=indexExtended;
     hd.pinch=false;
