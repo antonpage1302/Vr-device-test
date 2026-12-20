@@ -199,7 +199,7 @@ function page(name){if(window.__spStop){window.__spStop();}root.dataset.page=nam
 home:`<h2>ARSHony OS Runtime</h2><p class="muted">Изолированная виртуальная среда поверх Android/Chromium. Не является отдельным Android boot image.</p><div class="tile"><b>Система готова</b><p class="muted">Файлы сохраняются локально в браузерном хранилище этого origin.</p></div><div class="tile">Каталоги: /etc · /bin · /system · /apps · /home · /var · /root</div><div class="tile">Активный пользователь: ${esc(currentUser||'не выполнен вход')}</div>`,
 files:`<h2>Файловая система</h2><p class="muted">Виртуальные файлы ARSHony. Доступа к Android /data, /system или реальному /etc нет.</p><label>Каталог</label><input id="fsDir" value="/"><div id="fsList"></div><button id="fsNew">Новый файл</button><button id="fsRefresh">Обновить</button>`,
 editor:`<h2>Редактор приложений и системных файлов</h2><p class="muted">Редактирование виртуальных файлов с предпросмотром HTML. Системные изменения применяются в этой среде, не в Android.</p><label>Путь файла</label><input id="editPath" value="${esc(current)}"><textarea id="editCode" spellcheck="false"></textarea><button id="editSave">Сохранить</button><button id="editPreview">Предпросмотр / Hot Reload</button><div id="editStatus" class="muted"></div><iframe id="editFrame" sandbox="allow-scripts"></iframe>`,
-browser:`<h2>ARSHony Browser</h2><p class="muted">Встроенный браузер ARSHony OS. WebXR зависит от поддержки браузера, устройства и разрешений; сайты могут блокировать работу во встроенном окне.</p><div class="tile"><b>Веб-приложения и WebXR</b><p class="muted">Открывай сайты в отдельном окне. Для WebXR может потребоваться полноэкранный режим и разрешения камеры/движения.</p><button id="deskBrowserLaunch">Открыть браузер</button></div>`,online:`<h2>ARSHony Online</h2><p class="muted">Сетевые комнаты ARSHony OS и совместимых приложений.</p><div class="tile"><b>Общие комнаты</b><p class="muted">Создание комнаты и подключение по коду через настроенный Relay-сервер.</p><button id="deskOnlineLaunch">Открыть ARSHony Online</button><p class="muted">Relay-сервер должен быть доступен; оболочка не создаёт сервер автоматически.</p></div>`,settings:`<h2>Настройки ARSHony OS</h2><div class="tile"><b>Интерфейс</b><p class="muted">Основные настройки оболочки и приложений находятся здесь.</p><button id="settingsWifiOpen">Настройки Wi‑Fi</button></div><div class="tile"><b>Звук и стерео</b><p class="muted">Системные щелчки, запуск приложений и навигация. Панорамирование эффектов распределяется между левым и правым каналом.</p><button id="audioToggle">Загрузка…</button><p id="audioStatus" class="muted"></p></div><div class="tile"><b>Экранная статистика</b><p class="muted">Показывает текущий FPS, режим AR/VR и фактическое разрешение canvas.</p><button id="perfHudToggle">Загрузка…</button><p id="perfHudStatus" class="muted"></p></div><div class="tile"><b>Системные ограничения</b><p class="muted">Веб-версия не может менять системные параметры Android без отдельного нативного приложения и разрешений.</p></div>`,wifi:`<h2>Wi‑Fi</h2><div class="tile"><b>Состояние: не работает — макет</b><p class="muted">Это только интерфейс. Список сетей, включение/выключение Wi‑Fi и подключение к точкам доступа пока не реализованы. Для этого нужен нативный Android-компонент с системными разрешениями.</p><button disabled style="opacity:.5;cursor:not-allowed">Wi‑Fi · не работает</button><button disabled style="opacity:.5;cursor:not-allowed">Поиск сетей · не работает</button></div>`,apps:`<h2>Приложения ARSHony</h2><p class="muted">Запуск встроенных приложений системы.</p><div class="tile"><b>🌈 Spectrance · Kinetic Sand Lab</b><p class="muted">Отдельная физическая песочница с кинетическим песком, столкновениями, гравитацией и управлением жестами.</p><button id="deskSpectranceLaunch">Запустить Spectrance</button></div><div class="tile"><b>🌐 ARSHony Browser · Meta Quest 2 WebXR</b><p class="muted">Браузерное приложение с профилем совместимости Quest 2. WebXR зависит от поддержки XR реальным браузером и устройством; веб-страница не создаёт настоящий Quest runtime.</p><button id="deskBrowserLaunch">Открыть ARSHony Browser</button></div><div class="tile"><b>Welcome</b><p class="muted">/apps/welcome · HTML/CSS/JS</p><button id="appEdit">Открыть в редакторе</button><button id="appLaunch">Запустить предпросмотр</button></div><div class="tile"><b>Добавление приложения</b><p class="muted">Создай каталог /apps/имя и добавь index.html.</p></div>`,
+browser:`<h2>ARSHony Browser</h2><p class="muted">Встроенный браузер ARSHony OS. WebXR зависит от поддержки браузера, устройства и разрешений; сайты могут блокировать работу во встроенном окне.</p><div class="tile"><b>Веб-приложения и WebXR</b><p class="muted">Открывай сайты в отдельном окне. Для WebXR может потребоваться полноэкранный режим и разрешения камеры/движения.</p><button id="deskBrowserLaunch">Открыть браузер</button></div>`,online:`<h2>ARSHony Online</h2><p class="muted">Сетевые комнаты ARSHony OS и совместимых приложений.</p><div class="tile"><b>Общие комнаты</b><p class="muted">Создание комнаты и подключение по коду через настроенный Relay-сервер.</p><button id="deskOnlineLaunch">Открыть ARSHony Online</button><p class="muted">Relay-сервер должен быть доступен; оболочка не создаёт сервер автоматически.</p></div>`,settings:`<h2>Настройки ARSHony OS</h2><div class="tile"><b>Интерфейс</b><p class="muted">Основные настройки оболочки и приложений находятся здесь.</p><button id="settingsWifiOpen">Настройки Wi‑Fi</button></div><div class="tile"><b>Звук и стерео</b><p class="muted">Системные щелчки, запуск приложений и навигация. Панорамирование эффектов распределяется между левым и правым каналом.</p><button id="audioToggle">Загрузка…</button><p id="audioStatus" class="muted"></p><label for="audioRoomPreset">Акустика зала</label><select id="audioRoomPreset"><option value="concert">Concert Hall · большой зал</option><option value="theatre">Theatre · театр</option><option value="studio">Studio · сухой звук</option></select><label for="audioRoomMix">Глубина реверберации</label><input id="audioRoomMix" type="range" min="0" max="0.75" step="0.01" value="0.34"><p id="audioRoomStatus" class="muted">Объёмный звук HRTF для системных эффектов.</p></div><div class="tile"><b>Экранная статистика</b><p class="muted">Показывает текущий FPS, режим AR/VR и фактическое разрешение canvas.</p><button id="perfHudToggle">Загрузка…</button><p id="perfHudStatus" class="muted"></p></div><div class="tile"><b>Системные ограничения</b><p class="muted">Веб-версия не может менять системные параметры Android без отдельного нативного приложения и разрешений.</p></div>`,wifi:`<h2>Wi‑Fi</h2><div class="tile"><b>Состояние: не работает — макет</b><p class="muted">Это только интерфейс. Список сетей, включение/выключение Wi‑Fi и подключение к точкам доступа пока не реализованы. Для этого нужен нативный Android-компонент с системными разрешениями.</p><button disabled style="opacity:.5;cursor:not-allowed">Wi‑Fi · не работает</button><button disabled style="opacity:.5;cursor:not-allowed">Поиск сетей · не работает</button></div>`,apps:`<h2>Приложения ARSHony</h2><p class="muted">Запуск встроенных приложений системы.</p><div class="tile"><b>🌈 Spectrance · Kinetic Sand Lab</b><p class="muted">Отдельная физическая песочница с кинетическим песком, столкновениями, гравитацией и управлением жестами.</p><button id="deskSpectranceLaunch">Запустить Spectrance</button></div><div class="tile"><b>🌐 ARSHony Browser · Meta Quest 2 WebXR</b><p class="muted">Браузерное приложение с профилем совместимости Quest 2. WebXR зависит от поддержки XR реальным браузером и устройством; веб-страница не создаёт настоящий Quest runtime.</p><button id="deskBrowserLaunch">Открыть ARSHony Browser</button></div><div class="tile"><b>Welcome</b><p class="muted">/apps/welcome · HTML/CSS/JS</p><button id="appEdit">Открыть в редакторе</button><button id="appLaunch">Запустить предпросмотр</button></div><div class="tile"><b>Добавление приложения</b><p class="muted">Создай каталог /apps/имя и добавь index.html.</p></div>`,
 tasks:`<h2>Диспетчер задач и монитор системы</h2><p class="muted">Плоская панель мониторинга ARSHony. Показатели относятся к этой вкладке браузера; Android-процессы и температура устройства браузеру недоступны.</p><div class="tile"><b id="tmSummary">Сбор показателей…</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px"><div class="tile"><b>FPS</b><div id="tmFps">—</div></div><div class="tile"><b>Время кадра</b><div id="tmFrame">—</div></div><div class="tile"><b>CPU вкладки</b><div id="tmCpu">—</div></div><div class="tile"><b>Качество рендера</b><div id="tmQuality">—</div></div></div><div class="tile"><b>Нагрузка рендера</b><div style="height:12px;background:#26354b;border-radius:8px;overflow:hidden;margin-top:8px"><div id="tmRenderBar" style="height:100%;width:0%;background:#55c9a5"></div></div><p class="muted" id="tmRenderText">—</p><b>Загрузка UI</b><div style="height:12px;background:#26354b;border-radius:8px;overflow:hidden;margin-top:8px"><div id="tmUiBar" style="height:100%;width:0%;background:#83a7ff"></div></div><p class="muted" id="tmUiText">—</p></div><div class="tile"><b>Службы</b><p id="tmCamera">Камера: —</p><p id="tmHands">Отслеживание рук: —</p><p id="tmSteps">Шаги: —</p><p id="tmGloves">Перчатки: —</p></div><div class="tile"><b>Управление</b><p><button id="tmRefresh">Обновить показатели</button> <button id="tmGloves">Отключить перчатки</button></p><p class="muted">Отключение перчаток скрывает визуальную модель перчаток, но не выключает распознавание рук и жесты.</p></div>`,
 users:`<h2>Пользователи ARSHony</h2><p class="muted">Учётные записи только виртуальной среды. Пароли никогда не отображаются; ROOT может сбросить их после аутентификации.</p><div id="authArea"></div>`,
 bridge:`<h2>VRbridge</h2><p class="muted">Общий API-план для провайдеров. В этой веб-версии реальное выполнение команд недоступно.</p><div class="tile">ADB USB · требуется нативный ADB host и подтверждение отладки</div><div class="tile">ADB Wi-Fi · требуется штатное сопряжение Wireless debugging</div><div class="tile">Shizuku · используется только выданный Shizuku API доступ</div><div class="tile">ROOT · требуется установленная нативная служба с явным подтверждением</div><p>Ни одна кнопка веб-страницы не может сама получить системный ROOT.</p>`,
@@ -217,6 +217,7 @@ if(name==='browser')$('deskBrowserLaunch').onclick=()=>$('webBrowserOpen').click
   const updateAudioButton=()=>{$('audioToggle').textContent=window.ARSHonyAudio?.isEnabled()?'Выключить звуковые эффекты':'Включить звуковые эффекты';$('audioStatus').textContent=window.ARSHonyAudio?.isEnabled()?'Стереоэффекты включены. Первый звук запускается после касания экрана.':'Звуковые эффекты отключены.'};
   $('audioToggle').onclick=()=>{window.ARSHonyAudio?.setEnabled(!window.ARSHonyAudio.isEnabled());window.ARSHonyAudio?.unlock();updateAudioButton()};
   updateAudioButton();
+  const room=window.ARSHonyAudio?.getRoom()||{preset:'concert',mix:.34};$('audioRoomPreset').value=room.preset;$('audioRoomMix').value=room.mix;$('audioRoomPreset').onchange=()=>{const v=window.ARSHonyAudio?.setRoom($('audioRoomPreset').value,Number($('audioRoomMix').value));$('audioRoomStatus').textContent='Режим '+(v?.preset||'concert')+' · реверберация '+Math.round((v?.mix||0)*100)+'%'};$('audioRoomMix').oninput=()=>{const v=window.ARSHonyAudio?.setRoom($('audioRoomPreset').value,Number($('audioRoomMix').value));$('audioRoomStatus').textContent='Реверберация '+Math.round((v?.mix||0)*100)+'%'};
   const updatePerfButton=()=>{$('perfHudToggle').textContent=perfHudEnabled?'Выключить FPS и разрешение':'Включить FPS и разрешение';$('perfHudStatus').textContent=perfHudEnabled?'Статистика отображается поверх экрана.':'Скрыто по умолчанию.'};
   $('perfHudToggle').onclick=()=>{perfHudEnabled=!perfHudEnabled;try{localStorage.setItem('arshony_perf_hud',perfHudEnabled?'1':'0')}catch(e){};updatePerfButton();if(perfHud)perfHud.style.display=perfHudEnabled?'block':'none'};
   updatePerfButton();
@@ -416,30 +417,67 @@ draw();
 })();
 </script>
 \n<script>
-/* ARSHony stereo audio manager: unlocks only after a user gesture. */
+/* ARSHony immersive concert-hall audio. HRTF + generated room impulse. */
 (()=>{
  const AudioCtor=window.AudioContext||window.webkitAudioContext;
- let ac=null,master=null,enabled=true,unlocked=false;
- try{enabled=localStorage.getItem('arshony_audio_enabled')!=='0'}catch(e){}
- function init(){if(!AudioCtor)return null;if(!ac){ac=new AudioCtor();master=ac.createGain();master.gain.value=.16;master.connect(ac.destination)}return ac}
- async function unlock(){const c=init();if(!c)return false;try{if(c.state==='suspended')await c.resume();unlocked=c.state==='running';return unlocked}catch(e){return false}}
- function play(kind='tap',pan=0){
-  if(!enabled)return;const c=init();if(!c||!unlocked||c.state!=='running')return;
-  const cfg=kind==='launch'?[620,.13,'triangle']:kind==='close'?[260,.10,'sine']:kind==='navigate'?[480,.09,'sine']:[760,.055,'sine'];
-  const osc=c.createOscillator(),gain=c.createGain(),panner=c.createStereoPanner?c.createStereoPanner():null,now=c.currentTime;
-  osc.type=cfg[2];osc.frequency.setValueAtTime(cfg[0],now);
-  if(kind==='launch')osc.frequency.exponentialRampToValueAtTime(920,now+.11);
-  if(kind==='close')osc.frequency.exponentialRampToValueAtTime(180,now+.09);
-  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(cfg[1],now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+cfg[1]+.10);
-  if(panner){panner.pan.value=Math.max(-1,Math.min(1,pan));osc.connect(gain);gain.connect(panner);panner.connect(master)}else{osc.connect(gain);gain.connect(master)}
-  osc.start(now);osc.stop(now+cfg[1]+.12);
+ let ac=null,master=null,roomSend=null,convolver=null,wet=null,compressor=null;
+ let enabled=true,unlocked=false,roomMix=.34,roomPreset='concert';
+ try{enabled=localStorage.getItem('arshony_audio_enabled')!=='0';roomMix=Number(localStorage.getItem('arshony_room_mix')||'.34');roomPreset=localStorage.getItem('arshony_room_preset')||'concert'}catch(e){}
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ function param(p,v,t){if(!p)return;try{p.setTargetAtTime(v,ac.currentTime,t||.04)}catch(e){p.value=v}}
+ function makeImpulse(){
+  const seconds=roomPreset==='theatre'?2.7:roomPreset==='studio'?0.65:3.6;
+  const rate=ac.sampleRate,len=Math.floor(rate*seconds),buf=ac.createBuffer(2,len,rate);
+  for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);for(let i=0;i<len;i++){const t=i/len,decay=Math.pow(1-t,roomPreset==='concert'?2.8:roomPreset==='theatre'?3.8:7);d[i]=(Math.random()*2-1)*decay*(.7+.3*Math.sin(i*.013+ch));}}
+  convolver.buffer=buf;
  }
+ function init(){
+  if(!AudioCtor)return null;
+  if(!ac){
+   ac=new AudioCtor();master=ac.createGain();master.gain.value=.72;
+   compressor=ac.createDynamicsCompressor();compressor.threshold.value=-18;compressor.knee.value=18;compressor.ratio.value=3;compressor.attack.value=.012;compressor.release.value=.24;
+   roomSend=ac.createGain();roomSend.gain.value=roomMix;
+   convolver=ac.createConvolver();wet=ac.createGain();wet.gain.value=.48;
+   convolver.connect(wet);wet.connect(master);roomSend.connect(convolver);
+   master.connect(compressor);compressor.connect(ac.destination);makeImpulse();
+  }
+  return ac;
+ }
+ async function unlock(){const c=init();if(!c)return false;try{if(c.state==='suspended')await c.resume();unlocked=c.state==='running';return unlocked}catch(e){return false}}
+ function listener(){
+  if(!ac)return;const l=ac.listener;
+  const set3=(obj,x,y,z)=>{if(obj.positionX){param(obj.positionX,x);param(obj.positionY,y);param(obj.positionZ,z)}else if(obj.setPosition)obj.setPosition(x,y,z)};
+  set3(l,head?.[0]||0,head?.[1]||0,head?.[2]||0);
+  const f=mv(Rc,[0,0,-1]),u=mv(Rc,[0,1,0]);
+  if(l.forwardX){param(l.forwardX,f[0]);param(l.forwardY,f[1]);param(l.forwardZ,f[2]);param(l.upX,u[0]);param(l.upY,u[1]);param(l.upZ,u[2])}
+  else if(l.setOrientation)l.setOrientation(...f,...u);
+ }
+ function emit(kind,pos){
+  if(!enabled||!unlocked||!ac||ac.state!=='running')return;
+  const cfg=kind==='launch'?[590,.12,'triangle']:kind==='close'?[245,.085,'sine']:kind==='navigate'?[430,.075,'sine']:kind==='select'?[880,.045,'sine']:[720,.045,'sine'];
+  const now=ac.currentTime,osc=ac.createOscillator(),gain=ac.createGain(),pan=ac.createStereoPanner?ac.createStereoPanner():null;
+  osc.type=cfg[2];osc.frequency.setValueAtTime(cfg[0],now);
+  if(kind==='launch')osc.frequency.exponentialRampToValueAtTime(980,now+.12);
+  if(kind==='close')osc.frequency.exponentialRampToValueAtTime(170,now+.08);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(cfg[1],now+.009);gain.gain.exponentialRampToValueAtTime(.0001,now+cfg[1]+.12);
+  let tail=gain;
+  if(pos&&ac.createPanner){
+   const p=ac.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=1.2;p.maxDistance=18;p.rolloffFactor=.75;
+   if(p.positionX){p.positionX.value=pos[0];p.positionY.value=pos[1];p.positionZ.value=pos[2]}else p.setPosition(...pos);
+   gain.connect(p);tail=p;
+  }else if(pan){pan.pan.value=clamp(pos?.[0]||0,-1,1);gain.connect(pan);tail=pan}
+  osc.connect(gain);tail.connect(master);tail.connect(roomSend);
+  osc.start(now);osc.stop(now+cfg[1]+.14);
+ }
+ function play(kind='tap',pan=0){emit(kind,[clamp(pan,-1,1)*2,0,-2.4])}
+ function playSpatial(kind='tap',world){listener();const p=world||[0,0,-2];emit(kind,[p[0]-(head?.[0]||0),p[1]-(head?.[1]||0),p[2]-(head?.[2]||0)])}
  function setEnabled(v){enabled=!!v;try{localStorage.setItem('arshony_audio_enabled',enabled?'1':'0')}catch(e){}return enabled}
- document.addEventListener('pointerdown',()=>{unlock()},{capture:true,passive:true});
+ function setRoom(preset,mix){if(['concert','theatre','studio'].includes(preset))roomPreset=preset;roomMix=clamp(Number(mix),0,0.75);try{localStorage.setItem('arshony_room_preset',roomPreset);localStorage.setItem('arshony_room_mix',String(roomMix))}catch(e){}if(init()){makeImpulse();param(roomSend.gain,roomMix);param(wet.gain,roomPreset==='concert'?.52:roomPreset==='theatre'?.42:.2)}return {preset:roomPreset,mix:roomMix}}
+ function getRoom(){return {preset:roomPreset,mix:roomMix}}
+ document.addEventListener('pointerdown',()=>unlock(),{capture:true,passive:true});
  document.addEventListener('click',e=>{const b=e.target?.closest?.('#webBrowserPanel button,#arDesk button');if(!b||b.disabled)return;const r=b.getBoundingClientRect(),pan=r.width?((r.left+r.width/2)/Math.max(1,innerWidth)-.5)*2:0;play('tap',pan)},true);
- window.ARSHonyAudio={unlock,play,setEnabled,isEnabled:()=>enabled,stereo:true};
-})();
-</script>
+ window.ARSHonyAudio={unlock,play,playSpatial,listener,setEnabled,isEnabled:()=>enabled,setRoom,getRoom,stereo:true,spatial:true};
+})();</script>
 <video id="video" autoplay muted playsinline></video>
 <canvas id="screen"></canvas>
 <div id="arStatusBar" aria-live="off">
@@ -605,6 +643,7 @@ function drawCamera(x,w,h){
   if(!vw||!vh)return;
   const scale=Math.max(w/vw,h/vh);
   const sw=w/scale,sh=h/scale,sx=(vw-sw)/2,sy=(vh-sh)/2;
+  window.ARSHonyAudio?.listener();
   ctx.save();
   ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();
   ctx.filter=highQuality?'brightness(1.04) contrast(1.06) saturate(1.08)':'none';
@@ -959,7 +998,7 @@ function press(id){
   if(!it||!it.act)return;
   const now=performance.now();
   if(now-lastPress<it.gap)return;
-  lastPress=now;it.flash=now;if(it.iconType||it.dock)it.hop=now;window.ARSHonyAudio?.play(String(id).startsWith('app_')?'launch':'tap',Math.tanh(((it.p?.[0]||head[0])-head[0])*.8));it.act();
+  lastPress=now;it.flash=now;if(it.iconType||it.dock)it.hop=now;window.ARSHonyAudio?.playSpatial(String(id).startsWith('app_')?'launch':'tap',it.p||[head[0],head[1],head[2]-2]);it.act();
 }
 function hitButton(ray){
   let found=null,nearest=Infinity;
