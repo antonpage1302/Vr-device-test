@@ -266,6 +266,7 @@ if(name==='spectrance'){
  c.addEventListener('pointerup',()=>{if(pointer)pointer.active=false});
  c.addEventListener('contextmenu',e=>e.preventDefault());
  $('spAdd').onclick=()=>add(150);$('spScatter').onclick=()=>scatter();$('spRain').onclick=()=>{for(let i=0;i<8;i++)add(90,rand(30,W-30),-5)};
+ $('spCount').oninput=()=>{const target=Number($('spCount').value);if(parts.length<target)add(target-parts.length);else parts.length=target;status.textContent='Частиц: '+parts.length};
  $('spClear').onclick=()=>{parts=[]};$('spPause').onclick=()=>{running=!running;$('spPause').textContent=running?'Пауза':'Продолжить'};
  document.querySelectorAll('[data-spmode]').forEach(b=>b.onclick=()=>{mode=b.dataset.spmode;status.textContent='Режим: '+({sand:'Кинетический песок',fluid:'Текучая масса',float:'Невесомость'}[mode])+' · '+parts.length+' частиц'});
  const handControl=()=>{
