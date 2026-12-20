@@ -122,7 +122,7 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #arDesk nav{padding:18px 11px;background:linear-gradient(180deg,#111d30dd,#0a1322c9);border-right:1px solid #ffffff18}
 #arDesk nav button{display:flex;align-items:center;gap:9px;min-height:42px;padding:10px 13px;border:1px solid transparent;border-radius:11px;background:transparent;box-shadow:none;color:#c2cee0}
 #arDesk nav button:hover,#arDesk nav button:focus-visible{background:#ffffff10;border-color:#ffffff18;color:#fff}
-#arDesk[data-page="home"] nav [data-page="home"],#arDesk[data-page="apps"] nav [data-page="apps"],#arDesk[data-page="online"] nav [data-page="online"],#arDesk[data-page="settings"] nav [data-page="settings"],#arDesk[data-page="wifi"] nav [data-page="wifi"],#arDesk[data-page="tasks"] nav [data-page="tasks"],#arDesk[data-page="files"] nav [data-page="files"],#arDesk[data-page="editor"] nav [data-page="editor"],#arDesk[data-page="users"] nav [data-page="users"],#arDesk[data-page="bridge"] nav [data-page="bridge"],#arDesk[data-page="boot"] nav [data-page="boot"],#arDesk[data-page="spectrance"] nav [data-page="spectrance"],#arDesk[data-page="games"] nav [data-page="games"],#arDesk[data-page="computer"] nav [data-page="computer"],#arDesk[data-page="studio"] nav [data-page="studio"]{background:#7da5ff24;border-color:#9bbaff35;color:#fff;box-shadow:inset 3px 0 #91b4ff}
+#arDesk[data-page="home"] nav [data-page="home"],#arDesk[data-page="apps"] nav [data-page="apps"],#arDesk[data-page="online"] nav [data-page="online"],#arDesk[data-page="settings"] nav [data-page="settings"],#arDesk[data-page="wifi"] nav [data-page="wifi"],#arDesk[data-page="tasks"] nav [data-page="tasks"],#arDesk[data-page="files"] nav [data-page="files"],#arDesk[data-page="editor"] nav [data-page="editor"],#arDesk[data-page="users"] nav [data-page="users"],#arDesk[data-page="bridge"] nav [data-page="bridge"],#arDesk[data-page="boot"] nav [data-page="boot"],#arDesk[data-page="games"] nav [data-page="games"],#arDesk[data-page="computer"] nav [data-page="computer"],#arDesk[data-page="studio"] nav [data-page="studio"]{background:#7da5ff24;border-color:#9bbaff35;color:#fff;box-shadow:inset 3px 0 #91b4ff}
 #arDesk main{padding:clamp(18px,3vw,38px)}
 /* macOS-style sidebar controls and rounded icon tiles */
 #arDesk nav{display:flex;flex-direction:column;gap:5px;padding:17px 12px}
@@ -1287,7 +1287,7 @@ function setApp(id,animated=false){
   ,store:{type:'store',color:[255,95,125]}
   ,tasks:{type:'tasks',color:[60,200,160]}
   ,sysmon:{type:'sysmon',color:[230,90,170]}
-  ,life:{type:'life',color:[90,220,120]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]},emulatovr:{type:'emulatovr',color:[125,105,255]}
+  ,life:{type:'life',color:[90,220,120]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]},emulatovr:{type:'emulatovr',color:[125,105,255]},spectrance:{type:'spectrance',color:[145,105,255]}
   }[id]||(STORE.find(x=>x.id===id)?{type:id,color:STORE.find(x=>x.id===id).col}:{type:'home',color:[100,130,180]});
   appTransition={
     target:id,from:app,phase:'zoom',start:performance.now(),duration:360,
