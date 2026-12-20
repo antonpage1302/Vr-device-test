@@ -387,7 +387,19 @@ draw();
 </script>
 \n<video id="video" autoplay muted playsinline></video>
 <canvas id="screen"></canvas>
-<button id="onlineOpen" style="position:fixed;z-index:20;top:12px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Онлайн</button>
+<div id="arStatusBar" aria-live="off">
+ <span id="arStatusTime">--:--</span>
+ <span id="arStatusBattery">🔋 —</span>
+ <span id="arStatusWeather">🌤️ погода…</span>
+ <span id="arStatusApp">Приложение: ARSHony OS</span>
+</div>
+<style>
+#arStatusBar{position:fixed;z-index:19;top:8px;left:10px;right:10px;min-height:34px;box-sizing:border-box;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:7px 12px;border:1px solid #ffffff26;border-radius:13px;background:#081323d9;color:#edf4ff;font:600 12px/1.2 Arial,sans-serif;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);pointer-events:none;text-shadow:0 1px 3px #000}
+#arStatusTime{font-variant-numeric:tabular-nums;font-size:14px}
+#arStatusApp{margin-left:auto;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c7d7f0}
+@media(max-width:520px){#arStatusBar{gap:6px 10px;padding:7px 9px;font-size:11px}#arStatusApp{max-width:100%;margin-left:0;flex-basis:100%}}
+</style>
+<button id="onlineOpen" style="position:fixed;z-index:20;top:56px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Онлайн</button>
 <section id="onlinePanel" style="display:none;position:fixed;z-index:130;inset:0;background:#050914ed;color:white;font:14px Arial;align-items:center;justify-content:center;padding:18px">
  <div style="width:min(440px,100%);padding:24px;border:1px solid #ffffff44;border-radius:26px;background:#142139;box-shadow:0 20px 70px #000">
   <h2 style="margin:0 0 8px">ARSHony Online</h2><p style="opacity:.75">Общие P2P-комнаты для ARSHony OS, The Rag и The Life Game.</p>
@@ -2630,10 +2642,69 @@ function drawAppTransition(t,w,h){
   }
 }
 
+let statusLastClock=0,statusBattery=null,statusWeatherAt=0,statusWeatherBusy=false;
+const statusTimeEl=document.getElementById('arStatusTime');
+const statusBatteryEl=document.getElementById('arStatusBattery');
+const statusWeatherEl=document.getElementById('arStatusWeather');
+const statusAppEl=document.getElementById('arStatusApp');
+function statusWeatherLabel(code){
+ if(code===0)return '☀️ Ясно';
+ if([1,2].includes(code))return '🌤️ Малооблачно';
+ if(code===3)return '☁️ Облачно';
+ if([45,48].includes(code))return '🌫️ Туман';
+ if([51,53,55,56,57].includes(code))return '🌦️ Морось';
+ if([61,63,65,66,67,80,81,82].includes(code))return '🌧️ Дождь';
+ if([71,73,75,77,85,86].includes(code))return '❄️ Снег';
+ if([95,96,99].includes(code))return '⛈️ Гроза';
+ return '🌡️ Погода';
+}
+async function refreshStatusWeather(){
+ if(statusWeatherBusy||Date.now()-statusWeatherAt<15*60*1000)return;
+ statusWeatherBusy=true;
+ try{
+  const coords=await new Promise(resolve=>{
+   if(!navigator.geolocation)return resolve({latitude:48.45,longitude:35.05,label:'Дніпро'});
+   navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,label:'поблизу'}),()=>resolve({latitude:48.45,longitude:35.05,label:'Дніпро'}),{timeout:4500,maximumAge:30*60*1000});
+  });
+  const url='https://api.open-meteo.com/v1/forecast?latitude='+coords.latitude+'&longitude='+coords.longitude+'&current=temperature_2m,weather_code&timezone=auto';
+  const response=await fetch(url,{cache:'no-store'});
+  if(!response.ok)throw Error('weather HTTP '+response.status);
+  const data=await response.json(),current=data.current;
+  if(!current)throw Error('weather data missing');
+  statusWeatherEl.textContent=statusWeatherLabel(current.weather_code)+' '+Math.round(current.temperature_2m)+'° · '+coords.label;
+  statusWeatherAt=Date.now();
+ }catch(e){statusWeatherEl.textContent='🌤️ Погода недоступна';statusWeatherAt=Date.now()-12*60*1000}
+ finally{statusWeatherBusy=false}
+}
+function updateStatusBar(t){
+ if(t-statusLastClock>900){
+  statusLastClock=t;
+  statusTimeEl.textContent=new Intl.DateTimeFormat('uk-UA',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
+  let name='ARSHony OS';
+  try{if(typeof app!=='undefined'&&app!=='home')name=typeof appName==='function'?appName(app):app;else if(typeof app!=='undefined'&&app==='home'&&menuVisible)name='Меню приложений'}catch(e){}
+  statusAppEl.textContent='Приложение: '+name;
+  refreshStatusWeather();
+ }
+}
+function attachStatusBattery(){
+ if(!navigator.getBattery){statusBatteryEl.textContent='🔋 Батарея недоступна';return}
+ navigator.getBattery().then(b=>{
+  statusBattery=b;
+  const draw=()=>{
+   const pct=Math.round(b.level*100),icon=b.charging?'⚡':pct<=15?'🪫':'🔋';
+   statusBatteryEl.textContent=icon+' '+pct+'% · '+(b.charging?'заряжается':'не заряжается');
+  };
+  draw();b.addEventListener('levelchange',draw);b.addEventListener('chargingchange',draw);
+ }).catch(()=>{statusBatteryEl.textContent='🔋 Батарея недоступна'});
+}
+attachStatusBattery();
+refreshStatusWeather();
+
 let lastRender=0,frameNo=0;
 function render(t){
   if(document.hidden){lastFrame=t;requestAnimationFrame(render);return}
   lastRender=t;frameNo++;
+  updateStatusBar(t);
   if(outputMode!==mode){outputMode=mode;resize();}
   const w=innerWidth,h=innerHeight,half=w/2;
   const dt=Math.min(0.1,(t-(lastFrame||t))/1000);lastFrame=t;
