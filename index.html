@@ -427,9 +427,9 @@ document.getElementById('webBack')?.addEventListener('click',()=>moveHistory(-1)
 document.getElementById('webForward')?.addEventListener('click',()=>moveHistory(1));
 document.getElementById('webHome')?.addEventListener('click',()=>navigate('https://duckduckgo.com/'));
 document.getElementById('webReload')?.addEventListener('click',()=>loadBoth(currentUrl()));
-document.getElementById('webClose')?.addEventListener('click',()=>panel.style.display='none');
+document.getElementById('webClose')?.addEventListener('click',()=>{panel.style.display='none';if(window.app==='browser')setApp('home',true)});
 document.getElementById('webBrowserOpen')?.addEventListener('click',openBrowser);
-window.ARSHonyBrowser={open:openBrowser,navigate,close:()=>panel.style.display='none',getTabs:()=>tabs.map(t=>({id:t.id,title:t.title,url:t.history[t.index]}))};
+window.ARSHonyBrowser={open:openBrowser,navigate,close:()=>{panel.style.display='none';if(window.app==='browser')setApp('home',true)},getTabs:()=>tabs.map(t=>({id:t.id,title:t.title,url:t.history[t.index]}))};
 draw();
 })();
 </script>
@@ -1044,7 +1044,7 @@ function buildUI(){
     UI.push(mk('sp_hint','Жесты рук · взгляд · касание',M_NOTE,[180,200,230],2.3,0,-.48,{hr:0,still:true,w:1.25,fs:.05}));
   }else if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','The Life Game','life',[90,220,120]],['therag','Gorwor','therag',[255,90,110]],['blocks','Rbase','blocks',[105,155,245]],['spectrance','Spectrance','spectrance',[145,105,255]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]]]
+      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','The Life Game','life',[90,220,120]],['chess','Шахматы · 3D','games',[220,190,120]],['browser','Браузер','browser',[100,180,245]],['therag','Gorwor','therag',[255,90,110]],['blocks','Rbase','blocks',[105,155,245]],['spectrance','Spectrance','spectrance',[145,105,255]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]]]
         .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
       const pageSize=4,pageCount=Math.max(1,Math.ceil(list.length/pageSize));
       appPage=clamp(appPage,0,pageCount-1);
@@ -1058,6 +1058,15 @@ function buildUI(){
       UI.push(mk('app_next','›',M_WIDE,[100,150,220],2.3,.72,-.62,{hr:.22,w:.28,fs:.12,act:()=>{appPage=(appPage+1)%pageCount;buildUI()}}));
       UI.push(mk('app_page',''+(appPage+1)+' / '+pageCount,M_NOTE,[185,200,225],2.3,0,-.63,{hr:0,still:true,w:.42,fs:.05}));
     }
+  }else if(app==='chess'){
+    UI.push(mk('chess_title','♟ ШАХМАТЫ · 3D',M_KTEXT,[220,195,135],2.25,0,.72,{hr:0,still:true,w:1.25,fs:.075}));
+    UI.push(mk('chess_reset','Новая партия',M_CARD,[105,175,235],2.2,-.42,.28,{hr:.22,w:.72,fs:.058,act:()=>{CHESS.reset();CHESS.anchor=null;buildUI()}}));
+    UI.push(mk('chess_home','В меню',M_CARD,[150,165,190],2.2,.42,.28,{hr:.22,w:.62,fs:.058,act:()=>setApp('home',true)}));
+    UI.push(mk('chess_hint','Выбери фигуру, затем клетку назначения',M_NOTE,[185,205,225],2.25,0,-.12,{hr:0,still:true,w:1.4,fs:.048}));
+  }else if(app==='browser'){
+    UI.push(mk('browser_title','ARSHONY BROWSER',M_KTEXT,[120,190,250],2.25,0,.48,{hr:0,still:true,w:1.35,fs:.072}));
+    UI.push(mk('browser_open','Открыть браузер',M_CARD,[90,170,245],2.2,0,.08,{hr:.22,w:.9,fs:.06,act:()=>window.ARSHonyBrowser?.open()}));
+    UI.push(mk('browser_home','В меню',M_CARD,[150,165,190],2.2,0,-.25,{hr:.22,w:.62,fs:.058,act:()=>setApp('home',true)}));
   }else if(app==='settings'){
     UI.push(mk('set_title','Настройки AR OS',M_KTEXT,[140,165,220],2.2,0,.82,{hr:0,still:true,w:1.3,fs:.08}));
     UI.push(mk('set_eye',()=> 'Управление глазами: '+(ARSET.eyeDwell?'ВКЛ':'ВЫКЛ'),M_CARD,[100,145,220],2.2,0,.52,{hr:0,still:true,w:.9,fs:.06}));
@@ -1262,6 +1271,8 @@ function applyApp(id){
   if(id==='assistant'){const psi=frontPose();assistantWindow.p=[head[0]+Math.sin(psi)*2.25,head[1],head[2]-Math.cos(psi)*2.25];assistantWindow.R=Ry(-psi);assistantWindow.p0=assistantWindow.p.slice();}
   assistantWindowVisible=true;
   if(id==='game'){game={st:'idle',score:0,t0:0,next:0,left:30};appTick=gameTick}
+  if(id==='chess'){CHESS.reset();CHESS.anchor=null}
+  if(id==='browser'){setTimeout(()=>window.ARSHonyBrowser?.open(),80)}
   if(id==='life'){lifeOpen();appTick=lifeTick}
   if(id==='blocks')blocks3DInit();
   if(id==='spectrance')spectrance3DInit();
@@ -1304,7 +1315,7 @@ function setApp(id,animated=false){
   ,store:{type:'store',color:[255,95,125]}
   ,tasks:{type:'tasks',color:[60,200,160]}
   ,sysmon:{type:'sysmon',color:[230,90,170]}
-  ,life:{type:'life',color:[90,220,120]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]},emulatovr:{type:'emulatovr',color:[125,105,255]},spectrance:{type:'spectrance',color:[145,105,255]}
+  ,life:{type:'life',color:[90,220,120]},chess:{type:'games',color:[220,190,120]},browser:{type:'browser',color:[100,180,245]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]},emulatovr:{type:'emulatovr',color:[125,105,255]},spectrance:{type:'spectrance',color:[145,105,255]}
   }[id]||(STORE.find(x=>x.id===id)?{type:id,color:STORE.find(x=>x.id===id).col}:{type:'home',color:[100,130,180]});
   appTransition={
     target:id,from:app,phase:'zoom',start:performance.now(),duration:360,
@@ -1881,7 +1892,7 @@ function drawLiquidIcon(cx,cy,size,type,color,hover=false,alpha=1){
 
 
 function drawGameWindowFrame(e){
-  const titles={games:'CHESS · 3D',life:'THE LIFE GAME · 3D',game:'CRYSTAL GAME · 3D'};
+  const titles={games:'CHESS · 3D',chess:'CHESS · 3D',life:'THE LIFE GAME · 3D',game:'CRYSTAL GAME · 3D'};
   const title=titles[app];
   if(!title)return;
   const psi=frontPose(),rot=Ry(-psi);
@@ -2723,7 +2734,7 @@ const CHESS={
 };
 CHESS.reset();
 function drawChess(e){
- if(app!=='games')return;
+ if(app!=='games'&&app!=='chess')return;
  if(!CHESS.anchor){
   const f=mv(Rc,[0,0,-1]),r=mv(Rc,[1,0,0]);
   CHESS.anchor=[head[0]+f[0]*2.35,head[1]-.58,head[2]+f[2]*2.35];
@@ -3191,7 +3202,7 @@ function tap(){
   if(gi>=0){OBJ[gi].by=-1;return}
   if(gazedIdx<0){const gb=hitButton([0,0,-1]);if(gb){press(gb);return}}
   if(app==='life'&&gazedIdx<0&&lifeTap())return;
-  if(app==='games'&&CHESS.select(CHESS.squareAtRay()))return;
+  if((app==='games'||app==='chess')&&CHESS.select(CHESS.squareAtRay()))return;
   if(gazedIdx>=0&&OBJ[gazedIdx].by===-1){
     if(OBJ[gazedIdx].pop){OBJ[gazedIdx].pop();return}
     OBJ[gazedIdx].by='g';holdLocal=toHead(OBJ[gazedIdx].p);
