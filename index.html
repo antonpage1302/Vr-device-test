@@ -194,7 +194,7 @@ function persist(){try{localStorage.setItem(DB,JSON.stringify({fs,accounts}))}ca
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function path(p){let parts=[];for(const x of String(p||'').split('/')){if(!x||x==='.')continue;if(x==='..')parts.pop();else parts.push(x)}return '/'+parts.join('/')}
 function list(dir){dir=path(dir);let prefix=dir==='/'?'/':dir+'/';return Object.keys(fs).filter(p=>p.startsWith(prefix)&&p!==dir&&!p.slice(prefix.length).includes('/')).sort()}
-function page(name){root.dataset.page=name;const pages={
+function page(name){if(window.__spStop){window.__spStop();}root.dataset.page=name;const pages={
 home:`<h2>ARSHony OS Runtime</h2><p class="muted">Изолированная виртуальная среда поверх Android/Chromium. Не является отдельным Android boot image.</p><div class="tile"><b>Система готова</b><p class="muted">Файлы сохраняются локально в браузерном хранилище этого origin.</p></div><div class="tile">Каталоги: /etc · /bin · /system · /apps · /home · /var · /root</div><div class="tile">Активный пользователь: ${esc(currentUser||'не выполнен вход')}</div>`,
 files:`<h2>Файловая система</h2><p class="muted">Виртуальные файлы ARSHony. Доступа к Android /data, /system или реальному /etc нет.</p><label>Каталог</label><input id="fsDir" value="/"><div id="fsList"></div><button id="fsNew">Новый файл</button><button id="fsRefresh">Обновить</button>`,
 editor:`<h2>Редактор приложений и системных файлов</h2><p class="muted">Редактирование виртуальных файлов с предпросмотром HTML. Системные изменения применяются в этой среде, не в Android.</p><label>Путь файла</label><input id="editPath" value="${esc(current)}"><textarea id="editCode" spellcheck="false"></textarea><button id="editSave">Сохранить</button><button id="editPreview">Предпросмотр / Hot Reload</button><div id="editStatus" class="muted"></div><iframe id="editFrame" sandbox="allow-scripts"></iframe>`,
@@ -203,7 +203,7 @@ tasks:`<h2>Диспетчер задач и монитор системы</h2><p
 users:`<h2>Пользователи ARSHony</h2><p class="muted">Учётные записи только виртуальной среды. Пароли никогда не отображаются; ROOT может сбросить их после аутентификации.</p><div id="authArea"></div>`,
 bridge:`<h2>VRbridge</h2><p class="muted">Общий API-план для провайдеров. В этой веб-версии реальное выполнение команд недоступно.</p><div class="tile">ADB USB · требуется нативный ADB host и подтверждение отладки</div><div class="tile">ADB Wi-Fi · требуется штатное сопряжение Wireless debugging</div><div class="tile">Shizuku · используется только выданный Shizuku API доступ</div><div class="tile">ROOT · требуется установленная нативная служба с явным подтверждением</div><p>Ни одна кнопка веб-страницы не может сама получить системный ROOT.</p>`,
 boot:`<h2>ARSHony Loader</h2><p class="muted">Виртуальный запуск среды, не замена загрузчика Android и не изменение загрузочной цепочки устройства.</p><div class="tile">1. Проверка конфигурации</div><div class="tile">2. Загрузка виртуальной файловой системы</div><div class="tile">3. Запуск Chromium Runtime</div><button id="bootRun">Запустить проверку</button><div id="bootStatus"></div>`,
-spectrance:`<h2>Spectrance · Phantom Touch</h2><p class="muted">Визуальная симуляция контакта: частицы реагируют на положение рук и выбранные объекты. Настоящее тепло или тактильный сигнал без специального оборудования не создаются.</p><div class="tile"><b>Цветовой режим</b><p><button data-color="rainbow">🌈 Flow · радужный поток</button> <button data-color="heat">🔥 Heat · градиент глубины</button> <button data-color="collision">💥 Collision · подсветка контакта</button></p><p class="muted" id="spColorStatus"></p></div><div class="tile"><b>Окружение</b><p><button data-bg="passthrough">📷 Passthrough / AR</button> <button data-bg="void">🌌 Black Void</button></p><label><input id="spStereo" type="checkbox" style="width:auto"> Стерео Cardboard</label><button id="spSave">Сохранить настройки</button><p class="muted" id="spStatus"></p></div><div class="tile"><b>Phantom Touch</b><p class="muted">Цветные частицы и визуальная обратная связь уже используют отслеживание рук. Здесь можно менять палитру и окружение.</p></div>`,
+spectrance:\`<h2>Spectrance · Kinetic Sand Lab</h2><p class="muted">Отдельная физическая песочница: песок сыплется, собирается в кучи, сталкивается и разлетается от импульса. Управление касанием, мышью и отслеживанием рук.</p><div class="tile" style="padding:8px"><canvas id="spCanvas" style="display:block;width:100%;height:min(54vh,480px);min-height:260px;background:radial-gradient(ellipse at 50% 0%,#182d46,#080d18 75%);border:1px solid #ffffff25;border-radius:15px;touch-action:none"></canvas><div style="display:flex;gap:7px;flex-wrap:wrap;padding:9px 2px"><button id="spAdd">＋ Добавить песок</button><button id="spScatter">💥 Удар / разбросать</button><button id="spRain">🌧️ Дождь</button><button id="spClear">Очистить</button><button id="spPause">Пауза</button></div><p id="spStatus" class="muted">Запуск физики…</p></div><div class="tile"><b>Физика</b><label>Количество частиц <input id="spCount" type="range" min="100" max="1200" step="50" value="500"></label><label>Гравитация <input id="spGravity" type="range" min="0" max="1800" step="50" value="900"></label><label>Вязкость / трение <input id="spFriction" type="range" min="0" max="100" value="35"></label><label>Сила жеста <input id="spForce" type="range" min="1" max="12" value="6"></label><p class="muted">Жесты: раскрытая ладонь отталкивает песок · кулак притягивает · щипок добавляет струю песка · два поднятых пальца закручивают вихрь · указательный палец двигает точку воздействия.</p></div><div class="tile"><b>Режимы</b><p><button data-spmode="sand">Кинетический песок</button> <button data-spmode="fluid">Текучая масса</button> <button data-spmode="float">Невесомость</button></p><p class="muted">Это локальная 2D физическая симуляция, не реальный тактильный двигатель. Стерео-режим и визуальные эффекты не подменяют физическую отдачу.</p></div>\`,
 games:`<h2>Игры и миры</h2><p class="muted">Локальные прототипы, не подключённые к Roblox и не запускающие чужие игры.</p><div class="tile"><h3>♟️ Шахматы · два игрока</h3><p class="muted">Учебная доска: выбери фигуру, затем клетку назначения. Ходы чередуются; полный движок проверки шаха пока не подключён.</p><div id="chessTurn">Ход белых</div><div id="chessBoard" style="display:grid;grid-template-columns:repeat(8,minmax(25px,1fr));max-width:440px;gap:2px;margin:10px auto"></div><button id="chessReset">Новая партия</button></div><div class="tile"><h3>🧱 ARSHony Blocks · псевдо-Roblox</h3><p class="muted">Строй простую сцену из блоков, двигай аватар и сохраняй постройку локально.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="rbLeft">←</button><button id="rbForward">↑</button><button id="rbBack">↓</button><button id="rbRight">→</button><button id="rbBlock">＋ Блок</button><button id="rbClear">Очистить</button></div><div id="blockWorld" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:420px;margin:12px auto"></div><p id="blockStatus" class="muted">Аватар: центр · блоков: 0</p></div>`,
 computer:`<h2>Virtual Computer</h2><p class="muted">Псевдо-эмулятор рабочего стола: окна и терминал работают внутри браузера. Это не запуск Windows/Linux и не виртуальная машина.</p><div class="tile" style="background:#101827"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>● ● ●</b><span>ARSHony PC</span><span style="margin-left:auto">Local session</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:18px"><button data-pc="files">📁 Files</button><button data-pc="terminal">⌨️ Terminal</button><button data-pc="browser">🌐 Browser</button><button data-pc="about">ℹ️ About</button></div><pre id="pcOutput" style="white-space:pre-wrap;min-height:110px;padding:12px;background:#050a12;border-radius:10px;color:#9fe8c4">ARSHony PC shell ready.\nType a demo command or open an app.</pre><input id="pcCommand" placeholder="help, date, ls, clear"><button id="pcRun">Выполнить</button></div>`,
 studio:`<h2>App Studio · пользовательские приложения</h2><p class="muted">Создавай HTML-приложения, запускай локальный предпросмотр и экспортируй пакет для передачи другим пользователям.</p><div class="tile"><label>Название приложения</label><input id="studioName" placeholder="My ARSHony App"><label>HTML-код</label><textarea id="studioHtml" style="min-height:170px" placeholder="<!doctype html><html><body><h1>Hello ARSHony</h1></body></html>"></textarea><button id="studioSave">Сохранить локально</button><button id="studioPreview">Предпросмотр</button><button id="studioExport">Экспорт пакета JSON</button><label>Импорт пакета JSON</label><textarea id="studioImport" style="min-height:80px" placeholder="Вставь экспортированный JSON"></textarea><button id="studioImportBtn">Импортировать</button><div id="studioStatus" class="muted"></div></div><div class="tile"><b>Публикация для всех</b><p class="muted">Общего сервера магазина в проекте пока нет. Экспортированный JSON можно передать другим людям; глобальная публикация появится после подключения backend с модерацией и хранилищем.</p></div>`
@@ -252,11 +252,77 @@ if(name==='boot'){
  $('bootNormal').onclick=()=>{SAFE_MODE=false;BOOT_FLAGS=BOOT_FLAGS.filter(x=>x!=='--safe'&&x!=='--no-videocore');saveBoot();$('bootStatus').textContent='Обычный режим выбран. Перезапусти пространственный запуск кнопкой Старт.'};
 }
 if(name==='spectrance'){
- const status=()=>{$('spColorStatus').textContent='Режим: '+ARSET.colorMode+' · окружение: '+ARSET.background;$('spStereo').checked=!!ARSET.cardboard};
- document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{ARSET.colorMode=b.dataset.color;saveARSettings();status()});
- document.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{ARSET.background=b.dataset.bg;saveARSettings();status()});
- $('spStereo').onchange=()=>{ARSET.cardboard=$('spStereo').checked;saveARSettings();status()};
- $('spSave').onclick=()=>{saveARSettings();$('spStatus').textContent='Настройки Spectrance сохранены.'};status();
+ const c=$('spCanvas'),g=c.getContext('2d'),status=$('spStatus');
+ let W=1,H=1,parts=[],running=true,mode='sand',last=0,raf=0,pointer=null,gestureText='Руки: ожидание камеры';
+ const rand=(a,b)=>a+Math.random()*(b-a),cap=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const resize=()=>{const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=Math.max(1,r.width);H=Math.max(1,r.height);c.width=Math.round(W*d);c.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0)};
+ const add=(n,x=rand(W*.25,W*.75),y=12)=>{for(let i=0;i<n&&parts.length<1400;i++)parts.push({x:x+rand(-24,24),y:y+rand(-15,15),vx:rand(-35,35),vy:rand(-10,30),r:rand(2.1,3.7),h:rand(35,58)})};
+ const seed=()=>{parts=[];add(500,W*.5,H*.2)};
+ const scatter=(x=W*.5,y=H*.58,power=850)=>{for(const p of parts){const dx=p.x-x,dy=p.y-y,d=Math.max(12,Math.hypot(dx,dy)),k=power/(1+d*.025);p.vx+=dx/d*k+rand(-90,90);p.vy+=dy/d*k- Math.abs(k)*.24}};
+ const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(c);resize();seed();
+ const pointerAt=e=>{const r=c.getBoundingClientRect();pointer={x:e.clientX-r.left,y:e.clientY-r.top,kind:'push',active:true}};
+ c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pointerAt(e);pointer.kind=e.button===2?'pull':'push';});
+ c.addEventListener('pointermove',e=>{if(pointer&&e.buttons)pointerAt(e)});
+ c.addEventListener('pointerup',()=>{if(pointer)pointer.active=false});
+ c.addEventListener('contextmenu',e=>e.preventDefault());
+ $('spAdd').onclick=()=>add(150);$('spScatter').onclick=()=>scatter();$('spRain').onclick=()=>{for(let i=0;i<8;i++)add(90,rand(30,W-30),-5)};
+ $('spClear').onclick=()=>{parts=[]};$('spPause').onclick=()=>{running=!running;$('spPause').textContent=running?'Пауза':'Продолжить'};
+ document.querySelectorAll('[data-spmode]').forEach(b=>b.onclick=()=>{mode=b.dataset.spmode;status.textContent='Режим: '+({sand:'Кинетический песок',fluid:'Текучая масса',float:'Невесомость'}[mode])+' · '+parts.length+' частиц'});
+ const handControl=()=>{
+  const hd=typeof HANDS!=='undefined'?HANDS.find(x=>x.lm):null;if(!hd||!hd.lm||!hand.on){gestureText='Руки: включи отслеживание рук';return null}
+  const lm=hd.lm,vw=video.videoWidth||1,vh=video.videoHeight||1;
+  const p=lm[8],x=(1-p.x)*W,y=p.y*H;
+  const dist=(a,b)=>Math.hypot((lm[a].x-lm[b].x)*vw,(lm[a].y-lm[b].y)*vh);
+  const scale=Math.max(1,dist(0,9)),pinch=dist(4,8)/scale<.3;
+  const extended=[8,12,16,20].filter((id,i)=>dist(id,[6,10,14,18][i])>scale*.32).length;
+  let kind=extended>=3?'push':extended===0?'pull':extended===2?'swirl':'point';
+  if(pinch)kind='add';
+  gestureText='Жест: '+({push:'открытая ладонь · отталкивание',pull:'кулак · притяжение',swirl:'два пальца · вихрь',point:'указательный палец · точка'}[kind]||'щипок · песок');
+  return{x,y,kind,active:true};
+ };
+ const frame=t=>{
+  if(!document.getElementById('spCanvas')){resizeObserver.disconnect();return}
+  raf=requestAnimationFrame(frame);
+  const dt=Math.min(.025,(t-last)/1000||.016);last=t;
+  const hand=handControl();if(hand)pointer=hand;else if(pointer&&pointer.kind!=='push'&&pointer.kind!=='pull')pointer=null;
+  if(running){
+   const gravity=mode==='float'?0:Number($('spGravity').value),friction=Number($('spFriction').value)/100,force=Number($('spForce').value);
+   if(pointer&&pointer.active&&pointer.kind==='add'&&Math.random()<.45)add(2,pointer.x,pointer.y);
+   const cell=9,grid=new Map(),key=(x,y)=>Math.floor(x/cell)+','+Math.floor(y/cell);
+   for(let i=0;i<parts.length;i++){const p=parts[i],k=key(p.x,p.y);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i)}
+   for(let i=0;i<parts.length;i++){
+    const p=parts[i];p.vy+=gravity*dt;p.vx*=1-friction*dt*.7;p.vy*=1-friction*dt*.35;
+    if(mode==='fluid')p.vx*=.992;
+    if(pointer&&pointer.active){
+     const dx=p.x-pointer.x,dy=p.y-pointer.y,d=Math.max(5,Math.hypot(dx,dy)),rad=mode==='fluid'?115:95;
+     if(d<rad){const k=(1-d/rad)*force*1250*dt*(pointer.kind==='pull'?-1:1);
+      if(pointer.kind==='swirl'){p.vx+=(-dy/d)*k;p.vy+=(dx/d)*k}
+      else if(pointer.kind!=='add'){p.vx+=dx/d*k;p.vy+=dy/d*k}
+     }
+    }
+    const gx=Math.floor(p.x/cell),gy=Math.floor(p.y/cell);
+    for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++)for(const j of (grid.get((gx+ox)+','+(gy+oy))||[])){
+     if(j<=i)continue;const q=parts[j],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),min=p.r+q.r;
+     if(d>0&&d<min){const nx=dx/d,ny=dy/d,over=(min-d)*.52;p.x-=nx*over;p.y-=ny*over;q.x+=nx*over;q.y+=ny*over;
+      const rel=(q.vx-p.vx)*nx+(q.vy-p.vy)*ny;if(rel<0){const impulse=-rel*(mode==='fluid'?.18:.42);p.vx-=nx*impulse;p.vy-=ny*impulse;q.vx+=nx*impulse;q.vy+=ny*impulse}
+     }
+    }
+    p.x+=p.vx*dt;p.y+=p.vy*dt;
+    if(p.x<p.r){p.x=p.r;p.vx=Math.abs(p.vx)*.35}if(p.x>W-p.r){p.x=W-p.r;p.vx=-Math.abs(p.vx)*.35}
+    if(p.y>H-p.r){p.y=H-p.r;p.vy=-Math.abs(p.vy)*.18;p.vx*=.91}
+    if(p.y<-50){p.y=-40;p.vy=Math.max(0,p.vy)}
+    p.vx=cap(p.vx,-1400,1400);p.vy=cap(p.vy,-1400,1400);
+   }
+  }
+  g.clearRect(0,0,W,H);g.fillStyle='#0a1220';g.fillRect(0,0,W,H);
+  const grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,'#14243a');grd.addColorStop(1,'#070b13');g.fillStyle=grd;g.fillRect(0,0,W,H);
+  g.fillStyle='#273b52';g.fillRect(0,H-5,W,5);
+  for(const p of parts){g.beginPath();g.arc(p.x,p.y,p.r,0,Math.PI*2);g.fillStyle='hsl('+p.h+' 90% 62%)';g.fill();g.beginPath();g.arc(p.x-p.r*.3,p.y-p.r*.35,p.r*.28,0,Math.PI*2);g.fillStyle='#ffffff88';g.fill()}
+  if(pointer&&pointer.active){g.beginPath();g.arc(pointer.x,pointer.y,24,0,Math.PI*2);g.strokeStyle=pointer.kind==='pull'?'#ff8b8b':pointer.kind==='swirl'?'#b79cff':'#a8e8ff';g.lineWidth=2;g.stroke()}
+  status.textContent=gestureText+' · '+parts.length+' частиц · '+mode;
+ };
+ raf=requestAnimationFrame(frame);
+ window.__spStop=()=>{cancelAnimationFrame(raf);resizeObserver.disconnect();window.__spStop=null};
 }
 if(name==='games'){
  let board=['♜','♞','♝','♛','♚','♝','♞','♜',...'♟'.repeat(8),'','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','',...'♙'.repeat(8),'♖','♘','♗','♕','♔','♗','♘','♖'];
