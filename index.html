@@ -204,7 +204,7 @@ users:`<h2>Пользователи ARSHony</h2><p class="muted">Учётные 
 bridge:`<h2>VRbridge</h2><p class="muted">Общий API-план для провайдеров. В этой веб-версии реальное выполнение команд недоступно.</p><div class="tile">ADB USB · требуется нативный ADB host и подтверждение отладки</div><div class="tile">ADB Wi-Fi · требуется штатное сопряжение Wireless debugging</div><div class="tile">Shizuku · используется только выданный Shizuku API доступ</div><div class="tile">ROOT · требуется установленная нативная служба с явным подтверждением</div><p>Ни одна кнопка веб-страницы не может сама получить системный ROOT.</p>`,
 boot:`<h2>ARSHony Loader</h2><p class="muted">Виртуальный запуск среды, не замена загрузчика Android и не изменение загрузочной цепочки устройства.</p><div class="tile">1. Проверка конфигурации</div><div class="tile">2. Загрузка виртуальной файловой системы</div><div class="tile">3. Запуск Chromium Runtime</div><button id="bootRun">Запустить проверку</button><div id="bootStatus"></div>`,
 spectrance:`<h2>Spectrance · Kinetic Sand Lab</h2><p class="muted">Отдельная физическая песочница: песок сыплется, собирается в кучи, сталкивается и разлетается от импульса. Управление касанием, мышью и отслеживанием рук.</p><div class="tile" style="padding:8px"><div id="spSpatialStage" style="position:relative;overflow:hidden;border:1px solid #ffffff35;border-radius:18px;background:radial-gradient(ellipse at 50% 0%,#243d60,#080d18 78%);box-shadow:0 18px 50px #0008,inset 0 1px #ffffff25"><div style="position:absolute;z-index:2;top:9px;left:10px;padding:5px 9px;border-radius:10px;background:#07101dcc;color:#c9e8ff;font-size:11px;pointer-events:none">◉ SPECTRANCE · STEREO SPATIAL</div><canvas id="spCanvas" style="position:relative;display:block;width:100%;height:min(58vh,520px);min-height:280px;background:transparent;touch-action:none"></canvas></div><div style="display:flex;gap:7px;flex-wrap:wrap;padding:9px 2px"><button id="spStereo">👓 Стерео 3D: ВКЛ</button><button id="spAdd">＋ Добавить песок</button><button id="spScatter">💥 Удар / разбросать</button><button id="spRain">🌧️ Дождь</button><button id="spClear">Очистить</button><button id="spPause">Пауза</button></div><p id="spStatus" class="muted">Запуск физики…</p></div><div class="tile"><b>Физика</b><label>Количество частиц <input id="spCount" type="range" min="100" max="1200" step="50" value="500"></label><label>Гравитация <input id="spGravity" type="range" min="0" max="1800" step="50" value="900"></label><label>Вязкость / трение <input id="spFriction" type="range" min="0" max="100" value="35"></label><label>Сила жеста <input id="spForce" type="range" min="1" max="12" value="6"></label><p class="muted">Жесты: раскрытая ладонь отталкивает песок · кулак притягивает · щипок добавляет струю песка · два поднятых пальца закручивают вихрь · указательный палец двигает точку воздействия.</p></div><div class="tile"><b>Режимы</b><p><button data-spmode="sand">Кинетический песок</button> <button data-spmode="fluid">Текучая масса</button> <button data-spmode="float">Невесомость</button></p><p class="muted">Это локальная 2D физическая симуляция, не реальный тактильный двигатель. Стерео-режим и визуальные эффекты не подменяют физическую отдачу.</p></div>`,
-games:`<h2>Игры и миры</h2><p class="muted">Локальные прототипы, не подключённые к Roblox и не запускающие чужие игры.</p><div class="tile"><h3>♟️ Шахматы · два игрока</h3><p class="muted">Учебная доска: выбери фигуру, затем клетку назначения. Ходы чередуются; полный движок проверки шаха пока не подключён.</p><div id="chessTurn">Ход белых</div><div id="chessBoard" style="display:grid;grid-template-columns:repeat(8,minmax(25px,1fr));max-width:440px;gap:2px;margin:10px auto"></div><button id="chessReset">Новая партия</button></div><div class="tile"><h3>🧱 ARSHony Blocks · псевдо-Roblox</h3><p class="muted">Строй простую сцену из блоков, двигай аватар и сохраняй постройку локально.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="rbLeft">←</button><button id="rbForward">↑</button><button id="rbBack">↓</button><button id="rbRight">→</button><button id="rbBlock">＋ Блок</button><button id="rbClear">Очистить</button></div><div id="blockWorld" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:420px;margin:12px auto"></div><p id="blockStatus" class="muted">Аватар: центр · блоков: 0</p></div>`,
+games:`<h2>Игры и миры</h2><p class="muted">Локальные прототипы, не подключённые к Roblox и не запускающие чужие игры.</p><div class="tile"><h3>♟️ Шахматы · пространственная 3D-доска</h3><p class="muted">Объёмная доска находится перед тобой в мировом пространстве и рендерится отдельно для левого и правого глаза. Наведи центральный прицел на фигуру или клетку и нажми.</p><div id="chessTurn">Ход белых · выбери фигуру</div><p class="muted">Управление: взгляд + тап по экрану. Доска остаётся на месте, когда поворачиваешь голову.</p><button id="chessReset">Новая партия</button></div><div class="tile"><h3>🧱 ARSHony Blocks · псевдо-Roblox</h3><p class="muted">Строй простую сцену из блоков, двигай аватар и сохраняй постройку локально.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="rbLeft">←</button><button id="rbForward">↑</button><button id="rbBack">↓</button><button id="rbRight">→</button><button id="rbBlock">＋ Блок</button><button id="rbClear">Очистить</button></div><div id="blockWorld" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:420px;margin:12px auto"></div><p id="blockStatus" class="muted">Аватар: центр · блоков: 0</p></div>`,
 computer:`<h2>Virtual Computer</h2><p class="muted">Псевдо-эмулятор рабочего стола: окна и терминал работают внутри браузера. Это не запуск Windows/Linux и не виртуальная машина.</p><div class="tile" style="background:#101827"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>● ● ●</b><span>ARSHony PC</span><span style="margin-left:auto">Local session</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:18px"><button data-pc="files">📁 Files</button><button data-pc="terminal">⌨️ Terminal</button><button data-pc="browser">🌐 Browser</button><button data-pc="about">ℹ️ About</button></div><pre id="pcOutput" style="white-space:pre-wrap;min-height:110px;padding:12px;background:#050a12;border-radius:10px;color:#9fe8c4">ARSHony PC shell ready.\nType a demo command or open an app.</pre><input id="pcCommand" placeholder="help, date, ls, clear"><button id="pcRun">Выполнить</button></div>`,
 studio:`<h2>App Studio · пользовательские приложения</h2><p class="muted">Создавай HTML-приложения, запускай локальный предпросмотр и экспортируй пакет для передачи другим пользователям.</p><div class="tile"><label>Название приложения</label><input id="studioName" placeholder="My ARSHony App"><label>HTML-код</label><textarea id="studioHtml" style="min-height:170px" placeholder="<!doctype html><html><body><h1>Hello ARSHony</h1></body></html>"></textarea><button id="studioSave">Сохранить локально</button><button id="studioPreview">Предпросмотр</button><button id="studioExport">Экспорт пакета JSON</button><label>Импорт пакета JSON</label><textarea id="studioImport" style="min-height:80px" placeholder="Вставь экспортированный JSON"></textarea><button id="studioImportBtn">Импортировать</button><div id="studioStatus" class="muted"></div></div><div class="tile"><b>Публикация для всех</b><p class="muted">Общего сервера магазина в проекте пока нет. Экспортированный JSON можно передать другим людям; глобальная публикация появится после подключения backend с модерацией и хранилищем.</p></div>`
 };
@@ -341,11 +341,7 @@ if(name==='spectrance'){
  window.__spStop=()=>{cancelAnimationFrame(raf);resizeObserver.disconnect();window.__spStop=null};
 }
 if(name==='games'){
- let board=['♜','♞','♝','♛','♚','♝','♞','♜',...'♟'.repeat(8),'','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','','',...'♙'.repeat(8),'♖','♘','♗','♕','♔','♗','♘','♖'];
- let turn='white',selected=-1;
- const draw=()=>{const el=$('chessBoard');el.innerHTML='';board.forEach((piece,i)=>{const b=document.createElement('button');b.textContent=piece||' ';b.style.cssText='aspect-ratio:1;padding:0;border-radius:5px;font-size:clamp(17px,4vw,28px);background:'+((Math.floor(i/8)+i%8)%2?'#637b9b':'#d7dfeb')+';color:'+(piece&&'♙♘♗♖♕♔'.includes(piece)?'#17243b':'#f8fafc')+';border:2px solid '+(selected===i?'#ffd65a':'#ffffff20');b.onclick=()=>{if(selected<0){if(!board[i]||('♙♘♗♖♕♔'.includes(board[i])!==(turn==='white')))return;selected=i}else{if(i!==selected){board[i]=board[selected];board[selected]='';turn=turn==='white'?'black':'white'}selected=-1;draw();$('chessTurn').textContent='Ход '+(turn==='white'?'белых':'чёрных');return}draw()};el.appendChild(b)})};
- const reset=()=>{board=['♜','♞','♝','♛','♚','♝','♞','♜',...'♟'.repeat(8),...Array(32).fill(''),...'♙'.repeat(8),'♖','♘','♗','♕','♔','♗','♘','♖'];turn='white';selected=-1;$('chessTurn').textContent='Ход белых';draw()};
- $('chessReset').onclick=reset;reset();
+ CHESS.reset();$('chessReset').onclick=()=>CHESS.reset();
  let pos=24,blocks=new Set();const renderWorld=()=>{const w=$('blockWorld');w.innerHTML='';for(let i=0;i<49;i++){const b=document.createElement('button');b.style.cssText='aspect-ratio:1;padding:0;border-radius:7px;background:'+(i===pos?'#54c9ff':blocks.has(i)?'#8b79e8':'#24334b');b.textContent=i===pos?'🧍':blocks.has(i)?'🧱':'';b.onclick=()=>{if(i!==pos){blocks.has(i)?blocks.delete(i):blocks.add(i);renderWorld()}};w.appendChild(b)}$('blockStatus').textContent='Аватар: '+(pos%7+1)+', '+(Math.floor(pos/7)+1)+' · блоков: '+blocks.size};
  const move=(dx,dy)=>{pos=Math.max(0,Math.min(48,pos+dx+dy*7));renderWorld()};
  $('rbLeft').onclick=()=>move(-1,0);$('rbRight').onclick=()=>move(1,0);$('rbForward').onclick=()=>move(0,-1);$('rbBack').onclick=()=>move(0,1);$('rbBlock').onclick=()=>{blocks.add(pos);renderWorld()};$('rbClear').onclick=()=>{blocks.clear();renderWorld()};renderWorld();
@@ -2540,6 +2536,77 @@ function drawPuffPet(e,w,h,t){
   ctx.strokeStyle='#fff';ctx.lineWidth=.045;ctx.beginPath();ctx.moveTo(-.76,.72);ctx.lineTo(-.87,.84);ctx.moveTo(-.61,.76);ctx.lineTo(-.68,.91);ctx.stroke();
   ctx.restore();
 }
+/* ---------- Spatial 3D chess ---------- */
+const CHESS={
+ board:[],turn:'white',selected:-1,anchor:null,right:null,forward:null,cell:.205,
+ reset(){
+  this.board=[
+   ...'rnbqkbnr'.split('').map(p=>({p,side:'black'})),
+   ...Array.from({length:8},()=>({p:'p',side:'black'})),
+   ...Array.from({length:32},()=>null),
+   ...Array.from({length:8},()=>({p:'p',side:'white'})),
+   ...'rnbqkbnr'.split('').map(p=>({p,side:'white'}))
+  ];
+  this.turn='white';this.selected=-1;this.anchor=null;this.right=null;this.forward=null;
+  const el=document.getElementById('chessTurn');if(el)el.textContent='Ход белых · выбери фигуру';
+ },
+ point(x,z,y=0){const a=this.anchor,r=this.right,f=this.forward;return[a[0]+r[0]*x+f[0]*z,a[1]+y,a[2]+r[2]*x+f[2]*z]},
+ squareAtRay(){
+  if(!this.anchor)return -1;
+  const dir=mv(Rc,[0,0,-1]),o=head;if(Math.abs(dir[1])<.0001)return -1;
+  const t=(this.anchor[1]-o[1])/dir[1];if(t<=0)return -1;
+  const hx=o[0]+dir[0]*t-this.anchor[0],hz=o[2]+dir[2]*t-this.anchor[2];
+  const x=hx*this.right[0]+hz*this.right[2],z=hx*this.forward[0]+hz*this.forward[2];
+  const c=Math.floor(x/this.cell+4),r=Math.floor(z/this.cell+4);
+  return c>=0&&c<8&&r>=0&&r<8?r*8+c:-1;
+ },
+ select(i){
+  if(i<0||i>=64)return false;
+  const p=this.board[i],el=document.getElementById('chessTurn');
+  if(this.selected<0){if(!p||p.side!==this.turn)return false;this.selected=i;if(el)el.textContent='Фигура выбрана · укажи клетку назначения';return true}
+  if(i===this.selected){this.selected=-1;if(el)el.textContent='Выбор отменён · ход '+(this.turn==='white'?'белых':'чёрных');return true}
+  if(p&&p.side===this.turn){this.selected=i;if(el)el.textContent='Выбрана другая фигура · укажи клетку';return true}
+  this.board[i]=this.board[this.selected];this.board[this.selected]=null;this.selected=-1;
+  this.turn=this.turn==='white'?'black':'white';if(el)el.textContent='Ход '+(this.turn==='white'?'белых':'чёрных')+' · выбери фигуру';return true;
+ }
+};
+CHESS.reset();
+function drawChess(e){
+ if(app!=='games')return;
+ if(!CHESS.anchor){
+  const f=mv(Rc,[0,0,-1]),r=mv(Rc,[1,0,0]);
+  CHESS.anchor=[head[0]+f[0]*2.35,head[1]-.58,head[2]+f[2]*2.35];
+  const rl=Math.hypot(r[0],r[2])||1;CHESS.right=[r[0]/rl,0,r[2]/rl];
+  CHESS.forward=[-CHESS.right[2],0,CHESS.right[0]];
+ }
+ const C=CHESS.cell,half=4*C;
+ const project=p=>{const c=toCam(p,e),d=-c[2];return d>.08?[W/2+c[0]/d*F,H/2-c[1]/d*F]:null};
+ const poly=(pts,fill,stroke)=>{const q=pts.map(project);if(q.some(v=>!v))return;ctx.beginPath();ctx.moveTo(q[0][0],q[0][1]);for(let i=1;i<q.length;i++)ctx.lineTo(q[i][0],q[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()}};
+ const quad=(x0,z0,x1,z1,y,fill,stroke)=>poly([CHESS.point(x0,z0,y),CHESS.point(x1,z0,y),CHESS.point(x1,z1,y),CHESS.point(x0,z1,y)],fill,stroke);
+ // Thick floating wooden plinth
+ quad(-half-.045,-half-.045,half+.045,half+.045,-.055,'#101b2d','#9bb9d8');
+ poly([CHESS.point(-half-.045,-half-.045,-.055),CHESS.point(half+.045,-half-.045,-.055),CHESS.point(half+.045,-half-.045,-.13),CHESS.point(-half-.045,-half-.045,-.13)],'#294365','#8eaccd');
+ poly([CHESS.point(half+.045,-half-.045,-.055),CHESS.point(half+.045,half+.045,-.055),CHESS.point(half+.045,half+.045,-.13),CHESS.point(half+.045,-half-.045,-.13)],'#172941','#7896b9');
+ for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+  const i=row*8+col,x=(col-4)*C,z=(row-4)*C,light=(row+col)%2===0,sel=CHESS.selected===i;
+  quad(x,z,x+C,z+C,.002,sel?'#d9b65c':light?'#d8e1ed':'#405a7b',sel?'#fff0a8':'rgba(255,255,255,.24)');
+ }
+ // Faceted lathed chessmen, drawn as real world-space 3D solids.
+ const profiles={p:[[.064,.02],[.058,.05],[.034,.08],[.027,.115],[.043,.132],[.038,.158]],r:[[.068,.02],[.058,.05],[.042,.075],[.045,.12],[.052,.14],[.052,.17]],n:[[.068,.02],[.055,.05],[.036,.085],[.045,.12],[.025,.15],[.043,.18]],b:[[.068,.02],[.055,.05],[.034,.09],[.025,.14],[.043,.17],[.028,.205],[.04,.23]],q:[[.07,.02],[.058,.055],[.035,.09],[.028,.15],[.048,.18],[.032,.22],[.048,.25]],k:[[.07,.02],[.058,.055],[.035,.09],[.03,.16],[.05,.19],[.035,.24],[.05,.27]]};
+ const items=[];for(let i=0;i<64;i++)if(CHESS.board[i])items.push({i,p:CHESS.board[i]});
+ items.sort((a,b)=>b.i/8-a.i/8);
+ for(const it of items){
+  const row=it.i>>3,col=it.i&7,p=it.p,white=p.side==='white',cx=(col-3.5)*C+C/2,cz=(row-3.5)*C+C/2,rings=profiles[p.p]||profiles.p,seg=12,base=white?[225,235,248]:[43,58,81];
+  const color=k=>'rgb('+base.map(v=>Math.max(0,Math.min(255,v*k|0))).join(',')+')';
+  const pt=(rad,y,a)=>CHESS.point(cx+Math.cos(a/seg*Math.PI*2)*rad,cz+Math.sin(a/seg*Math.PI*2)*rad,y);
+  for(let k=0;k<rings.length-1;k++){const [r0,y0]=rings[k],[r1,y1]=rings[k+1];for(let a=0;a<seg;a++){const facet=.68+.32*Math.max(0,.45+.55*Math.cos((a+.5)/seg*Math.PI*2));poly([pt(r0,y0,a),pt(r0,y0,a+1),pt(r1,y1,a+1),pt(r1,y1,a)],color(facet),null)}}
+  const [rt,yt]=rings[rings.length-1],top=[];for(let a=0;a<seg;a++)top.push(pt(rt,yt,a));poly(top,white?'#f7fbff':'#8296b3',white?'#fff':'#b5c8df');
+  if(p.p==='q'||p.p==='k'){for(let a=0;a<8;a++){const v=pt(rt*.65,yt+.035,a*1.5),q=project(v);if(q){ctx.fillStyle=white?'#fff':'#c6d5e8';ctx.beginPath();ctx.arc(q[0],q[1],Math.max(1,F*.012/Math.max(.5,-toCam(v,e)[2])),0,Math.PI*2);ctx.fill()}}}
+  if(p.p==='n'){const v=project(CHESS.point(cx,cz,yt+.04));if(v){ctx.fillStyle=white?'#fff':'#a9bdd7';ctx.beginPath();ctx.ellipse(v[0],v[1],4,7,-.3,0,Math.PI*2);ctx.fill()}}
+  if(it.i===CHESS.selected){const q=project(CHESS.point(cx,cz,.012));if(q){ctx.beginPath();ctx.arc(q[0],q[1],Math.max(5,F*.07/2.35),0,Math.PI*2);ctx.strokeStyle='#ffe16b';ctx.lineWidth=2;ctx.stroke()}}
+ }
+}
+
 function renderEye(x,w,h,e,t){
   ctx.save();
   ctx.beginPath();ctx.rect(x,0,w,h);ctx.clip();
@@ -2559,6 +2626,7 @@ function renderEye(x,w,h,e,t){
   drawObjects(e);
   drawPuffPet(e,w,h,t);
   drawLife(e);
+  drawChess(e);
   drawSpatialWindows(e);
   drawHand(w,h);
   drawNetAvatars(w,h);
@@ -2853,6 +2921,7 @@ function tap(){
   if(gi>=0){OBJ[gi].by=-1;return}
   if(gazedIdx<0){const gb=hitButton([0,0,-1]);if(gb){press(gb);return}}
   if(app==='life'&&gazedIdx<0&&lifeTap())return;
+  if(app==='games'&&CHESS.select(CHESS.squareAtRay()))return;
   if(gazedIdx>=0&&OBJ[gazedIdx].by===-1){
     if(OBJ[gazedIdx].pop){OBJ[gazedIdx].pop();return}
     OBJ[gazedIdx].by='g';holdLocal=toHead(OBJ[gazedIdx].p);
