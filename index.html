@@ -1965,10 +1965,13 @@ function updHand(hd,t,w,h,dt){
   const hb=hitButton(r);
   const indexExtended=d(lm[8],lm[6])>Math.max(8,d(lm[6],lm[5])*1.22);
   if(kb.open){
-    // VR-клавиатура: прямой указательный палец работает как воздушный стилус.
-    // Сначала согни палец, затем выпрями его над клавишей для отдельного тапа.
-    if(!indexExtended)hd.kbReady=true;
-    if(indexExtended&&hd.kbReady&&!hd.indexPrev&&hb&&!tp){press(hb);hd.kbReady=false}
+    // VR-клавиатура: держи прямой указательный палец над клавишей короткий момент.
+    // Клавиша срабатывает один раз, без щипка; для следующего ввода наведи палец заново.
+    if(!indexExtended||!hb){hd.kbKey=null;hd.kbSince=0;hd.kbDone=false}
+    else{
+      if(hd.kbKey!==hb){hd.kbKey=hb;hd.kbSince=performance.now();hd.kbDone=false}
+      if(!hd.kbDone&&performance.now()-hd.kbSince>320&&!tp){press(hb);hd.kbDone=true}
+    }
     hd.indexPrev=indexExtended;
     hd.pinch=false;
     if(hd.held>=0)release(hd);
