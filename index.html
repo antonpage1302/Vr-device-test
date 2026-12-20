@@ -157,14 +157,15 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 </section>
 <button id="deskOpen" aria-label="Открыть ARSHony OS" style="position:fixed;z-index:121;top:12px;left:12px;padding:10px 14px">⌘ ARSHony OS</button>
 \n<button id="webBrowserOpen" style="position:fixed;z-index:20;top:58px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Браузер</button>
+<style>#webStereoView{display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-height:0;overflow:hidden;background:#080808}#webStereoView .web-eye{display:block;border:0;width:100%;height:100%;min-width:0;min-height:0;background:white}#webFrameRight{display:none}body[data-arshony-mode="vr"] #webStereoView{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body[data-arshony-mode="vr"] #webFrameRight{display:block}</style>
 <section id="webBrowserPanel" style="display:none;position:fixed;z-index:130;inset:0;background:#07101d;color:#eef4ff;font:14px Arial;touch-action:auto;flex-direction:column">
  <header style="display:flex;gap:8px;align-items:center;padding:10px;background:#101e32">
   <button id="webBack">←</button><button id="webReload">↻</button>
   <button id="webNewTab" title="Новая вкладка">＋</button><input id="webAddress" value="https://example.com" placeholder="https://example.com" inputmode="url" style="flex:1;min-width:0;padding:11px;border:1px solid #526987;border-radius:10px;background:#07101d;color:white">
   <button id="webGo">Перейти</button><button id="webClose">✕</button>
  </header>
- <div id="webTabs" style="display:flex;gap:6px;overflow:auto;padding:7px 10px;background:#0b1525"></div><div style="padding:6px 12px;color:#aebdd2;font-size:11px">Профиль: Meta Quest 2 · WebXR / immersive-vr. Это профиль интерфейса и разрешений, не эмулятор Quest runtime. XR-сессия доступна только если её поддерживает браузер-хост; сайты могут запрещать iframe.</div>
- <iframe id="webFrame" title="ARSHony Browser" src="about:blank" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-downloads allow-same-origin allow-pointer-lock" allow="xr-spatial-tracking; camera; microphone; fullscreen; autoplay" style="border:0;flex:1;width:100%;background:white"></iframe>
+ <div id="webTabs" style="display:flex;gap:6px;overflow:auto;padding:7px 10px;background:#0b1525"></div><div id="webStereoHint" style="padding:6px 12px;color:#aebdd2;font-size:11px">Режим браузера: один экран. В VR содержимое дублируется для левого и правого глаза.</div>
+ <div id="webStereoView"><iframe id="webFrame" class="web-eye" title="ARSHony Browser · левый глаз" src="about:blank" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-downloads allow-same-origin allow-pointer-lock" allow="xr-spatial-tracking; camera; microphone; fullscreen; autoplay"></iframe><iframe id="webFrameRight" class="web-eye" title="ARSHony Browser · правый глаз" src="about:blank" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-downloads allow-same-origin allow-pointer-lock" allow="xr-spatial-tracking; camera; microphone; fullscreen; autoplay"></iframe></div>
 </section>
 \n
 <script>
@@ -209,7 +210,7 @@ computer:`<h2>Virtual Computer</h2><p class="muted">Псевдо-эмулято�
 studio:`<h2>App Studio · пользовательские приложения</h2><p class="muted">Создавай HTML-приложения, запускай локальный предпросмотр и экспортируй пакет для передачи другим пользователям.</p><div class="tile"><label>Название приложения</label><input id="studioName" placeholder="My ARSHony App"><label>HTML-код</label><textarea id="studioHtml" style="min-height:170px" placeholder="<!doctype html><html><body><h1>Hello ARSHony</h1></body></html>"></textarea><button id="studioSave">Сохранить локально</button><button id="studioPreview">Предпросмотр</button><button id="studioExport">Экспорт пакета JSON</button><label>Импорт пакета JSON</label><textarea id="studioImport" style="min-height:80px" placeholder="Вставь экспортированный JSON"></textarea><button id="studioImportBtn">Импортировать</button><div id="studioStatus" class="muted"></div></div><div class="tile"><b>Публикация для всех</b><p class="muted">Общего сервера магазина в проекте пока нет. Экспортированный JSON можно передать другим людям; глобальная публикация появится после подключения backend с модерацией и хранилищем.</p></div>`
 };
 main.innerHTML=pages[name]||pages.home;
-if(name==='browser')$('deskBrowserLaunch').onclick=()=>{$('webBrowserPanel').style.display='flex';$('webBrowserPanel').style.flexDirection='column'};
+if(name==='browser')$('deskBrowserLaunch').onclick=()=>$('webBrowserOpen').click();
  if(name==='online')$('deskOnlineLaunch').onclick=()=>{$('onlinePanel').style.display='flex'};
  if(name==='settings'){
   $('settingsWifiOpen').onclick=()=>page('wifi');
@@ -374,20 +375,23 @@ window.ARSHonyVirtualOS={version:'1.0',filesystem:fs,read:p=>fs[path(p)]??null,l
 </script>
 
 <script>
-(()=>{'use strict';
-const panel=document.getElementById('webBrowserPanel'),frame=document.getElementById('webFrame'),address=document.getElementById('webAddress'),tabsEl=document.getElementById('webTabs');
-if(!panel||!frame||!address||!tabsEl)return;
+(()=>{
+const panel=document.getElementById('webBrowserPanel'),frame=document.getElementById('webFrame'),rightFrame=document.getElementById('webFrameRight'),address=document.getElementById('webAddress'),tabsEl=document.getElementById('webTabs'),hint=document.getElementById('webStereoHint');
+if(!panel||!frame||!rightFrame||!address||!tabsEl)return;
 let tabs=[{id:1,url:'https://example.com',title:'Новая вкладка'}],active=1,next=2;
 const tab=()=>tabs.find(t=>t.id===active);
+function loadBoth(url){frame.src=url;rightFrame.src=url}
 function draw(){tabsEl.innerHTML='';tabs.forEach(t=>{const b=document.createElement('button');b.textContent=(t.id===active?'● ':'')+(t.title||'Вкладка');b.onclick=()=>activate(t.id);tabsEl.appendChild(b)});const close=document.createElement('button');close.textContent='×';close.title='Закрыть вкладку';close.onclick=closeTab;tabsEl.appendChild(close)}
-function activate(id){active=id;const t=tab();if(!t)return;address.value=t.url;frame.src=t.url;draw()}
-function go(){let raw=address.value.trim();if(!raw)return;if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw))raw='https://'+raw;let u;try{u=new URL(raw)}catch(e){return alert('Некорректный адрес')};if(!['http:','https:'].includes(u.protocol))return alert('Разрешены только HTTP и HTTPS');tab().url=u.href;tab().title=u.hostname;frame.src=u.href;draw()}
+function activate(id){active=id;const t=tab();if(!t)return;address.value=t.url;loadBoth(t.url);draw()}
+function go(){let raw=address.value.trim();if(!raw)return;if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw))raw='https://'+raw;let u;try{u=new URL(raw)}catch(e){return alert('Некорректный адрес')};if(!['http:','https:'].includes(u.protocol))return alert('Разрешены только HTTP и HTTPS');tab().url=u.href;tab().title=u.hostname;loadBoth(u.href);draw()}
 function closeTab(){if(tabs.length===1){tabs[0]={id:next++,url:'about:blank',title:'Новая вкладка'};activate(tabs[0].id);return}tabs=tabs.filter(t=>t.id!==active);activate(tabs[Math.max(0,tabs.length-1)].id)}
+function openBrowser(){panel.style.display='flex';panel.style.flexDirection='column';if(frame.src==='about:blank'&&tab().url!=='about:blank')loadBoth(tab().url)}
 document.getElementById('webNewTab')?.addEventListener('click',()=>{const t={id:next++,url:'about:blank',title:'Новая вкладка'};tabs.push(t);activate(t.id)});
 document.getElementById('webGo')?.addEventListener('click',go);address.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
-document.getElementById('webReload')?.addEventListener('click',()=>{frame.src=tab().url});
-document.getElementById('webBack')?.addEventListener('click',()=>{try{frame.contentWindow.history.back()}catch(e){alert('История недоступна для этого сайта')}});
-document.getElementById('webBrowserOpen')?.addEventListener('click',()=>{panel.style.display='flex';panel.style.flexDirection='column';if(frame.src==='about:blank'&&tab().url!=='about:blank')frame.src=tab().url});
+document.getElementById('webReload')?.addEventListener('click',()=>loadBoth(tab().url));
+document.getElementById('webBack')?.addEventListener('click',()=>{try{frame.contentWindow.history.back();rightFrame.contentWindow.history.back()}catch(e){alert('История недоступна для этого сайта')}});
+document.getElementById('webClose')?.addEventListener('click',()=>panel.style.display='none');
+document.getElementById('webBrowserOpen')?.addEventListener('click',openBrowser);
 draw();
 })();
 </script>
@@ -2845,6 +2849,7 @@ function render(t){
   if(document.hidden){lastFrame=t;requestAnimationFrame(render);return}
   lastRender=t;frameNo++;
   updateStatusBar(t);
+  document.body.dataset.arshonyMode=mode;
   if(outputMode!==mode){outputMode=mode;resize();}
   const w=innerWidth,h=innerHeight,half=w/2;
   const dt=Math.min(0.1,(t-(lastFrame||t))/1000);lastFrame=t;
@@ -3030,25 +3035,6 @@ async function rbConnectMcp(){
 function rbDisconnectMcp(){rbMcpSession=null;rbMcpEndpoint='';rbMcpToken='';if(rbEl('rbMcpToken'))rbEl('rbMcpToken').value='';if(rbEl('rbTools'))rbEl('rbTools').textContent='Список инструментов появится после подключения.';rbMcpStatus('MCP: локальные данные сессии сброшены. Для закрытия серверной сессии endpoint должен поддерживать DELETE.');}
 rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEventListener('click',rbConnectVnc);rbEl('rbVncDisconnect')?.addEventListener('click',rbDisconnectVnc);rbEl('rbMcpConnect')?.addEventListener('click',rbConnectMcp);rbEl('rbMcpDisconnect')?.addEventListener('click',rbDisconnectMcp);
 
-
-/* ---------- ARSHony embedded web browser ---------- */
-(()=>{
- const el=id=>document.getElementById(id);
- const panel=el('webBrowserPanel'),frame=el('webFrame'),address=el('webAddress');
- function navigate(){
-  let raw=address.value.trim();if(!raw)return;
-  if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw))raw='https://'+raw;
-  let u;try{u=new URL(raw)}catch(e){return}
-  if(!['http:','https:'].includes(u.protocol)){alert('Разрешены только HTTP и HTTPS');return}
-  address.value=u.href;frame.src=u.href;
- }
- el('webBrowserOpen')?.addEventListener('click',()=>{panel.style.display='flex';if(frame.src==='about:blank')navigate()});
- el('webClose')?.addEventListener('click',()=>panel.style.display='none');
- el('webGo')?.addEventListener('click',navigate);
- address?.addEventListener('keydown',e=>{if(e.key==='Enter')navigate()});
- el('webReload')?.addEventListener('click',()=>{try{frame.contentWindow.location.reload()}catch(e){frame.src=address.value}});
- el('webBack')?.addEventListener('click',()=>{try{frame.contentWindow.history.back()}catch(e){}});
-})();
 
 /* ---------- VRbridge provider dashboard (browser-safe shell) ---------- */
 (()=>{
