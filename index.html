@@ -497,7 +497,7 @@ function recenter(){
   }else{
     manYaw=0;manPitch=0;yawFix=0;
   }
-  head=[0,0,0];headT=[0,0,0];
+  head=[0,0,0];headT=[0,0,0];statusHudAnchor=null;
   updateCam();resetObjects();buildUI();
 }
 
@@ -2687,25 +2687,65 @@ async function refreshStatusWeather(){
  }catch(e){statusWeatherEl.textContent='🌤️ Погода недоступна';statusWeatherAt=Date.now()-12*60*1000}
  finally{statusWeatherBusy=false}
 }
+let statusHudAnchor=null;
 function drawSpatialStatusHud(w,h,e,t){
  const time=statusTimeEl?.textContent||'--:--';
  const battery=statusBatteryEl?.textContent||'🔋 …';
  const weather=statusWeatherEl?.textContent||'🌤️ погода…';
  const appText=(statusAppEl?.textContent||'ARSHony OS').replace(/^Приложение:\s*/,'');
- const panelW=Math.min(w-18,560),panelH=38;
- const stereoShift=e*F/1.65,x=(w-panelW)/2+stereoShift,y=7;
- ctx.save();ctx.globalAlpha=.97;ctx.shadowColor='#000a';ctx.shadowBlur=12;ctx.shadowOffsetY=4;
- const grad=ctx.createLinearGradient(x,y,x,y+panelH);grad.addColorStop(0,'rgba(24,42,68,.94)');grad.addColorStop(1,'rgba(7,15,29,.91)');
- ctx.fillStyle=grad;ctx.beginPath();ctx.roundRect(x,y,panelW,panelH,11);ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;
- ctx.strokeStyle='rgba(190,220,255,.42)';ctx.lineWidth=1;ctx.stroke();
- ctx.fillStyle='rgba(120,184,255,.95)';ctx.beginPath();ctx.roundRect(x+7,y+8,3,panelH-16,2);ctx.fill();
- ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle='#f4f8ff';ctx.font='bold 14px Arial';ctx.fillText(time,x+17,y+panelH/2+.5);
- const timeW=ctx.measureText(time).width,bx=x+17+timeW+13;
- ctx.fillStyle='#dceaff';ctx.font='bold 10px Arial';ctx.fillText(weather,bx,y+panelH/2+.5);
- const weatherW=ctx.measureText(weather).width;ctx.fillStyle='#e6f0ff';ctx.font='10px Arial';ctx.textAlign='right';
- const batteryW=ctx.measureText(battery).width,rightX=x+panelW-10-batteryW;ctx.fillText(battery,rightX,y+panelH/2+.5);
- const appMax=Math.max(0,panelW*.32);
- if(appMax>35&&rightX-(bx+weatherW)>appMax){ctx.fillStyle='#aebfda';ctx.font='9px Arial';let shown='· '+appText;while(shown.length>3&&ctx.measureText(shown).width>appMax)shown=shown.slice(0,-2)+'…';ctx.fillText(shown,rightX-batteryW-10,y+panelH/2+.5)}
+ // Создаём мировую точку один раз. Дальше панель не следует за поворотом головы.
+ if(!statusHudAnchor){
+  statusHudAnchor={
+   center:fromHead([0,.58,-2.35]),
+   right:mv(Rc,[1,0,0]),
+   up:mv(Rc,[0,1,0]),
+   width:1.48,
+   height:.235
+  };
+ }
+ const a=statusHudAnchor,hw=a.width/2,hh=a.height/2;
+ const point=(sx,sy)=>[
+  a.center[0]+a.right[0]*sx+a.up[0]*sy,
+  a.center[1]+a.right[1]*sx+a.up[1]*sy,
+  a.center[2]+a.right[2]*sx+a.up[2]*sy
+ ];
+ const project=p=>{
+  const c=toCam(p,e),d=-c[2];
+  if(d<.12)return null;
+  return [w/2+c[0]/d*F,h/2-c[1]/d*F];
+ };
+ const tl=project(point(-hw,hh)),tr=project(point(hw,hh));
+ const bl=project(point(-hw,-hh)),br=project(point(hw,-hh));
+ if(!tl||!tr||!bl||!br)return;
+ const pw=420,ph=72;
+ const ax=(tr[0]-tl[0])/pw,bx=(tr[1]-tl[1])/pw;
+ const cx=(bl[0]-tl[0])/ph,dx=(bl[1]-tl[1])/ph;
+ ctx.save();
+ ctx.transform(ax,bx,cx,dx,tl[0],tl[1]);
+ ctx.globalAlpha=.97;
+ ctx.shadowColor='#000b';ctx.shadowBlur=13;ctx.shadowOffsetY=5;
+ const grad=ctx.createLinearGradient(0,0,0,ph);
+ grad.addColorStop(0,'rgba(28,48,77,.96)');
+ grad.addColorStop(1,'rgba(6,14,28,.94)');
+ ctx.fillStyle=grad;ctx.beginPath();ctx.roundRect(0,0,pw,ph,15);ctx.fill();
+ ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ ctx.strokeStyle='rgba(190,220,255,.48)';ctx.lineWidth=1.2;ctx.stroke();
+ ctx.fillStyle='rgba(120,184,255,.98)';ctx.beginPath();ctx.roundRect(12,14,4,ph-28,2);ctx.fill();
+ ctx.textBaseline='middle';ctx.textAlign='left';
+ ctx.fillStyle='#f4f8ff';ctx.font='bold 25px Arial';ctx.fillText(time,29,ph/2+1);
+ const timeW=ctx.measureText(time).width,bxText=29+timeW+20;
+ ctx.fillStyle='#dceaff';ctx.font='bold 18px Arial';ctx.fillText(weather,bxText,ph/2+1);
+ const weatherW=ctx.measureText(weather).width;
+ ctx.fillStyle='#e6f0ff';ctx.font='18px Arial';ctx.textAlign='right';
+ const batteryW=ctx.measureText(battery).width,rightX=pw-18-batteryW;
+ ctx.fillText(battery,rightX,ph/2+1);
+ const appMax=Math.max(0,pw*.27);
+ if(appMax>35&&rightX-(bxText+weatherW)>appMax){
+  ctx.fillStyle='#aebfda';ctx.font='15px Arial';
+  let shown='· '+appText;
+  while(shown.length>3&&ctx.measureText(shown).width>appMax)shown=shown.slice(0,-2)+'…';
+  ctx.fillText(shown,rightX-batteryW-16,ph/2+1);
+ }
  ctx.restore();
 }
 function updateStatusBar(t){
