@@ -1942,7 +1942,7 @@ function updHand(hd,t,w,h,dt){
   const d=(a,b)=>Math.hypot((a.x-b.x)*vw,(a.y-b.y)*vh);
   const size=Math.max(1,d(lm[0],lm[9]));
   const ratio=d(lm[4],lm[8])/size;
-  const pt=vidToView((lm[4].x+lm[8].x)/2,(lm[4].y+lm[8].y)/2,w,h);
+  const pt=vidToView(lm[8].x,lm[8].y,w,h);
   hd.pts=lm.map(l=>vidToView(l.x,l.y,w,h));
   const Rn=handFrame(lm,vw,vh);
   if(!hd.ptr){hd.ptr=pt;hd.size=size;hd.Rh=Rn}
@@ -1958,6 +1958,17 @@ function updHand(hd,t,w,h,dt){
 
   // какой предмет под рукой
   const hb=hitButton(r);
+  const indexExtended=d(lm[8],lm[6])>Math.max(8,d(lm[6],lm[5])*1.22);
+  if(kb.open){
+    // VR-клавиатура: прямой указательный палец работает как воздушный стилус.
+    // Сгибание -> выпрямление считается отдельным касанием поверхности.
+    if(indexExtended&&!hd.indexPrev&&hb&&!tp)press(hb);
+    hd.indexPrev=indexExtended;
+    hd.pinch=false;
+    if(hd.held>=0)release(hd);
+    return;
+  }
+  hd.indexPrev=indexExtended;
   let best=-1,bt=1e9;
   OBJ.forEach((o,i)=>{
     if(o.uiWindow&&(!assistantWindowVisible||hb))return;
