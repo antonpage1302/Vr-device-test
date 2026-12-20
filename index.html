@@ -2544,7 +2544,7 @@ function render(t){
   const w=innerWidth,h=innerHeight,half=w/2;
   const dt=Math.min(0.1,(t-(lastFrame||t))/1000);lastFrame=t;
   checkPerf(t);updatePerfHud(t);
-  if(SAFE_MODE){ctx.fillStyle='#050914';ctx.fillRect(0,0,innerWidth,innerHeight);ctx.fillStyle='#a9c7ff';ctx.textAlign='center';ctx.font='bold 22px Arial';ctx.fillText('ARSHony Safe Mode',innerWidth/2,innerHeight/2-24);ctx.font='13px Arial';ctx.fillStyle='#c5d2e8';ctx.fillText('Core + CPU 2D renderer · video core disabled',innerWidth/2,innerHeight/2+8);ctx.fillText('FPS: '+(SYS&&SYS.fps?SYS.fps.toFixed(1):'measuring'),innerWidth/2,innerHeight/2+32);requestAnimationFrame(render);return}
+  if(SAFE_MODE){ctx.fillStyle='#050914';ctx.fillRect(0,0,innerWidth,innerHeight);ctx.fillStyle='#a9c7ff';ctx.textAlign='center';ctx.font='bold 22px Arial';ctx.fillText('ARSHony Safe Mode',innerWidth/2,innerHeight/2-24);ctx.font='13px Arial';ctx.fillStyle='#c5d2e8';ctx.fillText('Core + basic 2D renderer · camera and tracking disabled',innerWidth/2,innerHeight/2+8);ctx.fillText('FPS: '+(SYS&&SYS.fps?SYS.fps.toFixed(1):'measuring'),innerWidth/2,innerHeight/2+32);requestAnimationFrame(render);return}
 
   updateCam();
   trackMotion();
