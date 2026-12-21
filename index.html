@@ -1373,7 +1373,8 @@ function applyApp(id){
   assistantWindowVisible=true;
   if(id==='game'){game={st:'idle',score:0,t0:0,next:0,left:30};appTick=gameTick}
   if(id==='chess'){CHESS.reset();CHESS.anchor=null}
-  if(id==='browser'){setTimeout(()=>window.ARSHonyBrowser?.open(),80)}\n  if(id==='forcevr'){setTimeout(()=>window.ARSHonyForceVR?.open(),80)}
+  if(id==='browser'){setTimeout(()=>window.ARSHonyBrowser?.open(),80)}
+  if(id==='forcevr'){setTimeout(()=>window.ARSHonyForceVR?.open(),80)}
   if(id==='life'){lifeOpen();appTick=lifeTick}
   if(id==='blocks')blocks3DInit();
   if(id==='spectrance')spectrance3DInit();
