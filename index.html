@@ -3519,7 +3519,8 @@ rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEvent
  document.getElementById('fvRightClick').textContent='Щипок R · ПКМ';
  window.ARSHonyForceVR={open,close,load,handGesture};
 })();
-\n/* ---------- Старт ---------- */
+
+/* ---------- Старт ---------- */
 $('start').addEventListener('click',async()=>{
   $('start').disabled=true;
   try{const fp=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fp&&fp.catch)fp.catch(()=>{})}catch(e){}
