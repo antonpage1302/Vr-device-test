@@ -46,9 +46,12 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #forceVrPanel input{min-width:180px;flex:1;background:#07101e;color:#fff;border:1px solid #ffffff35;border-radius:10px;padding:10px}
 #forceVrPanel button{padding:9px 12px;border-radius:11px}
 #forceVrPanel .fv-stage{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:3px;perspective:1100px;overflow:hidden}
-#forceVrPanel .fv-eye{position:relative;overflow:hidden;background:#000;perspective:900px}
-#forceVrPanel .fv-ring{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
-#forceVrPanel iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;transform:scale(1.04);transform-origin:center}
+#forceVrPanel .fv-eye{position:relative;overflow:hidden;background:#000;perspective:1100px;transform-style:preserve-3d}
+#forceVrPanel .fv-dome{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+#forceVrPanel .fv-segment{position:absolute;top:0;bottom:0;left:0;width:16.6667%;overflow:hidden;transform-style:preserve-3d;backface-visibility:hidden}
+#forceVrPanel .fv-segment iframe{position:absolute;top:0;left:0;width:600%;height:100%;border:0;background:#fff;max-width:none;transform-origin:top left;pointer-events:auto}
+#forceVrPanel .fv-eye:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.35) 100%);border-radius:50% 50% 0 0}
+#forceVrPanel .fv-cross{z-index:4}
 #forceVrPanel .fv-cross{position:absolute;z-index:3;left:50%;top:0;bottom:0;width:2px;background:#000;pointer-events:none}
 #forceVrPanel .fv-hint{position:absolute;z-index:4;bottom:14px;left:50%;transform:translateX(-50%);max-width:92vw;padding:8px 12px;border:1px solid #ffffff30;border-radius:12px;background:#071326c9;color:#cbd8ee;font-size:11px;text-align:center}
 #forceVrPanel .fv-controls{position:absolute;z-index:5;right:12px;bottom:56px;display:flex;gap:8px}
@@ -66,12 +69,12 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
   <input id="fvUrl" type="url" placeholder="https://example.com" autocomplete="url">
   <button id="fvLoad">Открыть сайт</button>
   <button id="fvFull">Полный экран</button>
-  <button id="fvRing">Круг 1 / 2</button>
+  <span>VR Dome · 360°</span>
   <button id="fvExit">Закрыть</button>
  </div>
  <div class="fv-stage">
-  <div class="fv-eye"><div class="fv-ring" id="fvLeftRing"><iframe id="fvLeft" title="Левый глаз" allow="fullscreen; autoplay; gamepad; pointer-lock"></iframe></div></div>
-  <div class="fv-eye"><div class="fv-ring" id="fvRightRing"><iframe id="fvRight" title="Правый глаз" allow="fullscreen; autoplay; gamepad; pointer-lock"></iframe></div></div>
+  <div class="fv-eye" id="fvLeftEye"><div class="fv-dome" id="fvLeftDome"></div></div>
+  <div class="fv-eye" id="fvRightEye"><div class="fv-dome" id="fvRightDome"></div></div>
  </div>
  <div class="fv-cross"></div>
  <div class="fv-controls"><button id="fvLeftClick">Щипок L · ЛКМ</button><button id="fvRightClick">Щипок R · ПКМ</button></div>
@@ -2237,6 +2240,7 @@ function updHand(hd,t,w,h,dt){
     return;
   }
   hd.indexPrev=indexExtended;
+  window.ARSHonyForceVR?.handGesture(hd,ratio,lm,vw,vh);
   let best=-1,bt=1e9;
   OBJ.forEach((o,i)=>{
     if(o.uiWindow&&(!assistantWindowVisible||hb))return;
@@ -3439,81 +3443,80 @@ rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEvent
  if(out)out.textContent='VRbridge providers\\n'+providers.map(p=>p.name+' — не подключён\\n'+p.detail).join('\\n\\n');
 })();
 
-/* ---------- Принудительная VR в окне ---------- */
+/* ---------- VR Dome: 360-degree curved browser + hand controls ---------- */
 (()=>{
  const panel=document.getElementById('forceVrPanel');
- const left=document.getElementById('fvLeft'),right=document.getElementById('fvRight');
- const leftRing=document.getElementById('fvLeftRing'),rightRing=document.getElementById('fvRightRing');
  const urlInput=document.getElementById('fvUrl'),hint=document.getElementById('fvHint');
- let yaw=0,pitch=0,baseYaw=null,ringMode=1,opened=false;
+ const domes=[document.getElementById('fvLeftDome'),document.getElementById('fvRightDome')];
+ let frames=[],yaw=0,pitch=0,baseYaw=null,opened=false,lastHeadX=0,lastHeadY=0;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
- function normalizeUrl(v){
-  let u=String(v||'').trim();if(!u)return '';
-  if(!/^https?:\/\//i.test(u))u='https://'+u;
-  try{const p=new URL(u);return /^https?:$/.test(p.protocol)?p.href:''}catch(e){return ''}
+ function normalizeUrl(v){let u=String(v||'').trim();if(!u)return '';if(!/^https?:\/\//i.test(u))u='https://'+u;try{const p=new URL(u);return /^https?:$/.test(p.protocol)?p.href:''}catch(e){return ''}}
+ function buildDome(url){
+  frames=[];domes.forEach((d,eye)=>{
+   d.innerHTML='';
+   for(let i=0;i<6;i++){
+    const seg=document.createElement('div');seg.className='fv-segment';
+    const angle=(i-2.5)*30;
+    seg.style.transform='rotateY('+angle+'deg) translateZ(34vw)';
+    const frame=document.createElement('iframe');
+    frame.title=(eye===0?'Левый':'Правый')+' глаз, сектор '+(i+1);
+    frame.allow='fullscreen; autoplay; gamepad; pointer-lock';
+    frame.style.transform='translateX(-'+(i*16.6667)+'%)';
+    frame.src=url;
+    seg.appendChild(frame);d.appendChild(seg);frames.push(frame);
+   }
+  });
  }
- function load(){
-  const url=normalizeUrl(urlInput.value);
-  if(!url){hint.textContent='Введи корректный адрес сайта с http:// или https://.';return}
-  left.src=url;right.src=url;
-  hint.textContent='Сайт загружен в двух глазах. Если сайт запрещает iframe, открой его отдельно: это ограничение самого сайта.';
- }
- function open(){
-  if(!panel)return;
-  panel.classList.add('active');opened=true;
-  if(!urlInput.value)urlInput.value='https://example.com';
-  if(!left.src||left.src==='about:blank')load();
-  try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}
- }
- function close(){
-  panel.classList.remove('active');opened=false;
-  if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
-  if(window.ARSHonyActiveApp==='forcevr')setApp('home',true);
- }
- function send(type,extra={}){
-  const msg={source:'ARSHonyForceVR',type,...extra};
-  for(const frame of [left,right]){
-   try{frame.contentWindow.postMessage(msg,'*')}catch(e){}
-   try{
-    const d=frame.contentDocument;
-    if(d){
+ function load(){const url=normalizeUrl(urlInput.value);if(!url){hint.textContent='Введи корректный адрес сайта.';return}buildDome(url);hint.textContent='VR Dome загружает 12 сегментов. Сайты, запрещающие iframe, не смогут встроиться.'}
+ function open(){if(!panel)return;panel.classList.add('active');opened=true;baseYaw=null;if(!urlInput.value)urlInput.value='https://example.com';if(!frames.length)load();try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}}
+ function close(){if(!opened)return;for(const f of frames){try{f.contentWindow.postMessage({source:'ARSHonyVRDome',type:'releaseAll'},'*')}catch(e){}}panel.classList.remove('active');opened=false;if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});if(window.ARSHonyActiveApp==='forcevr')setApp('home',true)}
+ function dispatch(type,extra={}){
+  if(!opened)return;
+  const message={source:'ARSHonyVRDome',type,...extra};
+  for(const f of frames){
+   try{f.contentWindow.postMessage(message,'*')}catch(e){}
+   try{const d=f.contentDocument,el=d&&d.elementFromPoint(d.documentElement.clientWidth/2,d.documentElement.clientHeight/2);
+    if(el){
+     if(type==='mouseDown'||type==='mouseUp'||type==='mouseMove'||type==='click')el.dispatchEvent(new MouseEvent(type==='mouseDown'?'mousedown':type==='mouseUp'?'mouseup':type==='mouseMove'?'mousemove':'click',{bubbles:true,cancelable:true,view:f.contentWindow,button:extra.button||0,buttons:extra.buttons||0,clientX:d.documentElement.clientWidth/2+(extra.dx||0),clientY:d.documentElement.clientHeight/2+(extra.dy||0)}));
+     if(type==='wheel')el.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:extra.deltaY||0}));
      if(type==='key')d.dispatchEvent(new KeyboardEvent(extra.down?'keydown':'keyup',{key:extra.key,bubbles:true}));
-     if(type==='click')d.elementFromPoint(d.documentElement.clientWidth/2,d.documentElement.clientHeight/2)?.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:frame.contentWindow,button:extra.button||0}));
     }
    }catch(e){}
   }
  }
  function orientation(e){
   if(!opened)return;
-  const a=Number(e.alpha)||0,b=Number(e.beta)||0,g=Number(e.gamma)||0;
-  if(baseYaw===null)baseYaw=a;
-  yaw=clamp(((a-baseYaw+540)%360)-180,-100,100);
-  pitch=clamp((b-45)*.55,-45,45);
-  const shiftX=yaw*-.72,shiftY=pitch*-.28,rot=yaw*(ringMode===1?0.12:0.2);
-  for(const el of [leftRing,rightRing])el.style.transform='translate3d('+shiftX+'px,'+shiftY+'px,0) rotateY('+rot+'deg) rotateX('+(-pitch*.12)+'deg) scale(1.04)';
+  const a=Number(e.alpha)||0,b=Number(e.beta)||0;
+  if(baseYaw===null){baseYaw=a;lastHeadX=a;lastHeadY=b}
+  yaw=clamp(((a-baseYaw+540)%360)-180,-180,180);pitch=clamp((b-45)*.8,-75,75);
+  domes.forEach(d=>{d.style.transform='rotateY('+(-yaw)+'deg) rotateX('+pitch+'deg)'});
+  const dx=((a-lastHeadX+540)%360)-180,dy=b-lastHeadY;lastHeadX=a;lastHeadY=b;
+  if(window.__fvLeftDrag)dispatch('mouseMove',{button:0,buttons:1,dx:dx*8,dy:dy*8,source:'head'});
  }
- function ring(){ringMode=ringMode===1?2:1;hint.textContent=ringMode===1?'Круг 1: обычный обзор.':'Круг 2: усиленный обзор и параллакс.';orientation({alpha:baseYaw||0,beta:45,gamma:0})}
+ function handGesture(hd,ratio,lm,vw,vh){
+  if(!opened)return;
+  const d=(a,b)=>Math.hypot((lm[a].x-lm[b].x)*vw,(lm[a].y-lm[b].y)*vh);
+  const scale=Math.max(1,d(0,9)),twoFinger=d(8,12)/scale<.42;
+  const pinch=ratio<.3,was=!!hd.fvPinch,wasTwo=!!hd.fvTwo;
+  const pX=(1-(lm[8].x+lm[12].x)/2)*vw,pY=((lm[8].y+lm[12].y)/2)*vh;
+  if(pinch&&!was){window.__fvLeftDrag=true;dispatch('mouseDown',{button:0,buttons:1,hand:hd.id})}
+  if(pinch&&was){dispatch('mouseMove',{button:0,buttons:1,dx:(pX-(hd.fvX||pX))*.7,dy:(pY-(hd.fvY||pY))*.7,hand:hd.id})}
+  if(!pinch&&was){dispatch('mouseUp',{button:0,buttons:0,hand:hd.id});window.__fvLeftDrag=false}
+  if(twoFinger&&wasTwo){const delta=(pY-(hd.fvTwoY??pY));if(Math.abs(delta)>1)dispatch('wheel',{deltaY:delta*2,hand:hd.id})}
+  hd.fvPinch=pinch;hd.fvTwo=twoFinger;hd.fvX=pX;hd.fvY=pY;hd.fvTwoY=pY;
+ }
  document.getElementById('fvLoad').addEventListener('click',load);
  document.getElementById('fvFull').addEventListener('click',()=>{try{panel.requestFullscreen?.().catch(()=>{})}catch(e){}});
- document.getElementById('fvRing').addEventListener('click',ring);
  document.getElementById('fvExit').addEventListener('click',close);
- document.getElementById('fvLeftClick').addEventListener('click',()=>send('click',{button:0,hand:'left'}));
- document.getElementById('fvRightClick').addEventListener('click',()=>send('click',{button:2,hand:'right'}));
+ document.getElementById('fvLeftClick').addEventListener('click',()=>dispatch('click',{button:0,hand:'left'}));
+ document.getElementById('fvRightClick').addEventListener('click',()=>dispatch('click',{button:2,hand:'right'}));
  urlInput.addEventListener('keydown',e=>{if(e.key==='Enter')load()});
  window.addEventListener('deviceorientation',orientation,true);
- window.addEventListener('keydown',e=>{
-  if(!opened||document.activeElement===urlInput)return;
-  if(['w','a','s','d','W','A','S','D','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
-   send('key',{key:e.key.toLowerCase(),down:true});
-  }
- },true);
- window.addEventListener('keyup',e=>{
-  if(!opened||document.activeElement===urlInput)return;
-  if(['w','a','s','d','W','A','S','D','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))send('key',{key:e.key.toLowerCase(),down:false});
- },true);
- left.addEventListener('load',()=>{});
- right.addEventListener('load',()=>{});
- window.ARSHonyForceVR={open,close,load,get ring(){return ringMode}};
+ window.addEventListener('keydown',e=>{if(!opened||document.activeElement===urlInput)return;if(['w','a','s','d','W','A','S','D','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))dispatch('key',{key:e.key.toLowerCase(),down:true})},true);
+ window.addEventListener('keyup',e=>{if(!opened||document.activeElement===urlInput)return;if(['w','a','s','d','W','A','S','D','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))dispatch('key',{key:e.key.toLowerCase(),down:false})},true);
+ document.getElementById('fvLeftClick').textContent='Щипок L · ЛКМ';
+ document.getElementById('fvRightClick').textContent='Щипок R · ПКМ';
+ window.ARSHonyForceVR={open,close,load,handGesture};
 })();
 \n/* ---------- Старт ---------- */
 $('start').addEventListener('click',async()=>{
