@@ -638,18 +638,44 @@ function resize(){
 addEventListener('resize',resize);resize();
 
 async function startCamera(){
-  try{
-    const stream=await navigator.mediaDevices.getUserMedia({
-      audio:false,
-      video:{facingMode:{ideal:BOOT_FLAGS.includes('--usefrontcam')?'user':'environment'},width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:60,max:60}}
-    });
-    video.srcObject=stream;
-    await video.play();
-    cameraReady=true;
-  }catch(e){
-    toast('Нет доступа к камере — разрешите её в настройках браузера',6000);
-    console.log('Camera error',e);
+  const facingMode=BOOT_FLAGS.includes('--usefrontcam')?'user':'environment';
+  // Пробуем повышать качество поэтапно: базовое, HD, Full HD.
+  const profiles=[
+    {width:650,height:366,label:'650 px'},
+    {width:1280,height:720,label:'1280 px'},
+    {width:1920,height:1080,label:'1920 px'}
+  ];
+  let lastError=null;
+  for(const profile of profiles){
+    let stream=null;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({
+        audio:false,
+        video:{
+          facingMode:{ideal:facingMode},
+          width:{ideal:profile.width,max:profile.width},
+          height:{ideal:profile.height,max:profile.height},
+          frameRate:{ideal:60,max:60}
+        }
+      });
+      video.srcObject=stream;
+      await video.play();
+      cameraReady=true;
+      const track=stream.getVideoTracks()[0];
+      const settings=track&&track.getSettings?track.getSettings():{};
+      console.log('ARSHony camera profile',profile.label,settings.width+'x'+settings.height,settings.frameRate+' FPS');
+      toast('Камера: '+(settings.width||profile.width)+'×'+(settings.height||profile.height)+' · цель 60 FPS',3500);
+      return;
+    }catch(e){
+      lastError=e;
+      if(stream)stream.getTracks().forEach(track=>track.stop());
+      video.srcObject=null;
+      console.log('Camera profile unavailable:',profile.label,e);
+    }
   }
+  cameraReady=false;
+  toast('Не удалось запустить камеру. Проверьте разрешение доступа.',6000);
+  console.log('Camera error',lastError);
 }
 
 function drawCamera(x,w,h){
