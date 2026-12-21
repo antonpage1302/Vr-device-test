@@ -202,12 +202,27 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 </section>
 <button id="deskOpen" aria-label="Открыть ARSHony OS" style="position:fixed;z-index:121;top:12px;left:12px;padding:10px 14px">⌘ ARSHony OS</button>
 \n<button id="webBrowserOpen" style="position:fixed;z-index:20;top:58px;right:12px;padding:10px 14px;border-radius:16px;background:#17243ddd">🌐 Браузер</button>
-<style>#webBrowserPanel{inset:auto!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:min(88vw,1120px)!important;height:min(78vh,760px)!important;border:1px solid rgba(190,220,255,.62);border-radius:26px;overflow:hidden;box-shadow:0 28px 100px #000c,0 0 42px #7aaeff45;background:rgba(7,16,29,.96);backdrop-filter:blur(22px);max-width:94vw;max-height:88vh;transition:width .22s ease,height .22s ease,box-shadow .22s ease}#webBrowserPanel>header{cursor:grab;touch-action:none;user-select:none;border-bottom:1px solid #ffffff25;flex-shrink:0}#webBrowserPanel>header:active{cursor:grabbing}#webStereoView{display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-height:0;overflow:hidden;background:#080808}#webStereoView .web-eye{display:block;border:0;width:100%;height:100%;min-width:0;min-height:0;background:white}#webFrameRight{display:none}body[data-arshony-mode="vr"] #webBrowserPanel{width:94vw!important;height:86vh!important}body[data-arshony-mode="vr"] #webStereoView{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body[data-arshony-mode="vr"] #webFrameRight{display:block}#webVR{white-space:nowrap;background:linear-gradient(135deg,#385c9a,#20385f);border:1px solid #9fc5ff66}</style>
+<style>#webBrowserPanel{inset:auto!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:min(88vw,1120px)!important;height:min(78vh,760px)!important;border:1px solid rgba(190,220,255,.62);border-radius:26px;overflow:hidden;box-shadow:0 28px 100px #000c,0 0 42px #7aaeff45;background:rgba(7,16,29,.96);backdrop-filter:blur(22px);max-width:94vw;max-height:88vh;transition:width .22s ease,height .22s ease,box-shadow .22s ease}#webBrowserPanel>header{cursor:grab;touch-action:none;user-select:none;border-bottom:1px solid #ffffff25;flex-shrink:0}#webBrowserPanel>header:active{cursor:grabbing}#webStereoView{display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-height:0;overflow:hidden;background:#080808}#webStereoView .web-eye{display:block;border:0;width:100%;height:100%;min-width:0;min-height:0;background:white}#webFrameRight{display:none}body[data-arshony-mode="vr"] #webBrowserPanel{width:94vw!important;height:86vh!important}body[data-arshony-mode="vr"] #webStereoView{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body[data-arshony-mode="vr"] #webFrameRight{display:block}#webVR{white-space:nowrap;background:linear-gradient(135deg,#385c9a,#20385f);border:1px solid #9fc5ff66}
+#webBrowserPanel{position:fixed!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;inset:auto!important;width:min(76vw,980px)!important;height:min(68vh,680px)!important;max-width:94vw;max-height:86vh;transform:perspective(1100px) translate3d(calc(-50% + var(--web-x,0px)),calc(-50% + var(--web-y,0px)),var(--web-z,-190px)) rotateY(var(--web-yaw,0deg)) rotateX(var(--web-pitch,0deg));transform-style:preserve-3d;will-change:transform;box-shadow:0 35px 110px #000b,0 0 55px #75aaff35,inset 0 1px #ffffff35}
+#webBrowserPanel.spatial-vr{width:min(82vw,1120px)!important;height:min(72vh,760px)!important}
+#webBrowserPanel>header{min-height:48px;flex-wrap:wrap;cursor:grab;background:linear-gradient(180deg,#1b2b45,#101a2c);box-shadow:0 5px 18px #0005}
+#webBrowserPanel>header:active{cursor:grabbing}
+#webBrowserPanel .web-spatial-controls{display:flex;align-items:center;gap:5px;margin-left:auto}
+#webBrowserPanel .web-spatial-controls button{padding:7px 10px;font-size:11px}
+#webBrowserPanel .web-spatial-label{font-size:10px;color:#9db9e6;white-space:nowrap;padding:0 5px}
+#webBrowserPanel #webStereoHint{background:#0b1422d9}
+#webBrowserPanel #webStereoView{border-radius:0 0 24px 24px}
+#webBrowserPanel .web-eye{backface-visibility:hidden}
+#webBrowserPanel #webFrame{transform:translateX(-2px)}
+#webBrowserPanel #webFrameRight{transform:translateX(2px)}
+#webBrowserPanel #webVR{background:linear-gradient(135deg,#4775bd,#20385f)}
+@media(max-width:700px){#webBrowserPanel{width:92vw!important;height:72vh!important}#webBrowserPanel>header{gap:5px;padding:7px}#webBrowserPanel>header button{padding:7px 9px;font-size:11px}#webBrowserPanel .web-spatial-controls{width:100%;justify-content:flex-end}#webBrowserPanel .web-spatial-label{margin-right:auto}}
+</style>
 <section id="webBrowserPanel" style="display:none;position:fixed;z-index:130;inset:0;background:#07101d;color:#eef4ff;font:14px Arial;touch-action:auto;flex-direction:column">
  <header style="display:flex;gap:8px;align-items:center;padding:10px;background:#101e32">
   <button id="webBack" title="Назад">←</button><button id="webForward" title="Вперёд">→</button><button id="webHome" title="Домой">⌂</button><button id="webReload" title="Обновить">↻</button>
   <button id="webNewTab" title="Новая вкладка">＋</button><input id="webAddress" value="https://example.com" placeholder="https://example.com" inputmode="url" style="flex:1;min-width:0;padding:11px;border:1px solid #526987;border-radius:10px;background:#07101d;color:white">
-  <button id="webGo">Перейти</button><button id="webVR" title="Открыть текущую страницу в принудительном VR">⛶ Принудительный VR</button><button id="webClose">✕</button>
+  <button id="webGo">Перейти</button><button id="webVR" title="Перевести содержимое окна в режим купола">⛶ Принудительный VR</button><button id="webClose">✕</button><div class="web-spatial-controls"><span class="web-spatial-label">ПРОСТРАНСТВЕННОЕ ОКНО · 3D</span><button id="webNear" title="Приблизить окно">＋</button><button id="webFar" title="Отдалить окно">－</button><button id="webRecenter" title="Вернуть окно перед собой">◎</button></div>
  </header>
  <div id="webTabs" style="display:flex;gap:6px;overflow:auto;padding:7px 10px;background:#0b1525"></div><div id="webStereoHint" style="padding:6px 12px;color:#aebdd2;font-size:11px">AR: одно окно. VR: две синхронно открываемые копии страницы для левого и правого глаза. WebXR зависит от поддержки XR браузером-хостом.</div>
  <div id="webStereoView"><iframe id="webFrame" class="web-eye" title="ARSHony Browser · левый глаз" src="about:blank" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-downloads allow-same-origin allow-pointer-lock" allow="xr-spatial-tracking; camera; microphone; fullscreen; autoplay"></iframe><iframe id="webFrameRight" class="web-eye" title="ARSHony Browser · правый глаз" src="about:blank" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-downloads allow-same-origin allow-pointer-lock" allow="xr-spatial-tracking; camera; microphone; fullscreen; autoplay"></iframe></div>
@@ -448,24 +463,67 @@ function navigate(raw,replace=false){
 }
 function moveHistory(delta){const t=tab();if(!t)return;const nextIndex=t.index+delta;if(nextIndex<0||nextIndex>=t.history.length)return;t.index=nextIndex;loadBoth(currentUrl())}
 function closeTab(){if(tabs.length===1){tabs[0]={id:next++,history:['https://duckduckgo.com/'],index:0,title:'Новая вкладка'};activate(tabs[0].id);return}tabs=tabs.filter(t=>t.id!==active);activate(tabs[Math.max(0,tabs.length-1)].id)}
-function openBrowser(url){panel.style.display='flex';panel.style.flexDirection='column';if(url){address.value=url;loadBoth(url)}else if(frame.src==='about:blank')loadBoth(currentUrl())}
+let spatial={x:0,y:0,z:-190,yaw:0,pitch:0,alpha:null,beta:null,enabled:false};
+function applySpatial(){
+ panel.style.setProperty('--web-x',spatial.x+'px');
+ panel.style.setProperty('--web-y',spatial.y+'px');
+ panel.style.setProperty('--web-z',spatial.z+'px');
+ panel.style.setProperty('--web-yaw',spatial.yaw+'deg');
+ panel.style.setProperty('--web-pitch',spatial.pitch+'deg');
+}
+function recenter(){
+ spatial.x=0;spatial.y=0;spatial.yaw=0;spatial.pitch=0;
+ spatial.alpha=null;spatial.beta=null;
+ if(window.screen?.orientation?.angle!=null)spatial.screenAngle=window.screen.orientation.angle;
+ applySpatial();
+}
+function openBrowser(url){
+ panel.style.display='flex';panel.style.flexDirection='column';
+ panel.classList.toggle('spatial-vr',document.body.dataset.arshonyMode==='vr');
+ if(url){address.value=url;loadBoth(url)}else if(frame.src==='about:blank')loadBoth(currentUrl());
+ if(spatial.alpha===null)recenter();
+ applySpatial();
+}
+function updateSpatialOrientation(e){
+ if(panel.style.display==='none'||!e||e.alpha==null||e.beta==null)return;
+ if(spatial.alpha===null){spatial.alpha=e.alpha;spatial.beta=e.beta;return}
+ let dyaw=((e.alpha-spatial.alpha+540)%360)-180;
+ let dpitch=e.beta-spatial.beta;
+ const angle=(window.screen?.orientation?.angle||0)*Math.PI/180;
+ const screenX=dyaw*Math.cos(angle)-dpitch*Math.sin(angle);
+ const screenY=dyaw*Math.sin(angle)+dpitch*Math.cos(angle);
+ spatial.x=Math.max(-innerWidth*1.5,Math.min(innerWidth*1.5,-screenX*7.2));
+ spatial.y=Math.max(-innerHeight*1.5,Math.min(innerHeight*1.5,screenY*7.2));
+ spatial.yaw=Math.max(-78,Math.min(78,-dyaw*.72));
+ spatial.pitch=Math.max(-55,Math.min(55,dpitch*.62));
+ applySpatial();
+}
+window.addEventListener('deviceorientation',updateSpatialOrientation,true);
 const browserHeader=panel.querySelector('header');
 if(browserHeader){
  let drag=null;
  browserHeader.addEventListener('pointerdown',e=>{
   if(e.target.closest('button,input'))return;
-  const r=panel.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};
+  drag={x:e.clientX,y:e.clientY,ox:spatial.x,oy:spatial.y};
   browserHeader.setPointerCapture?.(e.pointerId);e.preventDefault();
  });
  browserHeader.addEventListener('pointermove',e=>{
   if(!drag)return;
-  const left=Math.max(0,Math.min(innerWidth-panel.offsetWidth,drag.left+e.clientX-drag.x));
-  const top=Math.max(0,Math.min(innerHeight-panel.offsetHeight,drag.top+e.clientY-drag.y));
-  panel.style.inset='auto';panel.style.left=left+'px';panel.style.top=top+'px';
+  spatial.x=drag.ox+e.clientX-drag.x;
+  spatial.y=drag.oy+e.clientY-drag.y;
+  applySpatial();
  });
  const stop=()=>{drag=null};
  browserHeader.addEventListener('pointerup',stop);browserHeader.addEventListener('pointercancel',stop);
+ panel.addEventListener('wheel',e=>{
+  if(panel.style.display==='none')return;
+  spatial.z=Math.max(-620,Math.min(-70,spatial.z+(e.deltaY<0?24:-24)));
+  applySpatial();
+ },{passive:true});
 }
+document.getElementById('webNear')?.addEventListener('click',()=>{spatial.z=Math.min(-70,spatial.z+35);applySpatial()});
+document.getElementById('webFar')?.addEventListener('click',()=>{spatial.z=Math.max(-620,spatial.z-35);applySpatial()});
+document.getElementById('webRecenter')?.addEventListener('click',recenter);
 document.getElementById('webNewTab')?.addEventListener('click',()=>{const t={id:next++,history:['https://duckduckgo.com/'],index:0,title:'Новая вкладка'};tabs.push(t);activate(t.id)});
 document.getElementById('webGo')?.addEventListener('click',()=>navigate());
 address.addEventListener('keydown',e=>{if(e.key==='Enter')navigate()});
@@ -474,7 +532,7 @@ document.getElementById('webForward')?.addEventListener('click',()=>moveHistory(
 document.getElementById('webHome')?.addEventListener('click',()=>navigate('https://duckduckgo.com/'));
 document.getElementById('webReload')?.addEventListener('click',()=>loadBoth(currentUrl()));
 document.getElementById('webClose')?.addEventListener('click',()=>{if(window.ARSHonyForceVR?.close)window.ARSHonyForceVR.close();panel.style.display='none';if(window.ARSHonyActiveApp==='browser')setApp('home',true)});
-document.getElementById('webBrowserOpen')?.addEventListener('click',()=>openBrowser());
+document.getElementById('webBrowserOpen')?.addEventListener('click',()=>openBrowser());window.addEventListener('arshony-mode-change',()=>panel.classList.toggle('spatial-vr',document.body.dataset.arshonyMode==='vr'));
 document.getElementById('webVR')?.addEventListener('click',()=>{const url=currentUrl();if(window.ARSHonyForceVR?.open)window.ARSHonyForceVR.open(url,panel);else alert('Модуль принудительного VR ещё не загрузился.')});
 window.ARSHonyBrowser={open:openBrowser,navigate,close:()=>{panel.style.display='none';if(window.app==='browser')setApp('home',true)},getTabs:()=>tabs.map(t=>({id:t.id,title:t.title,url:t.history[t.index]}))};
 draw();
