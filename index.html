@@ -38,10 +38,45 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 #rbStatus,#rbMcpStatus{font-size:12px;color:#b9c9df;white-space:pre-wrap;overflow-wrap:anywhere}#rbTools{max-height:130px;overflow:auto;padding:8px;border-radius:10px;background:#060d18;color:#b9c9df;font:12px monospace;white-space:pre-wrap}
 </style>
 
+
+<style>
+#forceVrPanel{position:fixed;inset:0;z-index:240;display:none;background:#02040a;color:#fff;font:14px Arial,sans-serif}
+#forceVrPanel.active{display:block}
+#forceVrPanel .fv-toolbar{position:absolute;z-index:5;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:center;width:min(96vw,900px);padding:9px 12px;border:1px solid #ffffff35;border-radius:18px;background:#071326d9;backdrop-filter:blur(18px)}
+#forceVrPanel input{min-width:180px;flex:1;background:#07101e;color:#fff;border:1px solid #ffffff35;border-radius:10px;padding:10px}
+#forceVrPanel button{padding:9px 12px;border-radius:11px}
+#forceVrPanel .fv-stage{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:3px;perspective:1100px;overflow:hidden}
+#forceVrPanel .fv-eye{position:relative;overflow:hidden;background:#000;perspective:900px}
+#forceVrPanel .fv-ring{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+#forceVrPanel iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;transform:scale(1.04);transform-origin:center}
+#forceVrPanel .fv-cross{position:absolute;z-index:3;left:50%;top:0;bottom:0;width:2px;background:#000;pointer-events:none}
+#forceVrPanel .fv-hint{position:absolute;z-index:4;bottom:14px;left:50%;transform:translateX(-50%);max-width:92vw;padding:8px 12px;border:1px solid #ffffff30;border-radius:12px;background:#071326c9;color:#cbd8ee;font-size:11px;text-align:center}
+#forceVrPanel .fv-controls{position:absolute;z-index:5;right:12px;bottom:56px;display:flex;gap:8px}
+#forceVrPanel .fv-controls button{background:#172a46e8}
+@media(max-width:600px){#forceVrPanel .fv-toolbar{top:5px;gap:5px;padding:7px}#forceVrPanel .fv-toolbar button{font-size:11px;padding:8px}#forceVrPanel input{min-width:110px;font-size:12px}}
+</style>
 </head>
 <body>
 
 
+
+<section id="forceVrPanel" aria-label="Принудительная VR в окне">
+ <div class="fv-toolbar">
+  <strong>◉ Принудительная VR</strong>
+  <input id="fvUrl" type="url" placeholder="https://example.com" autocomplete="url">
+  <button id="fvLoad">Открыть сайт</button>
+  <button id="fvFull">Полный экран</button>
+  <button id="fvRing">Круг 1 / 2</button>
+  <button id="fvExit">Закрыть</button>
+ </div>
+ <div class="fv-stage">
+  <div class="fv-eye"><div class="fv-ring" id="fvLeftRing"><iframe id="fvLeft" title="Левый глаз" allow="fullscreen; autoplay; gamepad; pointer-lock"></iframe></div></div>
+  <div class="fv-eye"><div class="fv-ring" id="fvRightRing"><iframe id="fvRight" title="Правый глаз" allow="fullscreen; autoplay; gamepad; pointer-lock"></iframe></div></div>
+ </div>
+ <div class="fv-cross"></div>
+ <div class="fv-controls"><button id="fvLeftClick">Щипок L · ЛКМ</button><button id="fvRightClick">Щипок R · ПКМ</button></div>
+ <div class="fv-hint" id="fvHint">Поверни голову, чтобы осматривать страницу. WASD передаются только сайтам, которые разрешают управление из внешней оболочки.</div>
+</section>
 <section id="runtimeBridge" aria-label="Runtime Bridge">
  <div class="rb-card">
   <div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><h2>Runtime Bridge</h2><div style="color:#8fa8ca;font-size:12px">VNC · MCP · DroidDeck · Android · external runtimes</div></div><button id="rbClose">Закрыть</button></div>
@@ -1073,7 +1108,7 @@ function buildUI(){
     UI.push(mk('sp_hint','3D spatial controls · hand tracking',M_NOTE,[180,200,230],2.3,.10,-.84,{hr:0,still:true,w:1.45,fs:.043}));
   }else if(app==='home'){
     if(menuVisible){
-      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','The Life Game','life',[90,220,120]],['chess','Шахматы · 3D','games',[220,190,120]],['browser','Браузер','browser',[100,180,245]],['therag','Gorwor','therag',[255,90,110]],['blocks','Rbase','blocks',[105,155,245]],['spectrance','Spectrance','spectrance',[145,105,255]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]]]
+      const list=[['letters','Буквы','letters',[35,125,255]],['world','AR мир','world',[45,195,115]],['game','Игра','game',[255,150,40]],['calc','Калькулятор','calc',[165,105,245]],['assistant','AI Assistant','assistant',[75,170,235]],['store','Магазин','store',[255,95,125]],['tasks','Диспетчер','tasks',[60,200,160]],['sysmon','Система','sysmon',[230,90,170]],['life','The Life Game','life',[90,220,120]],['chess','Шахматы · 3D','games',[220,190,120]],['browser','Браузер','browser',[100,180,245]],['therag','Gorwor','therag',[255,90,110]],['blocks','Rbase','blocks',[105,155,245]],['spectrance','Spectrance','spectrance',[145,105,255]],['multitask','Многозадачность','multitask',[80,190,220]],['settings','Настройки','settings',[140,150,175]],['emulatori','Emulatori','emulatori',[90,170,245]],['emulatovr','EmulatoVr','emulatovr',[125,105,255]],['forcevr','Принудительная VR','forcevr',[70,190,220]]]
         .concat(STORE.filter(x=>installed.has(x.id)).map(x=>[x.id,x.name,x.type,x.col]));
       const pageSize=4,pageCount=Math.max(1,Math.ceil(list.length/pageSize));
       appPage=clamp(appPage,0,pageCount-1);
@@ -1096,6 +1131,11 @@ function buildUI(){
     UI.push(mk('browser_title','ARSHONY BROWSER',M_KTEXT,[120,190,250],2.25,0,.48,{hr:0,still:true,w:1.35,fs:.072}));
     UI.push(mk('browser_open','Открыть браузер',M_CARD,[90,170,245],2.2,0,.08,{hr:.22,w:.9,fs:.06,act:()=>window.ARSHonyBrowser?.open()}));
     UI.push(mk('browser_home','В меню',M_CARD,[150,165,190],2.2,0,-.25,{hr:.22,w:.62,fs:.058,act:()=>setApp('home',true)}));
+  }else if(app==='forcevr'){
+    UI.push(mk('fv_title','ПРИНУДИТЕЛЬНАЯ VR В ОКНЕ',M_KTEXT,[70,190,220],2.25,0,.58,{hr:0,still:true,w:1.4,fs:.064}));
+    UI.push(mk('fv_desc','Любой сайт · стерео · обзор поворотом головы',M_NOTE,[160,190,215],2.2,0,.28,{hr:0,still:true,w:1.4,fs:.048}));
+    UI.push(mk('fv_open','Открыть VR-окно',M_CARD,[65,175,225],2.2,0,-.04,{hr:.2,w:.9,fs:.06,act:()=>window.ARSHonyForceVR?.open()}));
+    UI.push(mk('fv_home','В меню приложений',M_CARD,[140,155,185],2.2,0,-.36,{hr:.18,w:.75,fs:.055,act:()=>setApp('home',true)}));
   }else if(app==='settings'){
     UI.push(mk('set_title','Настройки AR OS',M_KTEXT,[140,165,220],2.2,0,.82,{hr:0,still:true,w:1.3,fs:.08}));
     UI.push(mk('set_eye',()=> 'Управление глазами: '+(ARSET.eyeDwell?'ВКЛ':'ВЫКЛ'),M_CARD,[100,145,220],2.2,0,.52,{hr:0,still:true,w:.9,fs:.06}));
@@ -1301,7 +1341,7 @@ function applyApp(id){
   assistantWindowVisible=true;
   if(id==='game'){game={st:'idle',score:0,t0:0,next:0,left:30};appTick=gameTick}
   if(id==='chess'){CHESS.reset();CHESS.anchor=null}
-  if(id==='browser'){setTimeout(()=>window.ARSHonyBrowser?.open(),80)}
+  if(id==='browser'){setTimeout(()=>window.ARSHonyBrowser?.open(),80)}\n  if(id==='forcevr'){setTimeout(()=>window.ARSHonyForceVR?.open(),80)}
   if(id==='life'){lifeOpen();appTick=lifeTick}
   if(id==='blocks')blocks3DInit();
   if(id==='spectrance')spectrance3DInit();
@@ -1344,7 +1384,7 @@ function setApp(id,animated=false){
   ,store:{type:'store',color:[255,95,125]}
   ,tasks:{type:'tasks',color:[60,200,160]}
   ,sysmon:{type:'sysmon',color:[230,90,170]}
-  ,life:{type:'life',color:[90,220,120]},chess:{type:'games',color:[220,190,120]},browser:{type:'browser',color:[100,180,245]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]},emulatovr:{type:'emulatovr',color:[125,105,255]},spectrance:{type:'spectrance',color:[145,105,255]}
+  ,life:{type:'life',color:[90,220,120]},chess:{type:'games',color:[220,190,120]},browser:{type:'browser',color:[100,180,245]},therag:{type:'therag',color:[255,90,110]},settings:{type:'settings',color:[140,150,175]},multitask:{type:'multitask',color:[80,190,220]},emulatori:{type:'emulatori',color:[90,170,245]},emulatovr:{type:'emulatovr',color:[125,105,255]},forcevr:{type:'forcevr',color:[70,190,220]},spectrance:{type:'spectrance',color:[145,105,255]}
   }[id]||(STORE.find(x=>x.id===id)?{type:id,color:STORE.find(x=>x.id===id).col}:{type:'home',color:[100,130,180]});
   appTransition={
     target:id,from:app,phase:'zoom',start:performance.now(),duration:360,
@@ -3398,7 +3438,84 @@ rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEvent
  const out=document.getElementById('rbTools');
  if(out)out.textContent='VRbridge providers\\n'+providers.map(p=>p.name+' — не подключён\\n'+p.detail).join('\\n\\n');
 })();
-/* ---------- Старт ---------- */
+
+/* ---------- Принудительная VR в окне ---------- */
+(()=>{
+ const panel=document.getElementById('forceVrPanel');
+ const left=document.getElementById('fvLeft'),right=document.getElementById('fvRight');
+ const leftRing=document.getElementById('fvLeftRing'),rightRing=document.getElementById('fvRightRing');
+ const urlInput=document.getElementById('fvUrl'),hint=document.getElementById('fvHint');
+ let yaw=0,pitch=0,baseYaw=null,ringMode=1,opened=false;
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ function normalizeUrl(v){
+  let u=String(v||'').trim();if(!u)return '';
+  if(!/^https?:\/\//i.test(u))u='https://'+u;
+  try{const p=new URL(u);return /^https?:$/.test(p.protocol)?p.href:''}catch(e){return ''}
+ }
+ function load(){
+  const url=normalizeUrl(urlInput.value);
+  if(!url){hint.textContent='Введи корректный адрес сайта с http:// или https://.';return}
+  left.src=url;right.src=url;
+  hint.textContent='Сайт загружен в двух глазах. Если сайт запрещает iframe, открой его отдельно: это ограничение самого сайта.';
+ }
+ function open(){
+  if(!panel)return;
+  panel.classList.add('active');opened=true;
+  if(!urlInput.value)urlInput.value='https://example.com';
+  if(!left.src||left.src==='about:blank')load();
+  try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}
+ }
+ function close(){
+  panel.classList.remove('active');opened=false;
+  if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+  if(window.ARSHonyActiveApp==='forcevr')setApp('home',true);
+ }
+ function send(type,extra={}){
+  const msg={source:'ARSHonyForceVR',type,...extra};
+  for(const frame of [left,right]){
+   try{frame.contentWindow.postMessage(msg,'*')}catch(e){}
+   try{
+    const d=frame.contentDocument;
+    if(d){
+     if(type==='key')d.dispatchEvent(new KeyboardEvent(extra.down?'keydown':'keyup',{key:extra.key,bubbles:true}));
+     if(type==='click')d.elementFromPoint(d.documentElement.clientWidth/2,d.documentElement.clientHeight/2)?.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:frame.contentWindow,button:extra.button||0}));
+    }
+   }catch(e){}
+  }
+ }
+ function orientation(e){
+  if(!opened)return;
+  const a=Number(e.alpha)||0,b=Number(e.beta)||0,g=Number(e.gamma)||0;
+  if(baseYaw===null)baseYaw=a;
+  yaw=clamp(((a-baseYaw+540)%360)-180,-100,100);
+  pitch=clamp((b-45)*.55,-45,45);
+  const shiftX=yaw*-.72,shiftY=pitch*-.28,rot=yaw*(ringMode===1?.12:.2);
+  for(const el of [leftRing,rightRing])el.style.transform='translate3d('+shiftX+'px,'+shiftY+'px,0) rotateY('+rot+'deg) rotateX('+(-pitch*.12)+'deg) scale(1.04)';
+ }
+ function ring(){ringMode=ringMode===1?2:1;hint.textContent=ringMode===1?'Круг 1: обычный обзор.':'Круг 2: усиленный обзор и параллакс.';orientation({alpha:baseYaw||0,beta:45,gamma:0})}
+ document.getElementById('fvLoad').addEventListener('click',load);
+ document.getElementById('fvFull').addEventListener('click',()=>{try{panel.requestFullscreen?.().catch(()=>{})}catch(e){}});
+ document.getElementById('fvRing').addEventListener('click',ring);
+ document.getElementById('fvExit').addEventListener('click',close);
+ document.getElementById('fvLeftClick').addEventListener('click',()=>send('click',{button:0,hand:'left'}));
+ document.getElementById('fvRightClick').addEventListener('click',()=>send('click',{button:2,hand:'right'}));
+ urlInput.addEventListener('keydown',e=>{if(e.key==='Enter')load()});
+ window.addEventListener('deviceorientation',orientation,true);
+ window.addEventListener('keydown',e=>{
+  if(!opened||document.activeElement===urlInput)return;
+  if(['w','a','s','d','W','A','S','D','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+   send('key',{key:e.key.toLowerCase(),down:true});
+  }
+ },true);
+ window.addEventListener('keyup',e=>{
+  if(!opened||document.activeElement===urlInput)return;
+  if(['w','a','s','d','W','A','S','D','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))send('key',{key:e.key.toLowerCase(),down:false});
+ },true);
+ left.addEventListener('load',()=>{});
+ right.addEventListener('load',()=>{});
+ window.ARSHonyForceVR={open,close,load,get ring(){return ringMode}};
+})();
+\n/* ---------- Старт ---------- */
 $('start').addEventListener('click',async()=>{
   $('start').disabled=true;
   try{const fp=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fp&&fp.catch)fp.catch(()=>{})}catch(e){}
