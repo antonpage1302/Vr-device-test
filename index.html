@@ -65,7 +65,7 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 
 <section id="forceVrPanel" aria-label="Принудительная VR в окне">
  <div class="fv-toolbar">
-  <strong>◉ Принудительная VR</strong>
+  <strong>◉ VR Dome · 360°</strong>
   <input id="fvUrl" type="url" placeholder="https://example.com" autocomplete="url">
   <button id="fvLoad">Открыть сайт</button>
   <button id="fvFull">Полный экран</button>
@@ -78,7 +78,7 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
  </div>
  <div class="fv-cross"></div>
  <div class="fv-controls"><button id="fvLeftClick">Щипок L · ЛКМ</button><button id="fvRightClick">Щипок R · ПКМ</button></div>
- <div class="fv-hint" id="fvHint">Поверни голову, чтобы осматривать страницу. WASD передаются только сайтам, которые разрешают управление из внешней оболочки.</div>
+ <div class="fv-hint" id="fvHint">Поверни голову, чтобы осматривать купол. Левая рука: удержание ЛКМ; правая: ПКМ; два сведённых пальца: прокрутка. WASD передаются сайтам с поддержкой внешнего управления.</div>
 </section>
 <section id="runtimeBridge" aria-label="Runtime Bridge">
  <div class="rb-card">
@@ -3499,9 +3499,10 @@ rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEvent
   const scale=Math.max(1,d(0,9)),twoFinger=d(8,12)/scale<.42;
   const pinch=ratio<.3,was=!!hd.fvPinch,wasTwo=!!hd.fvTwo;
   const pX=(1-(lm[8].x+lm[12].x)/2)*vw,pY=((lm[8].y+lm[12].y)/2)*vh;
-  if(pinch&&!was){window.__fvLeftDrag=true;dispatch('mouseDown',{button:0,buttons:1,hand:hd.id})}
-  if(pinch&&was){dispatch('mouseMove',{button:0,buttons:1,dx:(pX-(hd.fvX||pX))*.7,dy:(pY-(hd.fvY||pY))*.7,hand:hd.id})}
-  if(!pinch&&was){dispatch('mouseUp',{button:0,buttons:0,hand:hd.id});window.__fvLeftDrag=false}
+  const button=hd.id===0?0:2;
+  if(pinch&&!was){hd.fvButton=button;window.__fvLeftDrag=true;dispatch('mouseDown',{button,buttons:button===0?1:2,hand:hd.id})}
+  if(pinch&&was){dispatch('mouseMove',{button:hd.fvButton,buttons:hd.fvButton===0?1:2,dx:(pX-(hd.fvX||pX))*.7,dy:(pY-(hd.fvY||pY))*.7,hand:hd.id})}
+  if(!pinch&&was){dispatch('mouseUp',{button:hd.fvButton||0,buttons:0,hand:hd.id});window.__fvLeftDrag=false;hd.fvButton=null}
   if(twoFinger&&wasTwo){const delta=(pY-(hd.fvTwoY??pY));if(Math.abs(delta)>1)dispatch('wheel',{deltaY:delta*2,hand:hd.id})}
   hd.fvPinch=pinch;hd.fvTwo=twoFinger;hd.fvX=pX;hd.fvY=pY;hd.fvTwoY=pY;
  }
