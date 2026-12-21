@@ -585,6 +585,35 @@ const canvas=document.getElementById('screen');
 const ctx=canvas.getContext('2d',{alpha:false,desynchronized:false});
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Register the boot action before the rest of the large application initializes.
+// Function declarations below are hoisted; their state is read only after the page finishes loading.
+const startButton=$('start');
+if(startButton)startButton.addEventListener('click',async()=>{
+  if(startButton.dataset.starting==='1')return;
+  startButton.dataset.starting='1';
+  startButton.disabled=true;
+  const note=document.querySelector('#message .welcome-note');
+  try{
+    try{const fp=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fp&&fp.catch)fp.catch(()=>{})}catch(e){}
+    if(SAFE_MODE||BOOT_FLAGS.includes('--no-videocore')){
+      SAFE_MODE=true;
+      $('message').style.display='none';
+      requestAnimationFrame(render);
+      return;
+    }
+    await startSensors();
+    await startCamera();
+    if(cameraReady)await initHands();
+    $('message').style.display='none';
+    requestAnimationFrame(render);
+  }catch(e){
+    console.error('ARSHony start failed:',e);
+    if(note)note.textContent='Ошибка запуска: '+(e&&e.message?e.message:String(e))+'. Проверь разрешения камеры и перезагрузи страницу.';
+  }finally{
+    startButton.disabled=false;
+    delete startButton.dataset.starting;
+  }
+});
 const DEG=Math.PI/180;
 const SYSTEM_BOOT_AT=performance.now();
 const SYSTEM_UPDATE_LOG=[{date:'16.12.2026',title:'Security Update 1.1',details:'Проверка сетевых данных и защита P2P-обмена'}];
@@ -3521,16 +3550,7 @@ rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEvent
 })();
 
 /* ---------- Старт ---------- */
-$('start').addEventListener('click',async()=>{
-  $('start').disabled=true;
-  try{const fp=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fp&&fp.catch)fp.catch(()=>{})}catch(e){}
-  if(SAFE_MODE||BOOT_FLAGS.includes('--no-videocore')){SAFE_MODE=true;$('message').style.display='none';requestAnimationFrame(render);return}
-  await startSensors();   // сначала датчики: iOS требует жест пользователя
-  await startCamera();
-  if(cameraReady)initHands();
-  $('message').style.display='none';
-  requestAnimationFrame(render);
-});
+// Handler is registered near the beginning of the main script.
 </script>
 <script src="./os-platform-v3.js"></script>
 <script src="./sdk/arshony-sdk-studio.js"></script>
