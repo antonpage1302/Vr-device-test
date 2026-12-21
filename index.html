@@ -189,8 +189,10 @@ button{border:1px solid #ffffff55;background:linear-gradient(145deg,#ffffff35,#a
 </style>
 <section id="arDesk">
  <div class="bar"><b>ARSHony System</b><span class="muted">Virtual Runtime · v1.0</span><span style="flex:1"></span><button id="deskClose">Закрыть</button></div>
- <div class="layout"><nav>
-  <button data-page="home"><span class="nav-icon" aria-hidden="true">🏠</span><span>Обзор</span></button><button data-page="apps"><span class="nav-icon" aria-hidden="true">🧩</span><span>Приложения</span></button><button data-page="online"><span class="nav-icon" aria-hidden="true">🌐</span><span>ARSHony Online</span></button><button data-page="settings"><span class="nav-icon" aria-hidden="true">⚙️</span><span>Настройки</span></button><button data-page="wifi"><span class="nav-icon" aria-hidden="true">📶</span><span>Wi-Fi</span></button><button data-page="tasks"><span class="nav-icon" aria-hidden="true">📊</span><span>Диспетчер задач</span></button><button data-page="files"><span class="nav-icon" aria-hidden="true">📁</span><span>Файловая система</span></button><button data-page="editor"><span class="nav-icon" aria-hidden="true">⌨️</span><span>HTML/CSS/JS Editor</span></button><button data-page="users"><span class="nav-icon" aria-hidden="true">👤</span><span>Пользователи</span></button><button data-page="bridge"><span class="nav-icon" aria-hidden="true">🔗</span><span>VRbridge</span></button><button data-page="boot"><span class="nav-icon" aria-hidden="true">⏻</span><span>Загрузчик</span></button><button data-page="games"><span class="nav-icon" aria-hidden="true">♟️</span><span>Игры и миры</span></button><button data-page="computer"><span class="nav-icon" aria-hidden="true">🖥️</span><span>Компьютер</span></button><button data-page="studio"><span class="nav-icon" aria-hidden="true">🛠️</span><span>App Studio</span></button>
+ <div class="layout"><nav aria-label="Основные приложения">
+  <button data-page="apps"><span class="nav-icon" aria-hidden="true">🧩</span><span>Приложения</span></button>
+  <button data-page="settings"><span class="nav-icon" aria-hidden="true">⚙️</span><span>Настройки</span></button>
+  <button data-page="browser"><span class="nav-icon" aria-hidden="true">🌐</span><span>Браузер</span></button>
  </nav><main id="deskMain"></main></div>
 </section>
 <button id="deskOpen" aria-label="Открыть ARSHony OS" style="position:fixed;z-index:121;top:12px;left:12px;padding:10px 14px">⌘ ARSHony OS</button>
@@ -237,7 +239,7 @@ function page(name){if(window.__spStop){window.__spStop();}root.dataset.page=nam
 home:`<h2>ARSHony OS Runtime</h2><p class="muted">Изолированная виртуальная среда поверх Android/Chromium. Не является отдельным Android boot image.</p><div class="tile"><b>Система готова</b><p class="muted">Файлы сохраняются локально в браузерном хранилище этого origin.</p></div><div class="tile">Каталоги: /etc · /bin · /system · /apps · /home · /var · /root</div><div class="tile">Активный пользователь: ${esc(currentUser||'не выполнен вход')}</div>`,
 files:`<h2>Файловая система</h2><p class="muted">Виртуальные файлы ARSHony. Доступа к Android /data, /system или реальному /etc нет.</p><label>Каталог</label><input id="fsDir" value="/"><div id="fsList"></div><button id="fsNew">Новый файл</button><button id="fsRefresh">Обновить</button>`,
 editor:`<h2>Редактор приложений и системных файлов</h2><p class="muted">Редактирование виртуальных файлов с предпросмотром HTML. Системные изменения применяются в этой среде, не в Android.</p><label>Путь файла</label><input id="editPath" value="${esc(current)}"><textarea id="editCode" spellcheck="false"></textarea><button id="editSave">Сохранить</button><button id="editPreview">Предпросмотр / Hot Reload</button><div id="editStatus" class="muted"></div><iframe id="editFrame" sandbox="allow-scripts"></iframe>`,
-browser:`<h2>ARSHony Browser</h2><p class="muted">Встроенный браузер ARSHony OS. WebXR зависит от поддержки браузера, устройства и разрешений; сайты могут блокировать работу во встроенном окне.</p><div class="tile"><b>Веб-приложения и WebXR</b><p class="muted">Открывай сайты в отдельном окне. Для WebXR может потребоваться полноэкранный режим и разрешения камеры/движения.</p><button id="deskBrowserLaunch">Открыть браузер</button></div>`,online:`<h2>ARSHony Online</h2><p class="muted">Сетевые комнаты ARSHony OS и совместимых приложений.</p><div class="tile"><b>Общие комнаты</b><p class="muted">Создание комнаты и подключение по коду через настроенный Relay-сервер.</p><button id="deskOnlineLaunch">Открыть ARSHony Online</button><p class="muted">Relay-сервер должен быть доступен; оболочка не создаёт сервер автоматически.</p></div>`,settings:`<h2>Настройки ARSHony OS</h2><div class="tile"><b>Интерфейс</b><p class="muted">Основные настройки оболочки и приложений находятся здесь.</p><button id="settingsWifiOpen">Настройки Wi‑Fi</button></div><div class="tile"><b>Звук и стерео</b><p class="muted">Системные щелчки, запуск приложений и навигация. Панорамирование эффектов распределяется между левым и правым каналом.</p><button id="audioToggle">Загрузка…</button><p id="audioStatus" class="muted"></p><label for="audioRoomPreset">Акустика зала</label><select id="audioRoomPreset"><option value="concert">Concert Hall · большой зал</option><option value="theatre">Theatre · театр</option><option value="studio">Studio · сухой звук</option></select><label for="audioRoomMix">Глубина реверберации</label><input id="audioRoomMix" type="range" min="0" max="0.75" step="0.01" value="0.34"><p id="audioRoomStatus" class="muted">Объёмный звук HRTF для системных эффектов.</p></div><div class="tile"><b>Экранная статистика</b><p class="muted">Показывает текущий FPS, режим AR/VR и фактическое разрешение canvas.</p><button id="perfHudToggle">Загрузка…</button><p id="perfHudStatus" class="muted"></p></div><div class="tile"><b>Системные ограничения</b><p class="muted">Веб-версия не может менять системные параметры Android без отдельного нативного приложения и разрешений.</p></div>`,wifi:`<h2>Wi‑Fi</h2><div class="tile"><b>Состояние: не работает — макет</b><p class="muted">Это только интерфейс. Список сетей, включение/выключение Wi‑Fi и подключение к точкам доступа пока не реализованы. Для этого нужен нативный Android-компонент с системными разрешениями.</p><button disabled style="opacity:.5;cursor:not-allowed">Wi‑Fi · не работает</button><button disabled style="opacity:.5;cursor:not-allowed">Поиск сетей · не работает</button></div>`,apps:`<h2>Приложения ARSHony</h2><p class="muted">Запуск встроенных приложений системы.</p><div class="tile"><b>🌐 ARSHony Browser · Meta Quest 2 WebXR</b><p class="muted">Браузерное приложение с профилем совместимости Quest 2. WebXR зависит от поддержки XR реальным браузером и устройством; веб-страница не создаёт настоящий Quest runtime.</p><button id="deskBrowserLaunch">Открыть ARSHony Browser</button></div><div class="tile"><b>Welcome</b><p class="muted">/apps/welcome · HTML/CSS/JS</p><button id="appEdit">Открыть в редакторе</button><button id="appLaunch">Запустить предпросмотр</button></div><div class="tile"><b>Добавление приложения</b><p class="muted">Создай каталог /apps/имя и добавь index.html.</p></div>`,
+browser:`<h2>ARSHony Browser</h2><p class="muted">Встроенный браузер ARSHony OS. WebXR зависит от поддержки браузера, устройства и разрешений; сайты могут блокировать работу во встроенном окне.</p><div class="tile"><b>Веб-приложения и WebXR</b><p class="muted">Открывай сайты в отдельном окне. Для WebXR может потребоваться полноэкранный режим и разрешения камеры/движения.</p><button id="deskBrowserLaunch">Открыть браузер</button></div>`,online:`<h2>ARSHony Online</h2><p class="muted">Сетевые комнаты ARSHony OS и совместимых приложений.</p><div class="tile"><b>Общие комнаты</b><p class="muted">Создание комнаты и подключение по коду через настроенный Relay-сервер.</p><button id="deskOnlineLaunch">Открыть ARSHony Online</button><p class="muted">Relay-сервер должен быть доступен; оболочка не создаёт сервер автоматически.</p></div>`,settings:`<h2>Настройки ARSHony OS</h2><div class="tile"><b>Пространственные перчатки</b><p class="muted">Цветная полупрозрачная оболочка повторяет форму всей кисти. Настоящая рука остаётся видимой.</p><button id="settingsGloveToggle">Загрузка…</button><p id="settingsGloveStatus" class="muted"></p></div><div class="tile"><b>Звук и стерео</b><p class="muted">Системные щелчки, запуск приложений и навигация. Панорамирование эффектов распределяется между левым и правым каналом.</p><button id="audioToggle">Загрузка…</button><p id="audioStatus" class="muted"></p><label for="audioRoomPreset">Акустика зала</label><select id="audioRoomPreset"><option value="concert">Concert Hall · большой зал</option><option value="theatre">Theatre · театр</option><option value="studio">Studio · сухой звук</option></select><label for="audioRoomMix">Глубина реверберации</label><input id="audioRoomMix" type="range" min="0" max="0.75" step="0.01" value="0.34"><p id="audioRoomStatus" class="muted">Объёмный звук HRTF для системных эффектов.</p></div><div class="tile"><b>Экранная статистика</b><p class="muted">Показывает текущий FPS, режим AR/VR и фактическое разрешение canvas.</p><button id="perfHudToggle">Загрузка…</button><p id="perfHudStatus" class="muted"></p></div><div class="tile"><b>Системные ограничения</b><p class="muted">Веб-версия не может менять системные параметры Android без отдельного нативного приложения и разрешений.</p></div>`,wifi:`<h2>Wi‑Fi</h2><div class="tile"><b>Состояние: не работает — макет</b><p class="muted">Это только интерфейс. Список сетей, включение/выключение Wi‑Fi и подключение к точкам доступа пока не реализованы. Для этого нужен нативный Android-компонент с системными разрешениями.</p><button disabled style="opacity:.5;cursor:not-allowed">Wi‑Fi · не работает</button><button disabled style="opacity:.5;cursor:not-allowed">Поиск сетей · не работает</button></div>`,apps:`<h2>Приложения ARSHony</h2><p class="muted">Запуск встроенных приложений системы.</p><div class="tile"><b>🌐 ARSHony Browser · Meta Quest 2 WebXR</b><p class="muted">Браузерное приложение с профилем совместимости Quest 2. WebXR зависит от поддержки XR реальным браузером и устройством; веб-страница не создаёт настоящий Quest runtime.</p><button id="deskBrowserLaunch">Открыть ARSHony Browser</button></div><div class="tile"><b>Welcome</b><p class="muted">/apps/welcome · HTML/CSS/JS</p><button id="appEdit">Открыть в редакторе</button><button id="appLaunch">Запустить предпросмотр</button></div><div class="tile"><b>Добавление приложения</b><p class="muted">Создай каталог /apps/имя и добавь index.html.</p></div>`,
 tasks:`<h2>Диспетчер задач и монитор системы</h2><p class="muted">Плоская панель мониторинга ARSHony. Показатели относятся к этой вкладке браузера; Android-процессы и температура устройства браузеру недоступны.</p><div class="tile"><b id="tmSummary">Сбор показателей…</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px"><div class="tile"><b>FPS</b><div id="tmFps">—</div></div><div class="tile"><b>Время кадра</b><div id="tmFrame">—</div></div><div class="tile"><b>CPU вкладки</b><div id="tmCpu">—</div></div><div class="tile"><b>Качество рендера</b><div id="tmQuality">—</div></div></div><div class="tile"><b>Нагрузка рендера</b><div style="height:12px;background:#26354b;border-radius:8px;overflow:hidden;margin-top:8px"><div id="tmRenderBar" style="height:100%;width:0%;background:#55c9a5"></div></div><p class="muted" id="tmRenderText">—</p><b>Загрузка UI</b><div style="height:12px;background:#26354b;border-radius:8px;overflow:hidden;margin-top:8px"><div id="tmUiBar" style="height:100%;width:0%;background:#83a7ff"></div></div><p class="muted" id="tmUiText">—</p></div><div class="tile"><b>Службы</b><p id="tmCamera">Камера: —</p><p id="tmHands">Отслеживание рук: —</p><p id="tmSteps">Шаги: —</p><p id="tmGloves">Перчатки: —</p></div><div class="tile"><b>Управление</b><p><button id="tmRefresh">Обновить показатели</button> <button id="tmGloves">Отключить перчатки</button></p><p class="muted">Отключение перчаток скрывает визуальную модель перчаток, но не выключает распознавание рук и жесты.</p></div>`,
 users:`<h2>Пользователи ARSHony</h2><p class="muted">Учётные записи только виртуальной среды. Пароли никогда не отображаются; ROOT может сбросить их после аутентификации.</p><div id="authArea"></div>`,
 bridge:`<h2>VRbridge</h2><p class="muted">Общий API-план для провайдеров. В этой веб-версии реальное выполнение команд недоступно.</p><div class="tile">ADB USB · требуется нативный ADB host и подтверждение отладки</div><div class="tile">ADB Wi-Fi · требуется штатное сопряжение Wireless debugging</div><div class="tile">Shizuku · используется только выданный Shizuku API доступ</div><div class="tile">ROOT · требуется установленная нативная служба с явным подтверждением</div><p>Ни одна кнопка веб-страницы не может сама получить системный ROOT.</p>`,
@@ -251,7 +253,8 @@ main.innerHTML=pages[name]||pages.home;
 if(name==='browser')$('deskBrowserLaunch').onclick=()=>$('webBrowserOpen').click();
  if(name==='online')$('deskOnlineLaunch').onclick=()=>{$('onlinePanel').style.display='flex'};
  if(name==='settings'){
-  $('settingsWifiOpen').onclick=()=>page('wifi');
+  const updateGloveSetting=()=>{$('settingsGloveToggle').textContent=gloveOn?'Выключить перчатки':'Включить перчатки';$('settingsGloveStatus').textContent=gloveOn?'Включены · цветные и полупрозрачные':'Выключены · видна обычная рука'};
+  $('settingsGloveToggle').onclick=()=>{gloveOn=!gloveOn;updateGloveSetting()};updateGloveSetting();
   const updateAudioButton=()=>{$('audioToggle').textContent=window.ARSHonyAudio?.isEnabled()?'Выключить звуковые эффекты':'Включить звуковые эффекты';$('audioStatus').textContent=window.ARSHonyAudio?.isEnabled()?'Стереоэффекты включены. Первый звук запускается после касания экрана.':'Звуковые эффекты отключены.'};
   $('audioToggle').onclick=()=>{window.ARSHonyAudio?.setEnabled(!window.ARSHonyAudio.isEnabled());window.ARSHonyAudio?.unlock();updateAudioButton()};
   updateAudioButton();
@@ -409,7 +412,7 @@ function renderUsers(){const area=$('authArea');if(!accounts.root){area.innerHTM
 area.innerHTML='<input id="rootPass" type="password" placeholder="Пароль администратора"><button id="rootLogin">Войти как ROOT</button><div id="rootTools"></div>';
 $('rootLogin').onclick=async()=>{const p=$('rootPass').value,a=accounts.root;if(!a||await digest(p,a.salt)!==a.hash)return alert('Неверный пароль');currentUser='root';$('rootTools').innerHTML='<p>Вход ROOT подтверждён для виртуальной ARSHony FS.</p><button id="resetUser">Сбросить пароль пользователя</button><button id="logoutRoot">Выйти</button><pre>/etc/passwd\\n'+esc(fs['/etc/passwd'])+'\\n/etc/shadow\\n[ХЕШИ СКРЫТЫ]</pre>';$('resetUser').onclick=()=>{const p=prompt('Новый пароль пользователя (не менее 10 символов)');if(!p||p.length<10)return alert('Пароль слишком короткий');alert('Для полной реализации добавление обычных аккаунтов нужно подключить к account service. Старый пароль не раскрывается.')};$('logoutRoot').onclick=()=>{currentUser=null;renderUsers()}}
 }
-$('deskOpen').onclick=()=>{root.style.display='block';page('home')};$('welcomeDeskOpen')?.addEventListener('click',()=>{root.style.display='block';page('home')});$('deskClose').onclick=()=>root.style.display='none';root.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
+$('deskOpen').onclick=()=>{root.style.display='block';page('apps')};$('welcomeDeskOpen')?.addEventListener('click',()=>{root.style.display='block';page('home')});$('deskClose').onclick=()=>root.style.display='none';root.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{if(b.dataset.page==='browser'){document.getElementById('webBrowserOpen')?.click();return;}page(b.dataset.page)});
 window.ARSHonyVirtualOS={version:'1.0',filesystem:fs,read:p=>fs[path(p)]??null,list,write:(p,v)=>{p=path(p);if(typeof v!=='string')throw Error('Text only');fs[p]=v;persist()},getMode:()=>currentUser};
 })();
 </script>
@@ -2340,70 +2343,60 @@ function drawHand(w,h){
 
 
 function drawGlove(P,hd){
-  // Лёгкая стеклянная оболочка поверх реальных landmarks MediaPipe.
-  // Геометрия привязана к суставам, поэтому перчатка повторяет сгибание пальцев.
+  // Полноразмерная полупрозрачная цветная VR-перчатка поверх реальной руки.
+  // Все панели следуют landmark-суставам MediaPipe, не скрывая кожу.
   const wrist=P[0],middle=P[9],span=Math.hypot(wrist[0]-middle[0],wrist[1]-middle[1]);
   if(!Number.isFinite(span)||span<8)return;
   const active=hd.pinch||hd.hover>=0||hd.btn||hd.held>=0;
-  const cyan=active?'rgba(132,226,255,.58)':'rgba(151,221,255,.38)';
-  const edge=active?'rgba(226,250,255,.88)':'rgba(222,246,255,.66)';
-  const shade='rgba(63,158,211,.22)';
-  const palmWidth=span*.205;
   const fingers=[[17,18,19,20],[13,14,15,16],[9,10,11,12],[5,6,7,8],[1,2,3,4]];
-  ctx.save();
-  ctx.lineCap='round';
-  ctx.lineJoin='round';
+  const colors=[
+    ['rgba(255,76,190,.24)','rgba(255,166,225,.62)'],
+    ['rgba(159,91,255,.25)','rgba(213,180,255,.68)'],
+    ['rgba(40,190,255,.25)','rgba(177,239,255,.72)'],
+    ['rgba(58,126,255,.25)','rgba(177,207,255,.72)'],
+    ['rgba(255,166,72,.23)','rgba(255,224,170,.68)']
+  ];
+  const palmW=span*.52;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
 
-  // Тонкая полупрозрачная ладонь, обводка не закрывает изображение руки.
-  ctx.beginPath();
-  [0,1,5,9,13,17].forEach((idx,k)=>k?ctx.lineTo(P[idx][0],P[idx][1]):ctx.moveTo(P[idx][0],P[idx][1]));
-  ctx.closePath();
-  ctx.fillStyle='rgba(116,205,247,.13)';
-  ctx.fill();
-  ctx.strokeStyle='rgba(218,245,255,.55)';
-  ctx.lineWidth=Math.max(1.2,span*.018);
-  ctx.stroke();
-
-  // Мягкие стеклянные панели пальцев, отдельная ширина для большого пальца.
-  for(const chain of fingers){
-    const thumb=chain[0]===1;
-    const width=palmWidth*(thumb?.78:.68);
-    ctx.beginPath();
-    chain.forEach((idx,k)=>k?ctx.lineTo(P[idx][0],P[idx][1]):ctx.moveTo(P[idx][0],P[idx][1]));
-    ctx.strokeStyle=shade;
-    ctx.lineWidth=width+3;
-    ctx.stroke();
-    ctx.strokeStyle=cyan;
-    ctx.lineWidth=width;
-    ctx.stroke();
-    ctx.strokeStyle=edge;
-    ctx.lineWidth=Math.max(1,width*.16);
-    ctx.stroke();
-  }
-
-  // Суставы: небольшие прозрачные стеклянные кольца вместо ярких точек.
-  for(const idx of [5,6,9,10,13,14,17,18,2,3]){
-    const radius=Math.max(2,span*.027);
-    ctx.beginPath();
-    ctx.arc(P[idx][0],P[idx][1],radius,0,Math.PI*2);
-    ctx.fillStyle='rgba(174,229,255,.12)';
-    ctx.fill();
-    ctx.strokeStyle='rgba(235,250,255,.48)';
-    ctx.lineWidth=1;
-    ctx.stroke();
-  }
-
-  // Манжета у запястья, выровненная по ширине ладони.
+  // Контур ладони с расширенными боковыми панелями.
   const dx=middle[0]-wrist[0],dy=middle[1]-wrist[1],len=Math.hypot(dx,dy)||1;
   const nx=-dy/len,ny=dx/len;
-  const cx=wrist[0]+dx/len*span*.13,cy=wrist[1]+dy/len*span*.13;
-  const half=span*.34;
   ctx.beginPath();
-  ctx.moveTo(cx+nx*half,cy+ny*half);
-  ctx.lineTo(cx-nx*half,cy-ny*half);
-  ctx.strokeStyle='rgba(190,237,255,.48)';
-  ctx.lineWidth=Math.max(2,span*.045);
-  ctx.stroke();
+  ctx.moveTo(P[0][0]+nx*palmW*.48,P[0][1]+ny*palmW*.48);
+  [17,18,19,20,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1].forEach(idx=>ctx.lineTo(P[idx][0],P[idx][1]));
+  ctx.lineTo(P[0][0]-nx*palmW*.48,P[0][1]-ny*palmW*.48);
+  ctx.closePath();
+  const palmGrad=ctx.createLinearGradient(wrist[0],wrist[1],middle[0],middle[1]);
+  palmGrad.addColorStop(0,'rgba(255,72,190,.17)');
+  palmGrad.addColorStop(.48,'rgba(83,174,255,.19)');
+  palmGrad.addColorStop(1,'rgba(159,111,255,.17)');
+  ctx.fillStyle=palmGrad;ctx.fill();
+  ctx.strokeStyle=active?'rgba(235,250,255,.82)':'rgba(221,241,255,.58)';
+  ctx.lineWidth=Math.max(1.4,span*.018);ctx.stroke();
+
+  // Пальцы полностью охвачены широкими цветными прозрачными сегментами.
+  fingers.forEach((chain,i)=>{
+    const thumb=i===4,width=span*(thumb?.235:.255);
+    ctx.beginPath();chain.forEach((idx,k)=>k?ctx.lineTo(P[idx][0],P[idx][1]):ctx.moveTo(P[idx][0],P[idx][1]));
+    ctx.strokeStyle='rgba(8,24,55,.16)';ctx.lineWidth=width+span*.035;ctx.stroke();
+    ctx.strokeStyle=colors[i][0];ctx.lineWidth=width;ctx.stroke();
+    ctx.strokeStyle=colors[i][1];ctx.lineWidth=Math.max(1.2,width*.12);ctx.stroke();
+  });
+
+  // Прозрачные сегментные накладки на каждый сустав.
+  for(const idx of [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]){
+    const radius=Math.max(2,span*.047);
+    ctx.beginPath();ctx.arc(P[idx][0],P[idx][1],radius,0,Math.PI*2);
+    ctx.fillStyle='rgba(130,205,255,.13)';ctx.fill();
+    ctx.strokeStyle='rgba(239,250,255,.43)';ctx.lineWidth=Math.max(1,span*.009);ctx.stroke();
+  }
+
+  // Манжета закрывает запястье, чтобы перчатка визуально доходила до руки целиком.
+  const cx=wrist[0]+dx/len*span*.12,cy=wrist[1]+dy/len*span*.12,half=span*.39;
+  ctx.beginPath();ctx.moveTo(cx+nx*half,cy+ny*half);ctx.lineTo(cx-nx*half,cy-ny*half);
+  ctx.strokeStyle='rgba(92,192,255,.34)';ctx.lineWidth=Math.max(4,span*.085);ctx.stroke();
+  ctx.strokeStyle='rgba(238,250,255,.72)';ctx.lineWidth=Math.max(1.2,span*.014);ctx.stroke();
   ctx.restore();
 }
 
