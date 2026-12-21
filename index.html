@@ -2870,7 +2870,7 @@ function spectrance3DAdd(n=80,rain=false){
  for(let i=0;i<n&&S.parts.length<520;i++)S.parts.push({
   x:(Math.random()-.5)*2.35,y:rain?1.8+Math.random()*1.4:.25+Math.random()*.8,z:(Math.random()-.5)*1.7,
   vx:(Math.random()-.5)*.8,vy:(Math.random()-.5)*.25,vz:(Math.random()-.5)*.65,
-  size:.025+Math.random()*.026,h:Math.floor(260+Math.random()*75),phase:Math.random()*6.28
+  size:.025+Math.random()*.026,h:Math.floor(Math.random()*360),phase:Math.random()*6.28
  });
 }
 function spectrance3DInit(){
@@ -2904,7 +2904,7 @@ function spectrance3DTick(t,dt){
 function drawSpectrance3D(e){
  if(app!=='spectrance')return;
  const S=SPECTRANCE3D;
- if(S.floor)drawObject({mesh:S.floor,col:S.wallStyle===2?[40,32,70]:[32,48,75],p:[0,0,0],R:Ry(0),sc:1},e,false);
+ if(S.floor){const envColor=S.environment===1?[20,24,78]:S.environment===2?[8,10,22]:[32,48,75];drawObject({mesh:S.floor,col:envColor,p:[0,0,0],R:Ry(0),sc:1},e,false);}
  if(S.walls)drawObject({mesh:S.walls,col:S.wallStyle===0?[55,75,112]:S.wallStyle===1?[25,115,150]:[95,65,145],p:[0,0,0],R:Ry(0),sc:1},e,false);
  if(S.meshCacheTick!==S.meshTick){
   const buckets=Array.from({length:6},()=>[]);
