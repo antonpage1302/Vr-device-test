@@ -641,7 +641,7 @@ async function startCamera(){
   try{
     const stream=await navigator.mediaDevices.getUserMedia({
       audio:false,
-      video:{facingMode:{ideal:BOOT_FLAGS.includes('--usefrontcam')?'user':'environment'},width:{ideal:640,max:960},height:{ideal:360,max:540},frameRate:{ideal:60,max:60}}
+      video:{facingMode:{ideal:BOOT_FLAGS.includes('--usefrontcam')?'user':'environment'},width:{ideal:1280,max:1920},height:{ideal:720,max:1080},frameRate:{ideal:60,max:60}}
     });
     video.srcObject=stream;
     await video.play();
@@ -2107,7 +2107,7 @@ function detectHands(){
   lastVT=video.currentTime;lastDet=now;
   try{
     const r=handLandmarker.detectForVideo(video,now),seen=[null,null];
-    detGap=clamp((performance.now()-now)*1.15,16,30);   // target 60 Hz when inference and camera permit
+    detGap=clamp((performance.now()-now)*0.72,8,16);   // request inference on each available camera frame, target 60 Hz
     (r.landmarks||[]).forEach((lm,i)=>{
       const c=r.handedness&&r.handedness[i]&&r.handedness[i][0];
       let k=c&&c.categoryName==='Left'?0:1;
@@ -2265,6 +2265,7 @@ function drawGlove(P,hd){
   for(let i=0;i<=6;i++)rainbow.addColorStop(i/6,`hsl(${(hue+i*60)%360} 96% 62%)`);
   const fw=sz*0.21;
   ctx.save();
+  ctx.globalAlpha=0.78; // полупрозрачные радужные перчатки
   ctx.lineCap='round';ctx.lineJoin='round';
   // манжета
   const dx=P[0][0]-P[9][0],dy=P[0][1]-P[9][1],l=Math.hypot(dx,dy)||1;
