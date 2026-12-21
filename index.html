@@ -3489,7 +3489,7 @@ rbEl('rbClose')?.addEventListener('click',rbHide);rbEl('rbVncConnect')?.addEvent
   if(baseYaw===null)baseYaw=a;
   yaw=clamp(((a-baseYaw+540)%360)-180,-100,100);
   pitch=clamp((b-45)*.55,-45,45);
-  const shiftX=yaw*-.72,shiftY=pitch*-.28,rot=yaw*(ringMode===1?.12:.2);
+  const shiftX=yaw*-.72,shiftY=pitch*-.28,rot=yaw*(ringMode===1?0.12:0.2);
   for(const el of [leftRing,rightRing])el.style.transform='translate3d('+shiftX+'px,'+shiftY+'px,0) rotateY('+rot+'deg) rotateX('+(-pitch*.12)+'deg) scale(1.04)';
  }
  function ring(){ringMode=ringMode===1?2:1;hint.textContent=ringMode===1?'Круг 1: обычный обзор.':'Круг 2: усиленный обзор и параллакс.';orientation({alpha:baseYaw||0,beta:45,gamma:0})}
