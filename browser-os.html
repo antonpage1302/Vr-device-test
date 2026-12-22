@@ -48,7 +48,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff
 (()=>{'use strict';
 const $=id=>document.getElementById(id), video=$('cam'), canvas=$('hands'),ctx=canvas.getContext('2d',{alpha:true}),stage=$('stage'),hud=$('hud'),cursor=$('cursor');
 const frames=[$('left'),$('right')],domes=[...document.querySelectorAll('.dome')];
-let hands=null,camera=null,active=false,lastHand=0,handCount=0,pinchState=new Map(),orientation={yaw:0,pitch:0,roll:0},origin=null,pose={x:0,y:0,z:0},history=[],lastGray=null,gestureCooldown=0;
+let hands=null,camera=null,active=false,lastHand=0,handCount=0,latestLandmarks=[],pinchState=new Map(),orientation={yaw:0,pitch:0,roll:0},origin=null,pose={x:0,y:0,z:0},history=[],lastGray=null,gestureCooldown=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function address(){let s=$('url').value.trim();if(!s)return '';if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(s))s='https://'+s;try{const u=new URL(s);return /^https?:$/.test(u.protocol)?u.href:''}catch{return ''}}
 function loadSite(){const u=address();if(!u){$('hint').textContent='Некорректный адрес сайта';return}frames.forEach(f=>f.src=u);$('hint').textContent='Один адрес открыт в обоих глазах. Встроивание может быть запрещено самим сайтом.'}
@@ -65,12 +65,12 @@ function drawGlove(lm,side){
  ctx.restore();
 }
 function forwardGesture(x,y,down){
- const target=frames[0]; // best-effort same-origin forwarding; cross-origin pages are protected by the browser
- try{const doc=target.contentDocument;if(doc){const el=doc.elementFromPoint(x/innerWidth*doc.documentElement.clientWidth,y/innerHeight*doc.documentElement.clientHeight);if(el){const type=down?'pointerdown':'pointerup';el.dispatchEvent(new PointerEvent(type,{bubbles:true,clientX:x,clientY:y,pointerType:'mouse',button:0}));if(down)el.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y,button:0}))}}}catch(e){}
+ const eyeIndex=x>=innerWidth/2?1:0,target=frames[eyeIndex],localX=(x%(innerWidth/2))/(innerWidth/2);
+ try{const doc=target.contentDocument;if(doc){const px=localX*doc.documentElement.clientWidth,py=(y/innerHeight)*doc.documentElement.clientHeight,el=doc.elementFromPoint(px,py);if(el){const type=down?'pointerdown':'pointerup';el.dispatchEvent(new PointerEvent(type,{bubbles:true,clientX:px,clientY:py,pointerType:'mouse',button:0}));if(down)el.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:px,clientY:py,button:0}))}}}catch(e){}
  target.focus();
 }
 function onHands(results){
- lastHand=performance.now();const arr=results.multiHandLandmarks||[];handCount=arr.length;
+ lastHand=performance.now();const arr=results.multiHandLandmarks||[];latestLandmarks=arr;handCount=arr.length;
  const now=new Set();
  arr.forEach((lm,i)=>{
   const side=(results.multiHandedness?.[i]?.label||('hand'+i));now.add(side);drawGlove(lm,side);
@@ -94,7 +94,7 @@ function sampleMotion(){
 }
 function render(){
  if(!active)return;requestAnimationFrame(render);
- ctx.clearRect(0,0,innerWidth,innerHeight);
+ ctx.clearRect(0,0,innerWidth,innerHeight);latestLandmarks.forEach((lm,i)=>drawGlove(lm,i));
  // Motion history contributes a damped relative translation estimate; orientation is sensor-derived.
  domes.forEach((d,i)=>{d.style.transform='rotateY('+(orientation.yaw+(i?1.4:-1.4))+'deg) rotateX('+orientation.pitch+'deg) translate3d('+pose.x*100+'px,'+pose.y*100+'px,0)'});
  hud.textContent='MediaPipe: '+(hands?'активен':'загрузка')+' · руки: '+handCount+' · история: '+history.length+'/15 · 6DoF*: относительная оценка';
