@@ -113,7 +113,7 @@ async function start(){
 $('launch').addEventListener('click',start);$('open').addEventListener('click',loadSite);$('url').addEventListener('keydown',e=>{if(e.key==='Enter')loadSite()});$('force').addEventListener('click',()=>{if(!active)start();else stage.requestFullscreen?.().catch(()=>{})});
 $('exit').addEventListener('click',()=>{active=false;try{camera?.stop()}catch(e){};video.srcObject?.getTracks().forEach(t=>t.stop());stage.style.display='none';$('start').style.display='grid';ctx.clearRect(0,0,innerWidth,innerHeight)});
 addEventListener('resize',resize);
-addEventListener('keydown',e=>{if(!active)return;for(const f of frames){try{f.contentWindow.postMessage({type:'arshony-key',key:e.key,code:e.code},'*');f.focus()}catch(x){}}});
+addEventListener('keydown',e=>{if(!active)return;const target=frames[0];try{const doc=target.contentDocument;if(doc){const ev=new KeyboardEvent(e.type,{key:e.key,code:e.code,bubbles:true,cancelable:true,ctrlKey:e.ctrlKey,shiftKey:e.shiftKey,altKey:e.altKey,metaKey:e.metaKey});doc.dispatchEvent(ev);doc.activeElement?.dispatchEvent(ev)}target.focus()}catch(x){target.focus()}});
 })();
 </script>
 </body></html>
