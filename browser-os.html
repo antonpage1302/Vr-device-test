@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#070b14"><title>ARSHony Browser VR</title>
+<style>
+:root{color-scheme:dark;--bg:#070b14;--panel:#101a2b;--line:#29405f;--cyan:#70e4ff;--muted:#9aacc7}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font:14px system-ui;color:#edf7ff}
+#app{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 40%,#182b43,#070b14 72%)}
+#top{position:absolute;z-index:5;top:12px;left:12px;right:12px;display:flex;gap:8px;align-items:center}
+input{min-width:0;flex:1;background:#0d1727;color:white;border:1px solid var(--line);border-radius:12px;padding:12px}
+button{border:1px solid #365574;background:#172840;color:#eafaff;border-radius:12px;padding:11px 14px;font-weight:650}
+button:active{background:#24506a}#start{position:absolute;inset:0;display:grid;place-items:center;z-index:8;background:#070b14eF}
+#startCard{width:min(92vw,480px);padding:24px;border:1px solid var(--line);border-radius:22px;background:var(--panel);box-shadow:0 20px 80px #0009}
+h1{font-size:25px;margin:0 0 8px}p{color:var(--muted);line-height:1.5}#launch{width:100%;margin-top:12px;background:#12465a;border-color:#3b9db6}
+#stage{position:absolute;inset:0;display:none;perspective:1100px;overflow:hidden}
+#stereo{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#000;overflow:hidden}
+.eye{position:relative;overflow:hidden;background:#05080e;transform-style:preserve-3d}
+.dome{position:absolute;inset:-8%;border-radius:48% 48% 8% 8% / 20% 20% 5% 5%;overflow:hidden;transform:rotateX(0deg);box-shadow:inset 0 0 90px #000b}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#cam{position:fixed;width:2px;height:2px;opacity:.001;pointer-events:none;left:-10px;top:-10px}
+#hands{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+#exit{position:absolute;z-index:7;right:12px;bottom:12px;padding:9px 12px;background:#101a2be8}
+#hud{position:absolute;z-index:6;left:12px;bottom:12px;background:#08111ddd;border:1px solid #29405f;border-radius:12px;padding:8px 10px;color:#c7eaff;font-size:11px;pointer-events:none}
+#hint{position:absolute;z-index:7;top:60px;left:12px;right:12px;text-align:center;color:#c7eaff;text-shadow:0 1px 5px #000;pointer-events:none}
+#cursor{position:absolute;z-index:6;width:18px;height:18px;border:2px solid var(--cyan);border-radius:50%;box-shadow:0 0 15px var(--cyan);transform:translate(-50%,-50%);display:none;pointer-events:none}
+@media(max-width:520px){#top{gap:5px}button{padding:10px}#top button{font-size:12px}}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="top"><input id="url" value="https://example.com" aria-label="Адрес сайта" placeholder="https://site.example"><button id="open">Открыть</button><button id="force">VR</button></div>
+ <div id="stage">
+  <div id="stereo">
+   <section class="eye"><div class="dome"><iframe id="left" title="Левый глаз" allow="fullscreen; autoplay; gamepad; xr-spatial-tracking"></iframe></div></section>
+   <section class="eye"><div class="dome"><iframe id="right" title="Правый глаз" allow="fullscreen; autoplay; gamepad; xr-spatial-tracking"></iframe></div></section>
+  </div>
+  <canvas id="hands"></canvas><div id="cursor"></div><div id="hint">Сожми большой и указательный пальцы, чтобы нажать</div>
+  <div id="hud">Камера: ожидание · руки: 0 · motion: 15 кадров</div>
+  <button id="exit">Выйти из принудительного VR</button>
+ </div>
+ <div id="start"><div id="startCard"><h1>ARSHony Browser VR</h1><p>Браузерная VR-оболочка: стерео-окно, отслеживание двух рук MediaPipe, прозрачные перчатки и экспериментальная оценка движения по истории 15 кадров.</p><p>Нужны HTTPS, доступ к камере и поддержка DeviceOrientation. Некоторые сайты запрещают встраивание через iframe.</p><button id="launch">Запустить камеру и VR</button></div></div>
+ <video id="cam" playsinline muted></video>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id), video=$('cam'), canvas=$('hands'),ctx=canvas.getContext('2d',{alpha:true}),stage=$('stage'),hud=$('hud'),cursor=$('cursor');
+const frames=[$('left'),$('right')],domes=[...document.querySelectorAll('.dome')];
+let hands=null,camera=null,active=false,lastHand=0,handCount=0,pinchState=new Map(),orientation={yaw:0,pitch:0,roll:0},origin=null,pose={x:0,y:0,z:0},history=[],lastGray=null,gestureCooldown=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function address(){let s=$('url').value.trim();if(!s)return '';if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(s))s='https://'+s;try{const u=new URL(s);return /^https?:$/.test(u.protocol)?u.href:''}catch{return ''}}
+function loadSite(){const u=address();if(!u){$('hint').textContent='Некорректный адрес сайта';return}frames.forEach(f=>f.src=u);$('hint').textContent='Один адрес открыт в обоих глазах. Встроивание может быть запрещено самим сайтом.'}
+function resize(){const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*d);canvas.height=Math.round(innerHeight*d);ctx.setTransform(d,0,0,d,0,0)}
+function drawGlove(lm,side){
+ const w=innerWidth,h=innerHeight,pts=lm.map(p=>({x:(1-p.x)*w,y:p.y*h}));
+ const chains=[[0,1,2,3,4],[0,5,6,7,8],[0,9,10,11,12],[0,13,14,15,16],[0,17,18,19,20],[5,9,13,17,5]];
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ // translucent palm membrane
+ ctx.beginPath();[5,9,13,17,0].forEach((n,i)=>i?ctx.lineTo(pts[n].x,pts[n].y):ctx.moveTo(pts[n].x,pts[n].y));ctx.closePath();
+ const g=ctx.createLinearGradient(pts[0].x,pts[0].y,pts[9].x,pts[9].y);g.addColorStop(0,'rgba(105,229,255,.22)');g.addColorStop(1,'rgba(145,178,255,.10)');ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='rgba(122,231,255,.65)';ctx.lineWidth=1.5;ctx.stroke();
+ chains.forEach((chain,idx)=>{ctx.beginPath();chain.forEach((n,i)=>i?ctx.lineTo(pts[n].x,pts[n].y):ctx.moveTo(pts[n].x,pts[n].y));ctx.strokeStyle=idx===5?'rgba(140,221,255,.42)':'rgba(125,236,255,.88)';ctx.lineWidth=idx===5?2:3.2;ctx.shadowColor='#4edfff';ctx.shadowBlur=idx===5?4:8;ctx.stroke()});
+ lm.forEach((p,i)=>{const q=pts[i],r=[4,8,12,16,20].includes(i)?4.3:2.8;ctx.beginPath();ctx.arc(q.x,q.y,r,0,Math.PI*2);ctx.fillStyle='rgba(176,247,255,.75)';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1;ctx.stroke()});
+ ctx.restore();
+}
+function forwardGesture(x,y,down){
+ const target=frames[0]; // best-effort same-origin forwarding; cross-origin pages are protected by the browser
+ try{const doc=target.contentDocument;if(doc){const el=doc.elementFromPoint(x/innerWidth*doc.documentElement.clientWidth,y/innerHeight*doc.documentElement.clientHeight);if(el){const type=down?'pointerdown':'pointerup';el.dispatchEvent(new PointerEvent(type,{bubbles:true,clientX:x,clientY:y,pointerType:'mouse',button:0}));if(down)el.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y,button:0}))}}}catch(e){}
+ target.focus();
+}
+function onHands(results){
+ lastHand=performance.now();const arr=results.multiHandLandmarks||[];handCount=arr.length;
+ const now=new Set();
+ arr.forEach((lm,i)=>{
+  const side=(results.multiHandedness?.[i]?.label||('hand'+i));now.add(side);drawGlove(lm,side);
+  const tip=lm[8],thumb=lm[4],dist=Math.hypot(tip.x-thumb.x,tip.y-thumb.y),pinch=dist<.052,was=pinchState.get(side)||false;
+  const x=(1-tip.x)*innerWidth,y=tip.y*innerHeight;
+  if(i===0){cursor.style.display='block';cursor.style.left=x+'px';cursor.style.top=y+'px'}
+  if(pinch&&!was&&performance.now()>gestureCooldown){gestureCooldown=performance.now()+420;forwardGesture(x,y,true)}
+  if(!pinch&&was)forwardGesture(x,y,false);
+  pinchState.set(side,pinch);
+ });
+ for(const k of [...pinchState.keys()])if(!now.has(k))pinchState.delete(k);
+}
+function sampleMotion(){
+ // Keep 15 camera samples. A coarse image-change centroid gives only relative 2D motion, not metric depth.
+ const c=document.createElement('canvas');c.width=32;c.height=24;const g=c.getContext('2d',{willReadFrequently:true});
+ try{g.drawImage(video,0,0,32,24);const data=g.getImageData(0,0,32,24).data;let gray=new Float32Array(768);for(let i=0;i<768;i++)gray[i]=(data[i*4]+data[i*4+1]+data[i*4+2])/3;
+  const t=performance.now();history.push({gray,t});if(history.length>15)history.shift();
+  if(lastGray){let sx=0,sy=0,weight=0;for(let y=1;y<23;y++)for(let x=1;x<31;x++){const k=y*32+x,d=Math.abs(gray[k]-lastGray[k]);if(d>18){sx+=(x-16)*d;sy+=(y-12)*d;weight+=d}}if(weight>0){pose.x=clamp(pose.x-sx/weight*.0009,-.25,.25);pose.y=clamp(pose.y-sy/weight*.0009,-.25,.25)}}
+  lastGray=gray;
+ }catch(e){}
+}
+function render(){
+ if(!active)return;requestAnimationFrame(render);
+ ctx.clearRect(0,0,innerWidth,innerHeight);
+ // Motion history contributes a damped relative translation estimate; orientation is sensor-derived.
+ domes.forEach((d,i)=>{d.style.transform='rotateY('+(orientation.yaw+(i?1.4:-1.4))+'deg) rotateX('+orientation.pitch+'deg) translate3d('+pose.x*100+'px,'+pose.y*100+'px,0)'});
+ hud.textContent='MediaPipe: '+(hands?'активен':'загрузка')+' · руки: '+handCount+' · история: '+history.length+'/15 · 6DoF*: относительная оценка';
+}
+function onOrientation(e){if(e.alpha==null)return;if(!origin)origin={a:e.alpha,b:e.beta||0,g:e.gamma||0};orientation.yaw=clamp((((e.alpha-origin.a+540)%360)-180)*.65,-55,55);orientation.pitch=clamp(((e.beta||0)-origin.b)*.55,-35,35);orientation.roll=clamp(((e.gamma||0)-origin.g)*.35,-25,25)}
+async function start(){
+ $('start').style.display='none';stage.style.display='block';resize();active=true;loadSite();
+ try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:650},height:{ideal:480}},audio:false});video.srcObject=stream;await video.play();
+  hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});
+  hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.62,minTrackingConfidence:.62});
+  hands.onResults(r=>{ctx.clearRect(0,0,innerWidth,innerHeight);onHands(r)});
+  camera=new Camera(video,{onFrame:async()=>{if(hands)await hands.send({image:video});sampleMotion()},width:650,height:480});camera.start();
+ }catch(e){$('hint').textContent='Камера не запустилась: '+e.message+' · проверь HTTPS и разрешение камеры'}
+ window.addEventListener('deviceorientation',onOrientation,true);render();
+}
+$('launch').addEventListener('click',start);$('open').addEventListener('click',loadSite);$('url').addEventListener('keydown',e=>{if(e.key==='Enter')loadSite()});$('force').addEventListener('click',()=>{if(!active)start();else stage.requestFullscreen?.().catch(()=>{})});
+$('exit').addEventListener('click',()=>{active=false;try{camera?.stop()}catch(e){};video.srcObject?.getTracks().forEach(t=>t.stop());stage.style.display='none';$('start').style.display='grid';ctx.clearRect(0,0,innerWidth,innerHeight)});
+addEventListener('resize',resize);
+addEventListener('keydown',e=>{if(!active)return;for(const f of frames){try{f.contentWindow.postMessage({type:'arshony-key',key:e.key,code:e.code},'*');f.focus()}catch(x){}}});
+})();
+</script>
+</body></html>
