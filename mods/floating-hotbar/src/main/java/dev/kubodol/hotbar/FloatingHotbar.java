@@ -81,8 +81,8 @@ public final class FloatingHotbar implements ClientModInitializer {
         PoseStack pose = context.poseStack();
         pose.pushPose();
         pose.translate(center.x - eye.x, center.y - eye.y, center.z - eye.z);
-        pose.mulPose(new org.joml.Quaternionf()
-                .rotateY((float) Math.toRadians(180 - angle))
+        pose.mulPose(new org.joml.Matrix4f()
+                .rotationY((float) Math.toRadians(180 - angle))
                 .rotateX((float) -Math.atan2(BELOW_EYES, DISTANCE)));
         pose.scale(PIXEL, PIXEL, PIXEL);
 
