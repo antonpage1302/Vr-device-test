@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "floating_hotbar",
+  "version": "${version}",
+  "name": "Floating Hotbar",
+  "description": "Shows the hotbar as a floating 3D strip. Nothing else is changed.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.kubodol.hotbar.FloatingHotbar"] },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
