@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "vrfound",
+  "version": "1.0.0",
+  "name": "VrFound",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.vrfound.VrFound"],
+    "client": ["dev.vrfound.VrFoundClient"]
+  },
+  "mixins": ["vrfound.mixins.json"],
+  "depends": { "fabricloader": ">=0.19.5", "minecraft": "~26.3", "java": ">=25", "fabric-api": "*" }
+}
