@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "vrfound_controllers",
+  "version": "1.0.0",
+  "name": "VrFound Controllers",
+  "environment": "*",
+  "entrypoints": { "main": ["dev.vrcontrollers.Controllers"] },
+  "mixins": ["vrcontrollers.mixins.json"],
+  "depends": { "minecraft": "~26.3", "fabric-api": "*", "vrfound": "*" }
+}
