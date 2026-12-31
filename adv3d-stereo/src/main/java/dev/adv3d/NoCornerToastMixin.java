@@ -1,4 +1,4 @@
-package dev.adv3d;
+package dev.adv3d.mixin;
 
 import net.minecraft.client.gui.components.toasts.AdvancementToast;
 import net.minecraft.client.gui.components.toasts.Toast;
