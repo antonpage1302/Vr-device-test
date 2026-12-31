@@ -13,3 +13,4 @@ Build with Java 25 and Gradle 9.6:
 `gradle build`
 
 The distributable JAR is produced in `build/libs/`.
+
