@@ -1,0 +1,31 @@
+name: Build CursorShow
+on:
+  push:
+    paths:
+      - 'mods/cursorshow/**'
+      - '.github/workflows/build-cursorshow.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mods/cursorshow
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Build mod
+        run: gradle build --no-daemon
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: cursorshow
+          path: mods/cursorshow/build/libs/*.jar
+          if-no-files-found: error
