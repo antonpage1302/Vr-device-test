@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.menu3d.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["MouseMixin", "LoadingMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
