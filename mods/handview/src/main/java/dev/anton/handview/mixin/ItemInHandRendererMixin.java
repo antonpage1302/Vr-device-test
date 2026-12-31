@@ -6,12 +6,13 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The Minecraft 26.3 renderer is targeted by name to avoid compile-time
- * dependencies on internal renderer classes and signatures.
+ * Best-effort first-person arm suppression.
+ * Keep remapping enabled so Loom can translate the named Minecraft target
+ * to the runtime namespace used by Fabric.
  */
 @Mixin(targets = "net.minecraft.client.renderer.ItemInHandRenderer")
 public abstract class ItemInHandRendererMixin {
-    @Inject(method = "renderPlayerArm", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "renderPlayerArm", at = @At("HEAD"), cancellable = true)
     private void handview$hidePlayerArm(CallbackInfo ci) {
         ci.cancel();
     }
