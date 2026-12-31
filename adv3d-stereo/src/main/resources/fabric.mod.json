@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "adv3d",
+  "version": "1.0.0",
+  "name": "Adv3D Stereo",
+  "environment": "*",
+  "entrypoints": { "main": ["dev.adv3d.Adv3D"] },
+  "mixins": ["adv3d.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3",
+    "java": ">=25"
+  }
+}
