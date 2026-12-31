@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "handview",
+  "version": "${version}",
+  "name": "HandView",
+  "description": "Shows held item models floating low in front of the player, without visible player arms. Designed to render naturally in StereoCraft SBS.",
+  "authors": ["Anton"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.anton.handview.HandViewClient"]
+  },
+  "mixins": ["handview.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.165.0"
+  }
+}
