@@ -1,5 +1,6 @@
-package dev.adv3d;
+package dev.adv3d.mixin;
 
+import dev.adv3d.Adv3D;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.level.ServerPlayer;
