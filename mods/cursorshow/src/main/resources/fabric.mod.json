@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "cursorshow",
+  "version": "1.0.0",
+  "name": "Cursor Always Visible",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.cursorshow.CursorShow"] },
+  "depends": { "minecraft": "~26.3", "fabric-api": "*" }
+}
