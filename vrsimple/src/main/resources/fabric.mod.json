@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "vrsimple",
+  "version": "1.0.0",
+  "name": "VR Simple",
+  "environment": "*",
+  "entrypoints": { "main": ["dev.vrsimple.VrSimple"] },
+  "depends": { "minecraft": "~26.3", "fabric-api": "*" }
+}
