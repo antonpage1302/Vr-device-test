@@ -18,7 +18,7 @@ public abstract class AwardMixin {
         if (!cir.getReturnValue()) return;
         if (!((PlayerAdvancements) (Object) this).getOrStartProgress(holder).isDone()) return;
         holder.value().display().ifPresent(display -> {
-            if (display.shouldShowToast()) Adv3D.show(player.getUUID(), display.getTitle().getString());
+            if (display.showToast()) Adv3D.show(player.getUUID(), display.title().getString());
         });
     }
 }
