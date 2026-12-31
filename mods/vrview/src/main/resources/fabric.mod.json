@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "vrview",
+  "version": "1.0.0",
+  "name": "VR View",
+  "environment": "*",
+  "entrypoints": { "main": ["dev.vrview.VrView"], "client": ["dev.vrview.VrViewClient"] },
+  "depends": { "minecraft": "~26.3", "fabric-api": "*" }
+}
