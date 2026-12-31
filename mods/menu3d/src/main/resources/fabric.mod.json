@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "menu3d",
+  "version": "1.0.0",
+  "name": "Menu 3D",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.menu3d.Menu3D"] },
+  "mixins": ["menu3d.mixins.json"],
+  "depends": { "minecraft": "~26.3", "fabric-api": "*" }
+}
