@@ -1,6 +1,6 @@
 {
   "required": true,
-  "package": "dev.adv3d",
+  "package": "dev.adv3d.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": ["AwardMixin", "SpatialScreenMixin"],
   "client": ["NoCornerToastMixin"],
